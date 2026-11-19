@@ -1,3 +1,4 @@
 fn main() {
-    println!("hello from nortech-server")
+    println!("NorTech server starting...");
+    println!("NorTech server closing!");
 }
