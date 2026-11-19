@@ -9,9 +9,7 @@ mod location;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct BlockId(u16);
 
-pub mod blocks {
-    use super::*;
-
+impl BlockId {
     pub const AIR: BlockId = BlockId(0);
 
     pub const DIRT: BlockId = BlockId(1);
@@ -39,6 +37,16 @@ impl Chunk {
     pub fn get(&self, pos: LocalPos) -> BlockId {
         self.blocks[pos.index()]
     }
+
+    /// Returns an empty chunk. All blocks will be set to `AIR`.
+    pub fn empty() -> Self {
+        Self {
+            blocks: vec![BlockId::AIR; CHUNK_BLOCK_COUNT as usize]
+                .into_boxed_slice()
+                .into_array()
+                .unwrap(),
+        }
+    }
 }
 
 impl World {
@@ -49,6 +57,13 @@ impl World {
         let chunk_pos = pos.chunk();
         let chunk = self.chunks.get(&chunk_pos)?;
         Some(chunk.get(pos.local()))
+    }
+
+    // Like `World::get_block` but returns an air block if the chunk
+    /// supposed to contain the block has not been generated / exists in
+    /// the world described by `self`
+    pub fn get_block_or_air(&self, pos: BlockPos) -> BlockId {
+        self.get_block(pos).unwrap_or(BlockId::AIR)
     }
 
     /// Returns an empty world. This doesn't contain any chunk and
