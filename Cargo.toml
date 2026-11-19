@@ -11,14 +11,15 @@ license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
 nortech-core = { path = "crates/nortech-core" }
-nortech-client = { path = "crates/nortech-client" }
 nortech-server = { path = "crates/nortech-server" }
 
-[workspace.profile.dev]
+[profile.dev]
 opt-level = 1
 
-[workspace.profile.dev.package."*"]
+[profile.dev.package."*"]
 opt-level = 3
+
+
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
