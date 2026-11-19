@@ -73,4 +73,37 @@ impl World {
             chunks: HashMap::new(),
         }
     }
+
+    /// Tries to set the block value at `pos` but only if its containing chunk is loaded
+    pub fn set_block_in_generated_chunks(&mut self, pos: BlockPos, block: BlockId) -> bool {
+        let Some(chunk) = self.chunks.get_mut(&pos.chunk()) else {
+            return false;
+        };
+        chunk.blocks[pos.local().index()] = block;
+        true
+    }
+
+    /// Sets the block value at `pos`, creating a chunk with `chunk` and returning
+    /// the chunk position of the generated chunk.
+    pub fn set_block_with(
+        &mut self,
+        pos: BlockPos,
+        block: BlockId,
+        chunk: impl Fn(&World, ChunkPos) -> Chunk,
+    ) -> Option<ChunkPos> {
+        if self.set_block_in_generated_chunks(pos, block) {
+            return None;
+        }
+        let chunk_pos = pos.chunk();
+        let mut chunk = chunk(self, chunk_pos);
+        chunk.blocks[pos.local().index()] = block;
+        self.chunks.insert(chunk_pos, chunk);
+        Some(chunk_pos)
+    }
+
+    /// Sets the block value at `pos`, creating an empty containing chunk before
+    /// if needed.
+    pub fn set_block(&mut self, pos: BlockPos, block: BlockId) -> Option<ChunkPos> {
+        self.set_block_with(pos, block, |_, _| Chunk::empty())
+    }
 }
