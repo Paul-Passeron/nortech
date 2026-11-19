@@ -25,7 +25,7 @@ pub struct ChunkPos(IVec3);
 pub struct LocalPos(UVec3);
 
 impl BlockPos {
-    pub fn new(x: i32, y: i32, z: i32) -> Self {
+    pub const fn new(x: i32, y: i32, z: i32) -> Self {
         Self(IVec3::new(x, y, z))
     }
 
@@ -43,7 +43,7 @@ impl BlockPos {
 }
 
 impl ChunkPos {
-    pub fn new(x: i32, y: i32, z: i32) -> Self {
+    pub const fn new(x: i32, y: i32, z: i32) -> Self {
         Self(IVec3::new(x, y, z))
     }
 
@@ -63,13 +63,13 @@ impl LocalPos {
     ));
 
     /// Converts `self` to index into the block array of the chunk.
-    pub fn index(&self) -> usize {
+    pub const fn index(&self) -> usize {
         (self.0.x + self.0.y * CHUNK_SIZE as u32 + self.0.z * (CHUNK_SIZE * CHUNK_SIZE) as u32)
             as usize
     }
 
     /// Creates a new local position. `x`, `y` and `z` will be clamped to `CHUNK_SIZE - 1`.
-    pub fn new(x: u32, y: u32, z: u32) -> Self {
+    pub const fn new(x: u32, y: u32, z: u32) -> Self {
         Self(UVec3::new(
             x % CHUNK_SIZE as u32,
             y % CHUNK_SIZE as u32,
@@ -79,10 +79,10 @@ impl LocalPos {
 }
 
 impl Add<LocalPos> for BlockPos {
-    type Output = BlockPos;
+    type Output = Self;
 
     fn add(self, rhs: LocalPos) -> Self::Output {
-        BlockPos(IVec3::new(
+        Self(IVec3::new(
             self.0.x + rhs.0.x as i32,
             self.0.y + rhs.0.y as i32,
             self.0.z + rhs.0.z as i32,
@@ -90,11 +90,11 @@ impl Add<LocalPos> for BlockPos {
     }
 }
 
-impl Add<BlockPos> for BlockPos {
-    type Output = BlockPos;
+impl Add<Self> for BlockPos {
+    type Output = Self;
 
-    fn add(self, rhs: BlockPos) -> Self::Output {
-        BlockPos(IVec3::new(
+    fn add(self, rhs: Self) -> Self::Output {
+        Self(IVec3::new(
             self.0.x + rhs.0.x,
             self.0.y + rhs.0.y,
             self.0.z + rhs.0.z,
@@ -110,10 +110,10 @@ impl Add<LocalPos> for ChunkPos {
     }
 }
 
-impl Add<ChunkPos> for ChunkPos {
-    type Output = ChunkPos;
+impl Add<Self> for ChunkPos {
+    type Output = Self;
 
-    fn add(self, rhs: ChunkPos) -> Self::Output {
+    fn add(self, rhs: Self) -> Self::Output {
         Self(IVec3::new(
             self.0.x + rhs.0.x,
             self.0.y + rhs.0.y,

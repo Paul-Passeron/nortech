@@ -13,11 +13,9 @@ mod test;
 pub struct BlockId(u16);
 
 impl BlockId {
-    pub const AIR: BlockId = BlockId(0);
-
-    pub const DIRT: BlockId = BlockId(1);
-
-    pub const STONE: BlockId = BlockId(2);
+    pub const AIR: Self = Self(0);
+    pub const DIRT: Self = Self(1);
+    pub const STONE: Self = Self(2);
 }
 
 const CHUNK_BLOCK_COUNT: u32 = (CHUNK_SIZE * CHUNK_SIZE * CHUNK_SIZE) as u32;
@@ -92,7 +90,7 @@ impl World {
         &mut self,
         pos: BlockPos,
         block: BlockId,
-        chunk: impl Fn(&World, ChunkPos) -> Chunk,
+        chunk: impl Fn(&Self, ChunkPos) -> Chunk,
     ) -> Option<ChunkPos> {
         if self.set_block_in_generated_chunks(pos, block) {
             return None;
