@@ -10,8 +10,8 @@ repository = "https://codeberg.org/norezap/NorTech"
 license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
-nortech-core = { path = "crates/nortech-core" }
-nortech-server = { path = "crates/nortech-server" }
+# nortech-core = { path = "crates/nortech-core" }
+# nortech-server = { path = "crates/nortech-server" }
 
 [profile.dev]
 opt-level = 1
@@ -44,7 +44,7 @@ lossy_float_literal = "warn"
 verbose_file_reads = "warn"
 self_named_module_files = "warn"
 implicit_hasher = "allow"
-
+needless_pass_by_value = "allow"
 module_name_repetitions = "allow"
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"

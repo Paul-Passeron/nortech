@@ -18,7 +18,7 @@ fn add_people(mut commands: Commands) {
 fn greet_people(time: Res<Time>, mut timer: ResMut<GreetTimer>, query: Query<&Name, With<Person>>) {
     if timer.0.tick(time.delta()).just_finished() {
         for name in query {
-            println!("Hello, {}!", name.0)
+            println!("Hello, {}!", name.0);
         }
     }
 }
@@ -26,7 +26,7 @@ fn greet_people(time: Res<Time>, mut timer: ResMut<GreetTimer>, query: Query<&Na
 fn update_people(mut query: Query<&mut Name, With<Person>>) {
     for mut name in &mut query {
         if name.0 == "Peter Parker" {
-            name.0 = "Ben Reilly".to_owned();
+            "Ben Reilly".clone_into(&mut name.0);
             break;
         }
     }

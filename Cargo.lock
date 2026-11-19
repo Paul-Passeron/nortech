@@ -3812,8 +3812,6 @@ name = "nortech-client"
 version = "0.1.0"
 dependencies = [
  "bevy",
- "nortech-core",
- "nortech-server",
 ]
 
 [[package]]
@@ -3823,9 +3821,6 @@ version = "0.1.0"
 [[package]]
 name = "nortech-server"
 version = "0.1.0"
-dependencies = [
- "nortech-core",
-]
 
 [[package]]
 name = "ntapi"
