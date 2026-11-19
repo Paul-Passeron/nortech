@@ -1,0 +1,14 @@
+[package]
+name = "nortech-server"
+description = "Server for NorTech"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nortech-core.workspace = true

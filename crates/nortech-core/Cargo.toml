@@ -1,0 +1,13 @@
+[package]
+name = "nortech-core"
+description = "Core library and logic for NorTech"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
