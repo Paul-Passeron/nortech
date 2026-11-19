@@ -9,7 +9,7 @@ pub const CHUNK_SIZE: i32 = 16;
 
 const IVEC3_CHUNK_SIZE: IVec3 = IVec3::new(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE);
 
-const MID_CHUNK: i32 = CHUNK_SIZE - 1 / 2;
+const MID_CHUNK: i32 = (CHUNK_SIZE - 1) / 2;
 
 /// Position of a block in the world
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
