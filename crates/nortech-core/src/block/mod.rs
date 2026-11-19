@@ -4,6 +4,9 @@ pub use location::*;
 
 mod location;
 
+#[cfg(test)]
+mod test;
+
 /// Represents a block. The inner u16 field changes with the kind of block
 /// it represents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
