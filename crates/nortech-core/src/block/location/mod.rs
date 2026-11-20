@@ -87,6 +87,27 @@ impl LocalPos {
             as usize
     }
 
+    pub const fn from_index(mut index: usize) -> Option<Self> {
+        const UCS: usize = CHUNK_SIZE as usize;
+        if index >= UCS * UCS * UCS {
+            return None;
+        }
+        let x = (index % UCS) as u32;
+        index /= UCS;
+        let y = (index % UCS) as u32;
+        index /= UCS;
+        let z = (index % UCS) as u32;
+        Some(Self::new(x, y, z))
+    }
+
+    pub fn all() -> impl Iterator<Item = Self> {
+        (0..CHUNK_SIZE).flat_map(|x| {
+            (0..CHUNK_SIZE).flat_map(move |y| {
+                (0..CHUNK_SIZE).map(move |z| Self::new(x as u32, y as u32, z as u32))
+            })
+        })
+    }
+
     /// Creates a new local position. `x`, `y` and `z` will be clamped to `CHUNK_SIZE - 1`.
     pub const fn new(x: u32, y: u32, z: u32) -> Self {
         Self(UVec3::new(
