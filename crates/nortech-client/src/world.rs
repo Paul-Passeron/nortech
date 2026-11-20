@@ -11,7 +11,11 @@ fn get_default_world() -> World {
         if y < 5 {
             BlockId::STONE
         } else if y < 7 {
-            BlockId::DIRT
+            if (pos.x() + pos.z()) % 2 == 0 {
+                BlockId::STONE
+            } else {
+                BlockId::DIRT
+            }
         } else {
             BlockId::AIR
         }

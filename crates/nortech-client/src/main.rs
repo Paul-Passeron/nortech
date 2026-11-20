@@ -1,6 +1,10 @@
 use std::f32::consts::FRAC_PI_2;
 
-use bevy::{input::mouse::AccumulatedMouseMotion, prelude::*};
+use bevy::{
+    input::mouse::AccumulatedMouseMotion,
+    prelude::*,
+    window::{CursorGrabMode, CursorOptions},
+};
 
 use nortech_core::{BlockId, Chunk, ChunkPos, LocalPos};
 
@@ -38,9 +42,15 @@ fn main() {
     App::new()
         .insert_resource(world::get_default_world_res())
         .add_plugins(DefaultPlugins)
+        .add_systems(Startup, cursor_grab)
         .add_systems(Startup, (spawn_player, spawn_world))
         .add_systems(Update, update_look)
         .run();
+}
+
+fn cursor_grab(mut cursor_options: Single<&mut CursorOptions>) {
+    cursor_options.visible = false;
+    cursor_options.grab_mode = CursorGrabMode::Locked;
 }
 
 fn material_of_block(
@@ -82,28 +92,24 @@ fn setup_chunk_scene(
     }
 }
 
-const PLAYER_HEIGHT: f32 = 0.8;
+const PLAYER_HEIGHT: f32 = 1.7;
 
-const PLAYER_SPAWN_POSITION: Vec3 = Vec3::new(7.0, 10.0 + PLAYER_HEIGHT, 7.0);
+const PLAYER_SPAWN_EYE_POSITION: Vec3 = Vec3::new(7.0, 7.0 + PLAYER_HEIGHT, 7.0);
+const PLAYER_SPAWN_EYE_DIRECTION: Vec3 = Vec3::new(1.0, 0.0, 0.0);
 
 fn spawn_player(mut commands: Commands) {
     commands.spawn((
         Player,
         CameraSensitivity::default(),
-        Transform::from_translation(PLAYER_SPAWN_POSITION).looking_at(
-            Vec3 {
-                x: PLAYER_SPAWN_POSITION.x + 1.0,
-                y: PLAYER_SPAWN_POSITION.y,
-                z: PLAYER_SPAWN_POSITION.z,
-            },
+        Transform::from_translation(PLAYER_SPAWN_EYE_POSITION).looking_at(
+            PLAYER_SPAWN_EYE_POSITION + PLAYER_SPAWN_EYE_DIRECTION,
             Vec3::Y,
         ),
-        Visibility::default(),
         children![(
             WorldModelCamera,
             Camera3d::default(),
             Projection::from(PerspectiveProjection {
-                fov: 90.0_f32.to_radians(),
+                fov: 70.0_f32.to_radians(),
                 ..default()
             }),
         ),],
