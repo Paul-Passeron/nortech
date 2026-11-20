@@ -75,9 +75,7 @@ fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
         }
 
         // Add +y
-        if let Some(py) = pos.add_y(1)
-            && chunk.get(py) == BlockId::AIR
-        {
+        if pos.add_y(1).is_none_or(|py| chunk.get(py) == BlockId::AIR) {
             mesh.add_face(
                 [
                     [pos.x(), pos.y() + 1, pos.z()],
@@ -100,9 +98,7 @@ fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
         }
 
         // Add -y face
-        if let Some(my) = pos.sub_y(1)
-            && chunk.get(my) == BlockId::AIR
-        {
+        if pos.sub_y(1).is_none_or(|my| chunk.get(my) == BlockId::AIR) {
             mesh.add_face(
                 [
                     [pos.x(), pos.y(), pos.z()],
@@ -125,9 +121,7 @@ fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
         }
 
         // Add +x face
-        if let Some(px) = pos.add_x(1)
-            && chunk.get(px) == BlockId::AIR
-        {
+        if pos.add_x(1).is_none_or(|px| chunk.get(px) == BlockId::AIR) {
             mesh.add_face(
                 [
                     [pos.x() + 1, pos.y(), pos.z()],
@@ -150,9 +144,7 @@ fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
         }
 
         // Add -x face
-        if let Some(mx) = pos.sub_x(1)
-            && chunk.get(mx) == BlockId::AIR
-        {
+        if pos.sub_x(1).is_none_or(|mx| chunk.get(mx) == BlockId::AIR) {
             mesh.add_face(
                 [
                     [pos.x(), pos.y(), pos.z()],
@@ -175,9 +167,7 @@ fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
         }
 
         // Add +z face
-        if let Some(pz) = pos.add_z(1)
-            && chunk.get(pz) == BlockId::AIR
-        {
+        if pos.add_z(1).is_none_or(|pz| chunk.get(pz) == BlockId::AIR) {
             mesh.add_face(
                 [
                     [pos.x(), pos.y(), pos.z()],
@@ -200,9 +190,7 @@ fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
         }
 
         // Add -z face
-        if let Some(mz) = pos.sub_z(1)
-            && chunk.get(mz) == BlockId::AIR
-        {
+        if pos.sub_z(1).is_none_or(|mz| chunk.get(mz) == BlockId::AIR) {
             mesh.add_face(
                 [
                     [pos.x(), pos.y(), pos.z()],
@@ -279,4 +267,17 @@ fn two_non_contiguous_blocks_have_24_faces() {
     });
     let mesh = build_chunk_mesh(&c);
     assert_eq!(mesh.indices.len(), 24);
+}
+
+#[test]
+fn edges_have_faces() {
+    for pos in LocalPos::all() {
+        if pos.x() != 0 && pos.y() != 0 && pos.z() != 0 {
+            continue;
+        }
+        let chunk =
+            Chunk::from_function(|p| (p == pos).then_some(BlockId::DIRT).unwrap_or(BlockId::AIR));
+        let mesh = build_chunk_mesh(&chunk);
+        assert_eq!(mesh.indices.len(), 12);
+    }
 }
