@@ -165,4 +165,10 @@ impl World {
     pub fn set_block(&mut self, pos: BlockPos, block: BlockId) -> Option<ChunkPos> {
         self.set_block_with(pos, block, |_, _| Chunk::empty())
     }
+
+    /// Get an iterator over the chunks loaded in the world, along with their
+    /// position.
+    pub fn chunks<'a>(&'a self) -> impl Iterator<Item = (ChunkPos, &'a Chunk)> {
+        self.chunks.iter().map(|(k, v)| (*k, v))
+    }
 }
