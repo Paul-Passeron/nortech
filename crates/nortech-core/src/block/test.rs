@@ -37,3 +37,21 @@ fn set_creates_chunks() {
         BlockId::STONE,
     );
 }
+
+#[test]
+fn blocks_in_unloaded_chunks_do_not_exist() {
+    let w = World::empty();
+    assert_eq!(None, w.get_block(BlockPos::new(0, 0, 0)));
+    assert_eq!(None, w.get_block(BlockPos::new(100, 30, 40)));
+    assert_eq!(None, w.get_block(BlockPos::new(-1, 0, 0)));
+    assert_eq!(None, w.get_block(BlockPos::new(-10, -2, -4)));
+}
+
+#[test]
+fn blocks_in_unloaded_chunks_are_air() {
+    let w = World::empty();
+    assert_eq!(BlockId::AIR, w.get_block_or_air(BlockPos::new(0, 0, 0)));
+    assert_eq!(BlockId::AIR, w.get_block_or_air(BlockPos::new(100, 30, 40)));
+    assert_eq!(BlockId::AIR, w.get_block_or_air(BlockPos::new(-1, 0, 0)));
+    assert_eq!(BlockId::AIR, w.get_block_or_air(BlockPos::new(-10, -2, -4)));
+}
