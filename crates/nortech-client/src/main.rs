@@ -12,32 +12,6 @@ use world::WorldRes;
 
 pub mod world;
 
-#[derive(Debug, Component)]
-struct Player;
-
-#[derive(Debug, Component, Deref, DerefMut)]
-struct CameraSensitivity(Vec2);
-
-impl CameraSensitivity {
-    #[allow(unused, reason = "Used by the default implementation")]
-    const DEFAULT_X_SENSITIVITY: f32 = 0.003;
-
-    #[allow(unused, reason = "Used by the default implementation")]
-    const DEFAULT_Y_SENSITIVITY: f32 = 0.003;
-}
-
-impl Default for CameraSensitivity {
-    fn default() -> Self {
-        Self(Vec2::new(
-            Self::DEFAULT_X_SENSITIVITY,
-            Self::DEFAULT_Y_SENSITIVITY,
-        ))
-    }
-}
-
-#[derive(Debug, Component)]
-struct WorldModelCamera;
-
 fn main() {
     App::new()
         .insert_resource(world::get_default_world_res())
@@ -96,25 +70,52 @@ const PLAYER_HEIGHT: f32 = 1.7;
 
 const PLAYER_SPAWN_EYE_POSITION: Vec3 = Vec3::new(7.0, 7.0 + PLAYER_HEIGHT, 7.0);
 const PLAYER_SPAWN_EYE_DIRECTION: Vec3 = Vec3::new(1.0, 0.0, 0.0);
-const PLAYER_SPEED: f32 = 1.4 * 1e-3;
-const PLAYER_FLY_SPEED: f32 = 2.0 * 1e-3;
+const PLAYER_SPEED: f32 = 6.0;
+const PLAYER_FLY_SPEED: f32 = 6.0;
+
+#[derive(Component)]
+#[require(Camera3d, Projection = fly_projection())]
+struct FlyCamera;
+
+#[derive(Debug, Component)]
+#[require(CameraSensitivity, Transform)]
+struct Player;
+
+#[derive(Debug, Component, Deref, DerefMut)]
+struct CameraSensitivity(Vec2);
+
+impl CameraSensitivity {
+    #[allow(unused, reason = "Used by the default implementation")]
+    const DEFAULT_X_SENSITIVITY: f32 = 0.003;
+
+    #[allow(unused, reason = "Used by the default implementation")]
+    const DEFAULT_Y_SENSITIVITY: f32 = 0.003;
+}
+
+impl Default for CameraSensitivity {
+    fn default() -> Self {
+        Self(Vec2::new(
+            Self::DEFAULT_X_SENSITIVITY,
+            Self::DEFAULT_Y_SENSITIVITY,
+        ))
+    }
+}
+
+fn fly_projection() -> Projection {
+    Projection::from(PerspectiveProjection {
+        fov: 70.0_f32.to_radians(),
+        ..default()
+    })
+}
 
 fn spawn_player(mut commands: Commands) {
     commands.spawn((
         Player,
-        CameraSensitivity::default(),
         Transform::from_translation(PLAYER_SPAWN_EYE_POSITION).looking_at(
             PLAYER_SPAWN_EYE_POSITION + PLAYER_SPAWN_EYE_DIRECTION,
             Vec3::Y,
         ),
-        children![(
-            WorldModelCamera,
-            Camera3d::default(),
-            Projection::from(PerspectiveProjection {
-                fov: 70.0_f32.to_radians(),
-                ..default()
-            }),
-        )],
+        children![FlyCamera],
     ));
 }
 
@@ -169,7 +170,8 @@ fn wasd(dt: f32, keys: &Res<ButtonInput<KeyCode>>, facing_rotation: Quat) -> Vec
         return Vec3::ZERO;
     }
     let t = Transform::from_rotation(facing_rotation);
-    t.transform_point(dir).with_y(0.0).normalize() / dt * PLAYER_SPEED
+    let actual_dir = t.transform_point(dir).with_y(0.0).normalize();
+    actual_dir * dt * PLAYER_SPEED
 }
 
 fn fly(dt: f32, keys: &ButtonInput<KeyCode>) -> Vec3 {
@@ -180,7 +182,7 @@ fn fly(dt: f32, keys: &ButtonInput<KeyCode>) -> Vec3 {
     if keys.pressed(KeyCode::ShiftLeft) {
         dir -= Vec3::Y;
     }
-    dir / dt * PLAYER_FLY_SPEED
+    dir * dt * PLAYER_FLY_SPEED
 }
 
 fn update_position(
@@ -189,9 +191,6 @@ fn update_position(
     mut player: Single<&mut Transform, With<Player>>,
 ) {
     let dt = time.delta_secs();
-    if dt.abs() < 1e-6 {
-        return;
-    }
     let mvt = wasd(dt, &keys, player.rotation) + fly(dt, &keys);
     player.translation += mvt;
 }
