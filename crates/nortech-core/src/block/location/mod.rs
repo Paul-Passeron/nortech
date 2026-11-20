@@ -5,6 +5,8 @@ use glam::{IVec3, UVec3};
 #[cfg(test)]
 mod test;
 
+/// Size of a chunk in blocks. A chunk is a cube, so
+/// the number of blocks within a chunk is `CHUNK_SIZE^3`
 pub const CHUNK_SIZE: i32 = 16;
 
 const IVEC3_CHUNK_SIZE: IVec3 = IVec3::new(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE);
@@ -31,20 +33,37 @@ impl BlockPos {
 
     /// Returns the chunk position the block is in. This loses precision,
     /// to be regained with `local`
-    pub fn chunk(&self) -> ChunkPos {
-        ChunkPos(self.0.div_euclid(IVEC3_CHUNK_SIZE))
+    pub const fn chunk(&self) -> ChunkPos {
+        ChunkPos(IVec3::new(
+            self.0.x.div_euclid(CHUNK_SIZE),
+            self.0.y.div_euclid(CHUNK_SIZE),
+            self.0.z.div_euclid(CHUNK_SIZE),
+        ))
     }
 
     /// Returns the position of the block within its chunk. Known to be
     /// within the chunk
-    pub fn local(&self) -> LocalPos {
-        LocalPos(self.0.rem_euclid(IVEC3_CHUNK_SIZE).as_uvec3())
+    pub const fn local(&self) -> LocalPos {
+        LocalPos(UVec3::new(
+            self.0.x.rem_euclid(CHUNK_SIZE) as u32,
+            self.0.y.rem_euclid(CHUNK_SIZE) as u32,
+            self.0.z.rem_euclid(CHUNK_SIZE) as u32,
+        ))
     }
 }
 
 impl ChunkPos {
+    /// Creates a new chunk position at chunk coordinates (x, y, z). Note
+    /// that these aren't world coordinate. If you want to get the chunk
+    /// at world coordinates `x', y', z'`, you should rather call
+    /// `BlockPos::new(x', y', z').chunk()` or `ChunkPos::from_world(x', y', z')`
     pub const fn new(x: i32, y: i32, z: i32) -> Self {
         Self(IVec3::new(x, y, z))
+    }
+
+    /// Returns the chunk position of chunk at world coordinates (x, y, z).
+    pub const fn from_world(x: i32, y: i32, z: i32) -> Self {
+        BlockPos::new(x, y, z).chunk()
     }
 
     /// Returns the origin of the chunk. This means a block position at
