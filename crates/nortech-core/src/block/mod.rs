@@ -42,6 +42,8 @@ impl Chunk {
     /// Returns an empty chunk. All blocks will be set to `AIR`.
     pub fn empty() -> Self {
         Self {
+            // We are using a vec here so the array isn't created on the stack and then
+            // moved in the box, as would `Box::new([...])`.
             blocks: vec![BlockId::AIR; CHUNK_BLOCK_COUNT as usize]
                 .into_boxed_slice()
                 .into_array()
