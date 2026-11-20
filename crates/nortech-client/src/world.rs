@@ -7,10 +7,10 @@ pub struct WorldRes(pub World);
 fn get_default_world() -> World {
     let mut w = World::empty();
     let chunk = Chunk::from_function(|pos| {
-        let z = pos.z();
-        if z < 5 {
+        let y = pos.y();
+        if y < 5 {
             BlockId::STONE
-        } else if z < 7 {
+        } else if y < 7 {
             BlockId::DIRT
         } else {
             BlockId::AIR
