@@ -84,6 +84,41 @@ impl World {
         true
     }
 
+    /// Removes chunk at `at`. If there was no chunk to remove `None` is eturned,
+    /// otherwise the removed chunk is.
+    ///
+    /// This method is to be called everytime you want to remove a chunk as it
+    /// may have side effects you don't want to ignore on the world.
+    pub fn remove_chunk(&mut self, at: ChunkPos) -> Option<Chunk> {
+        self.chunks.remove(&at)
+    }
+
+    /// Adds or replace the chunk at `pos`. If a chunk was replaced, it is returned.
+    pub fn add_or_replace_chunk(&mut self, pos: ChunkPos, chunk: Chunk) -> Option<Chunk> {
+        let res = self.remove_chunk(pos);
+        self.add_chunk_unchecked(pos, chunk);
+        res
+    }
+
+    /// Adds chunk `chunk` at `pos`. Does not care about whether the chunk
+    /// was already populated or not.
+    ///
+    /// This method or one that supersedes it (`World::add_or_replace_chunk`,
+    /// `World::add_chunk`) is to be called everytime you want to add a chunk
+    /// as it may have side effects you don't want to ignore on the world.
+    pub fn add_chunk_unchecked(&mut self, pos: ChunkPos, chunk: Chunk) {
+        self.chunks.insert(pos, chunk);
+    }
+
+    /// Adds chunk `chunk` at `pos`. Gives back the chunk if it couldn't be added
+    pub fn add_chunk(&mut self, pos: ChunkPos, chunk: Chunk) -> Result<(), Chunk> {
+        if self.chunks.contains_key(&pos) {
+            return Err(chunk);
+        }
+        self.add_chunk_unchecked(pos, chunk);
+        Ok(())
+    }
+
     /// Sets the block value at `pos`, creating a chunk with `chunk` and returning
     /// the chunk position of the generated chunk.
     pub fn set_block_with(
@@ -92,13 +127,17 @@ impl World {
         block: BlockId,
         chunk: impl Fn(&Self, ChunkPos) -> Chunk,
     ) -> Option<ChunkPos> {
+        // Try to set the block if its chunk is already generated
         if self.set_block_in_generated_chunks(pos, block) {
             return None;
         }
+
+        // Otherwise, we create the chunk, set the block and register it into
+        // the world
         let chunk_pos = pos.chunk();
         let mut chunk = chunk(self, chunk_pos);
         chunk.blocks[pos.local().index()] = block;
-        self.chunks.insert(chunk_pos, chunk);
+        self.add_chunk_unchecked(chunk_pos, chunk);
         Some(chunk_pos)
     }
 
