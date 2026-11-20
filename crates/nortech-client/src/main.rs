@@ -111,6 +111,7 @@ fn fly_projection() -> Projection {
 fn spawn_player(mut commands: Commands) {
     commands.spawn((
         Player,
+        Visibility::default(),
         Transform::from_translation(PLAYER_SPAWN_EYE_POSITION).looking_at(
             PLAYER_SPAWN_EYE_POSITION + PLAYER_SPAWN_EYE_DIRECTION,
             Vec3::Y,
@@ -125,6 +126,17 @@ fn spawn_world(
     mut materials: ResMut<Assets<StandardMaterial>>,
     world: Res<WorldRes>,
 ) {
+    commands.spawn((
+        PointLight {
+            color: Color::WHITE,
+            intensity: 100_000.0,
+            range: 20.0,
+            shadow_maps_enabled: true,
+            ..default()
+        },
+        Transform::from_xyz(10.0, 17.0, 7.0),
+    ));
+
     for (chunk_pos, chunk) in world.0.chunks() {
         setup_chunk_scene(chunk_pos, chunk, &mut commands, &mut meshes, &mut materials);
     }
