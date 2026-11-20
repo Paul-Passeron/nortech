@@ -39,6 +39,13 @@ impl Chunk {
         self.blocks[pos.index()]
     }
 
+    /// Sets `block` at `pos` and returns the block it replaced.
+    pub fn set(&mut self, pos: LocalPos, block: BlockId) -> BlockId {
+        let res = self.blocks[pos.index()];
+        self.blocks[pos.index()] = block;
+        res
+    }
+
     /// Returns an empty chunk. All blocks will be set to `AIR`.
     pub fn empty() -> Self {
         Self {
@@ -49,6 +56,16 @@ impl Chunk {
                 .into_array()
                 .unwrap(),
         }
+    }
+
+    /// Creates a chunk from `f` where `f` returns the block corresponding to the
+    /// local position within the chunk.
+    pub fn from_function(mut f: impl FnMut(LocalPos) -> BlockId) -> Self {
+        let mut this = Self::empty();
+        for pos in LocalPos::all() {
+            this.set(pos, f(pos));
+        }
+        this
     }
 }
 
@@ -147,5 +164,11 @@ impl World {
     /// if needed.
     pub fn set_block(&mut self, pos: BlockPos, block: BlockId) -> Option<ChunkPos> {
         self.set_block_with(pos, block, |_, _| Chunk::empty())
+    }
+
+    /// Get an iterator over the chunks loaded in the world, along with their
+    /// position.
+    pub fn chunks<'a>(&'a self) -> impl Iterator<Item = (ChunkPos, &'a Chunk)> {
+        self.chunks.iter().map(|(k, v)| (*k, v))
     }
 }

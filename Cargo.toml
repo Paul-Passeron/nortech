@@ -10,7 +10,7 @@ repository = "https://codeberg.org/norezap/NorTech"
 license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
-# nortech-core = { path = "crates/nortech-core" }
+nortech-core = { path = "crates/nortech-core" }
 # nortech-server = { path = "crates/nortech-server" }
 
 [profile.dev]
