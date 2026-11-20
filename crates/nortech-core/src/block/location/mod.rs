@@ -50,6 +50,18 @@ impl BlockPos {
             self.0.z.rem_euclid(CHUNK_SIZE) as u32,
         ))
     }
+
+    pub const fn x(&self) -> i32 {
+        self.0.x
+    }
+
+    pub const fn y(&self) -> i32 {
+        self.0.y
+    }
+
+    pub const fn z(&self) -> i32 {
+        self.0.z
+    }
 }
 
 impl ChunkPos {
@@ -70,6 +82,18 @@ impl ChunkPos {
     /// `self` chunk with a local position of zero
     pub fn origin(&self) -> BlockPos {
         BlockPos(self.0.mul(IVEC3_CHUNK_SIZE))
+    }
+
+    pub const fn x(&self) -> i32 {
+        self.0.x
+    }
+
+    pub const fn y(&self) -> i32 {
+        self.0.y
+    }
+
+    pub const fn z(&self) -> i32 {
+        self.0.z
     }
 }
 
@@ -115,6 +139,18 @@ impl LocalPos {
             y % CHUNK_SIZE as u32,
             z % CHUNK_SIZE as u32,
         ))
+    }
+
+    pub const fn x(&self) -> u32 {
+        self.0.x
+    }
+
+    pub const fn y(&self) -> u32 {
+        self.0.y
+    }
+
+    pub const fn z(&self) -> u32 {
+        self.0.z
     }
 }
 
