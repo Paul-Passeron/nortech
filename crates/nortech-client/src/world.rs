@@ -8,7 +8,7 @@ fn get_default_world() -> World {
     let mut w = World::empty();
     let chunk = Chunk::from_function(|pos| {
         let y = pos.y();
-        if y < 5 {
+        if y < 6 {
             BlockId::STONE
         } else if y < 7 {
             if (pos.x() + pos.z()) % 2 == 0 {
