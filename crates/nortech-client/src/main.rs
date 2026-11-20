@@ -114,7 +114,7 @@ fn spawn_player(mut commands: Commands) {
                 fov: 70.0_f32.to_radians(),
                 ..default()
             }),
-        ),],
+        )],
     ));
 }
 
@@ -151,11 +151,7 @@ fn update_look(
     }
 }
 
-fn wasd(
-    dt: f32,
-    keys: &Res<ButtonInput<KeyCode>>,
-    player: &mut Single<(&mut Transform, &CameraSensitivity), With<Player>>,
-) {
+fn wasd(dt: f32, keys: &Res<ButtonInput<KeyCode>>, facing_rotation: Quat) -> Vec3 {
     let mut dir = Vec3::ZERO;
     if keys.pressed(KeyCode::KeyW) {
         dir -= Vec3::Z;
@@ -169,16 +165,14 @@ fn wasd(
     if keys.pressed(KeyCode::KeyD) {
         dir += Vec3::X;
     }
-    let t = Transform::from_rotation(player.0.rotation);
-    let move_amount = t.transform_point(dir / dt * PLAYER_SPEED).with_y(0.0);
-    player.0.translation += move_amount;
+    if dir == Vec3::ZERO {
+        return Vec3::ZERO;
+    }
+    let t = Transform::from_rotation(facing_rotation);
+    t.transform_point(dir).with_y(0.0).normalize() / dt * PLAYER_SPEED
 }
 
-fn fly(
-    dt: f32,
-    keys: &Res<ButtonInput<KeyCode>>,
-    player: &mut Single<(&mut Transform, &CameraSensitivity), With<Player>>,
-) {
+fn fly(dt: f32, keys: &ButtonInput<KeyCode>) -> Vec3 {
     let mut dir = Vec3::ZERO;
     if keys.pressed(KeyCode::Space) {
         dir += Vec3::Y;
@@ -186,19 +180,18 @@ fn fly(
     if keys.pressed(KeyCode::ShiftLeft) {
         dir -= Vec3::Y;
     }
-
-    player.0.translation += dir / dt * PLAYER_FLY_SPEED;
+    dir / dt * PLAYER_FLY_SPEED
 }
 
 fn update_position(
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
-    mut player: Single<(&mut Transform, &CameraSensitivity), With<Player>>,
+    mut player: Single<&mut Transform, With<Player>>,
 ) {
     let dt = time.delta_secs();
     if dt.abs() < 1e-6 {
         return;
     }
-    wasd(dt, &keys, &mut player);
-    fly(dt, &keys, &mut player);
+    let mvt = wasd(dt, &keys, player.rotation) + fly(dt, &keys);
+    player.translation += mvt;
 }
