@@ -3818,6 +3818,7 @@ name = "nortech-client"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "nortech-core",
 ]
 
 [[package]]

@@ -11,7 +11,7 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
-# nortech-core.workspace = true
+nortech-core.workspace = true
 # nortech-server.workspace = true
 bevy = "0.20.1"
 

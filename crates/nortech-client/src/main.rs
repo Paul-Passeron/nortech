@@ -1,5 +1,7 @@
-use bevy::prelude::*;
+use bevy::prelude as b;
+
+pub mod world;
 
 fn main() {
-    App::new().add_plugins(DefaultPlugins).run();
+    b::App::new().add_plugins(b::DefaultPlugins).run();
 }
