@@ -152,6 +152,60 @@ impl LocalPos {
     pub const fn z(&self) -> u32 {
         self.0.z
     }
+
+    pub fn add_y(self, off: u32) -> Option<Self> {
+        let new_y = self.y() + off;
+        if new_y > CHUNK_SIZE as u32 {
+            return None;
+        };
+        Some(Self(UVec3 { y: new_y, ..self.0 }))
+    }
+
+    pub fn sub_y(self, off: u32) -> Option<Self> {
+        if self.y() < off {
+            return None;
+        };
+        Some(Self(UVec3 {
+            y: self.y() - off,
+            ..self.0
+        }))
+    }
+
+    pub fn add_z(self, off: u32) -> Option<Self> {
+        let new_z = self.z() + off;
+        if new_z > CHUNK_SIZE as u32 {
+            return None;
+        };
+        Some(Self(UVec3 { z: new_z, ..self.0 }))
+    }
+
+    pub fn sub_z(self, off: u32) -> Option<Self> {
+        if self.z() < off {
+            return None;
+        };
+        Some(Self(UVec3 {
+            z: self.z() - off,
+            ..self.0
+        }))
+    }
+
+    pub fn add_x(self, off: u32) -> Option<Self> {
+        let new_x = self.x() + off;
+        if new_x > CHUNK_SIZE as u32 {
+            return None;
+        };
+        Some(Self(UVec3 { z: new_x, ..self.0 }))
+    }
+
+    pub fn sub_x(self, off: u32) -> Option<Self> {
+        if self.x() < off {
+            return None;
+        };
+        Some(Self(UVec3 {
+            z: self.x() - off,
+            ..self.0
+        }))
+    }
 }
 
 impl Add<LocalPos> for BlockPos {
