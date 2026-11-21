@@ -16,6 +16,10 @@ impl BlockId {
     pub const AIR: Self = Self(0);
     pub const DIRT: Self = Self(1);
     pub const STONE: Self = Self(2);
+
+    pub fn get_texture_id(&self) -> u16 {
+        self.0
+    }
 }
 
 const CHUNK_BLOCK_COUNT: u32 = (CHUNK_SIZE * CHUNK_SIZE * CHUNK_SIZE) as u32;

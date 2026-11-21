@@ -10,6 +10,7 @@ use nortech_core::{BlockId, Chunk, ChunkPos, LocalPos};
 
 use world::WorldRes;
 
+pub mod meshing;
 pub mod world;
 
 fn main() {

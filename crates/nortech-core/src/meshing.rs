@@ -1,47 +1,21 @@
 use crate::{BlockId, Chunk, LocalPos};
 
-struct DiscreteMeshData {
-    positions: Vec<[u32; 3]>,
-    normals: Vec<[i32; 3]>,
-    uvs: Vec<[u32; 2]>,
-    indices: Vec<[u32; 3]>,
-}
-
 pub struct MeshData {
-    pub positions: Vec<[f32; 3]>,
-    pub normals: Vec<[f32; 3]>,
-    pub uvs: Vec<[f32; 2]>,
+    pub positions: Vec<[u32; 3]>,
+    pub normals: Vec<[i32; 3]>,
+    pub uvs: Vec<[u32; 2]>,
     pub indices: Vec<[u32; 3]>,
+    pub texture_ids: Vec<u16>,
 }
 
-impl DiscreteMeshData {
+impl MeshData {
     pub fn new() -> Self {
         Self {
             positions: Vec::new(),
             normals: Vec::new(),
             uvs: Vec::new(),
             indices: Vec::new(),
-        }
-    }
-
-    pub fn into_mesh_data(self) -> MeshData {
-        MeshData {
-            positions: self
-                .positions
-                .into_iter()
-                .map(|v| [v[0] as f32, v[1] as f32, v[2] as f32])
-                .collect(),
-            normals: self
-                .normals
-                .into_iter()
-                .map(|v| [v[0] as f32, v[1] as f32, v[2] as f32])
-                .collect(),
-            uvs: self
-                .uvs
-                .into_iter()
-                .map(|v| [v[0] as f32, v[1] as f32])
-                .collect(),
-            indices: self.indices,
+            texture_ids: Vec::new(),
         }
     }
 
@@ -50,6 +24,7 @@ impl DiscreteMeshData {
         positions: [[u32; 3]; 3],
         normals: [[i32; 3]; 3],
         uvs: [[u32; 2]; 3],
+        texture_id: u16,
     ) {
         // Naive: just allocate indices
         let base = self.positions.len() as u32;
@@ -63,13 +38,16 @@ impl DiscreteMeshData {
             self.uvs.push(u);
         }
         self.indices.push([base, base + 1, base + 2]);
+        self.texture_ids.push(texture_id);
     }
 }
 
-fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
-    let mut mesh = DiscreteMeshData::new();
+pub fn build_chunk_mesh(chunk: &Chunk) -> MeshData {
+    let mut mesh = MeshData::new();
     for pos in LocalPos::all() {
         let block = chunk.get(pos);
+        let texture_id = block.get_texture_id();
+
         if block == BlockId::AIR {
             continue;
         }
@@ -84,6 +62,7 @@ fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
                 ],
                 [[0, 1, 0], [0, 1, 0], [0, 1, 0]],
                 [[0, 0], [1, 0], [0, 1]],
+                texture_id,
             );
 
             mesh.add_face(
@@ -94,6 +73,7 @@ fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
                 ],
                 [[0, 1, 0], [0, 1, 0], [0, 1, 0]],
                 [[1, 1], [1, 0], [0, 1]],
+                texture_id,
             );
         }
 
@@ -107,6 +87,7 @@ fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
                 ],
                 [[0, -1, 0], [0, -1, 0], [0, -1, 0]],
                 [[0, 0], [1, 0], [0, 1]],
+                texture_id,
             );
 
             mesh.add_face(
@@ -117,6 +98,7 @@ fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
                 ],
                 [[0, -1, 0], [0, -1, 0], [0, -1, 0]],
                 [[1, 1], [1, 0], [0, 1]],
+                texture_id,
             );
         }
 
@@ -130,6 +112,7 @@ fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
                 ],
                 [[1, 0, 0], [1, 0, 0], [1, 0, 0]],
                 [[0, 0], [1, 0], [0, 1]],
+                texture_id,
             );
 
             mesh.add_face(
@@ -140,6 +123,7 @@ fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
                 ],
                 [[1, 0, 0], [1, 0, 0], [1, 0, 0]],
                 [[1, 1], [1, 0], [0, 1]],
+                texture_id,
             );
         }
 
@@ -153,6 +137,7 @@ fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
                 ],
                 [[-1, 0, 0], [-1, 0, 0], [-1, 0, 0]],
                 [[0, 0], [1, 0], [0, 1]],
+                texture_id,
             );
 
             mesh.add_face(
@@ -163,6 +148,7 @@ fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
                 ],
                 [[-1, 0, 0], [-1, 0, 0], [-1, 0, 0]],
                 [[1, 1], [1, 0], [0, 1]],
+                texture_id,
             );
         }
 
@@ -176,6 +162,7 @@ fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
                 ],
                 [[0, 0, 1], [0, 0, 1], [0, 0, 1]],
                 [[0, 0], [1, 0], [0, 1]],
+                texture_id,
             );
 
             mesh.add_face(
@@ -186,6 +173,7 @@ fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
                 ],
                 [[0, 0, -1], [0, 0, -1], [0, 0, -1]],
                 [[1, 1], [1, 0], [0, 1]],
+                texture_id,
             );
         }
 
@@ -199,6 +187,7 @@ fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
                 ],
                 [[0, 0, -1], [0, 0, -1], [0, 0, -1]],
                 [[0, 0], [1, 0], [0, 1]],
+                texture_id,
             );
 
             mesh.add_face(
@@ -209,14 +198,11 @@ fn build_discrete_chunk_mesh(chunk: &Chunk) -> DiscreteMeshData {
                 ],
                 [[0, 0, -1], [0, 0, -1], [0, 0, -1]],
                 [[1, 1], [1, 0], [0, 1]],
+                texture_id,
             );
         }
     }
     mesh
-}
-
-pub fn build_chunk_mesh(chunk: &Chunk) -> MeshData {
-    build_discrete_chunk_mesh(chunk).into_mesh_data()
 }
 
 #[test]
