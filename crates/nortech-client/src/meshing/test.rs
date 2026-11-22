@@ -40,24 +40,37 @@ fn single_block_has_12_triangles() {
     let mesh = build_chunk_mesh(&c);
     let mesh = mesh_data_to_bevy(&mesh);
     let triangles = mesh.triangles().unwrap().count();
+    let vertices = mesh.count_vertices();
+    let indices = mesh.indices().unwrap().len();
     assert_eq!(triangles, 12);
+    assert_eq!(vertices, 24);
+    assert_eq!(indices, 36);
 }
 
 #[test]
 fn two_contiguous_blocks_have_20_triangles() {
+    let poses = [
+        LocalPos::new(8, 7, 7),
+        LocalPos::new(6, 7, 7),
+        LocalPos::new(7, 8, 7),
+        LocalPos::new(7, 6, 7),
+        LocalPos::new(7, 7, 8),
+        LocalPos::new(7, 7, 6),
+    ];
     let p1 = LocalPos::new(7, 7, 7);
-    let p2 = LocalPos::new(7, 8, 7);
-    let c = Chunk::from_function(|pos| {
-        if p1 == pos || p2 == pos {
-            BlockId::DIRT
-        } else {
-            BlockId::AIR
-        }
-    });
-    let mesh = build_chunk_mesh(&c);
-    let mesh = mesh_data_to_bevy(&mesh);
-    let triangles = mesh.triangles().unwrap().count();
-    assert_eq!(triangles, 20);
+    for p2 in poses {
+        let c = Chunk::from_function(|pos| {
+            if p1 == pos || p2 == pos {
+                BlockId::DIRT
+            } else {
+                BlockId::AIR
+            }
+        });
+        let mesh = build_chunk_mesh(&c);
+        let mesh = mesh_data_to_bevy(&mesh);
+        let triangles = mesh.triangles().unwrap().count();
+        assert_eq!(triangles, 20);
+    }
 }
 
 #[test]
@@ -74,7 +87,11 @@ fn two_non_contiguous_blocks_have_24_triangles() {
     let mesh = build_chunk_mesh(&c);
     let mesh = mesh_data_to_bevy(&mesh);
     let triangles = mesh.triangles().unwrap().count();
+    let vertices = mesh.count_vertices();
+    let indices = mesh.indices().unwrap().len();
     assert_eq!(triangles, 24);
+    assert_eq!(vertices, 48);
+    assert_eq!(indices, 72);
 }
 
 #[test]
@@ -88,6 +105,10 @@ fn edges_have_all_their_triangles() {
         let mesh = build_chunk_mesh(&chunk);
         let mesh = mesh_data_to_bevy(&mesh);
         let triangles = mesh.triangles().unwrap().count();
+        let vertices = mesh.count_vertices();
+        let indices = mesh.indices().unwrap().len();
         assert_eq!(triangles, 12);
+        assert_eq!(vertices, 24);
+        assert_eq!(indices, 36);
     }
 }
