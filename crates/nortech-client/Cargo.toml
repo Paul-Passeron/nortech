@@ -13,7 +13,7 @@ workspace = true
 [dependencies]
 nortech-core.workspace = true
 # nortech-server.workspace = true
-bevy = "0.20.1"
+bevy = { version = "0.20.1", features = ["bevy_dev_tools", "render_dev_tools"] }
 
 [features]
 dev = ["bevy/dynamic_linking"]
