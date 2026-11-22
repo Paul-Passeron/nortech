@@ -1,6 +1,7 @@
 use std::f32::consts::FRAC_PI_2;
 
 use bevy::{
+    dev_tools::fps_overlay::FpsOverlayPlugin,
     input::mouse::AccumulatedMouseMotion,
     prelude::*,
     window::{CursorGrabMode, CursorOptions},
@@ -8,9 +9,8 @@ use bevy::{
 
 use nortech_core::{Chunk, ChunkPos, meshing::build_chunk_mesh};
 
+use meshing::{ChunkMaterial, mesh_data_to_bevy};
 use world::WorldRes;
-
-use crate::meshing::{ChunkMaterial, mesh_data_to_bevy};
 
 pub mod meshing;
 pub mod world;
@@ -18,7 +18,11 @@ pub mod world;
 fn main() {
     App::new()
         .insert_resource(world::get_default_world_res())
-        .add_plugins((DefaultPlugins, MaterialPlugin::<ChunkMaterial>::default()))
+        .add_plugins((
+            DefaultPlugins,
+            MaterialPlugin::<ChunkMaterial>::default(),
+            FpsOverlayPlugin::default(),
+        ))
         .add_systems(Startup, cursor_grab)
         .add_systems(Startup, (spawn_player, spawn_world))
         .add_systems(Update, (update_look, update_position))
