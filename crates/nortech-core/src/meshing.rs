@@ -19,28 +19,17 @@ impl MeshData {
         }
     }
 
-    pub fn add_face(
-        &mut self,
-        positions: [[u32; 3]; 3],
-        normals: [[i32; 3]; 3],
-        uvs: [[u32; 2]; 3],
-        texture_id: u32,
-    ) {
-        // Naive: just allocate indices
+    /// Adds a quad from its 4 corners `[A, B, C, D]`, listed counter-clockwise
+    /// when seen from outside the block (Bevy's front face). The 4 vertices are
+    /// shared by the two triangles (A, B, C) and (A, C, D).
+    pub fn add_quad(&mut self, corners: [[u32; 3]; 4], normal: [i32; 3], texture_id: u32) {
         let base = self.positions.len() as u32;
-        for p in positions {
-            self.positions.push(p);
-        }
-        for n in normals {
-            self.normals.push(n);
-        }
-        for u in uvs {
-            self.uvs.push(u);
-        }
+        self.positions.extend(corners);
+        self.normals.extend([normal; 4]);
+        self.uvs.extend([[0, 0], [1, 0], [1, 1], [0, 1]]);
+        self.texture_ids.extend([texture_id; 4]);
         self.indices.push([base, base + 1, base + 2]);
-        self.texture_ids.push(texture_id);
-        self.texture_ids.push(texture_id);
-        self.texture_ids.push(texture_id);
+        self.indices.push([base, base + 2, base + 3]);
     }
 }
 
@@ -54,156 +43,88 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> MeshData {
             continue;
         }
 
-        // Every face is a quad A, B, C, D listed counter-clockwise when seen
-        // from outside the block (Bevy's front face), split into the two
-        // triangles (A, B, C) and (A, C, D).
+        let (x, y, z) = (pos.x(), pos.y(), pos.z());
 
-        // Add +y
+        // Add +y face
         if pos.add_y(1).is_none_or(|py| chunk.get(py) == BlockId::AIR) {
-            mesh.add_face(
+            mesh.add_quad(
                 [
-                    [pos.x(), pos.y() + 1, pos.z()],
-                    [pos.x(), pos.y() + 1, pos.z() + 1],
-                    [pos.x() + 1, pos.y() + 1, pos.z() + 1],
+                    [x, y + 1, z],
+                    [x, y + 1, z + 1],
+                    [x + 1, y + 1, z + 1],
+                    [x + 1, y + 1, z],
                 ],
-                [[0, 1, 0], [0, 1, 0], [0, 1, 0]],
-                [[0, 0], [1, 0], [1, 1]],
-                texture_id,
-            );
-
-            mesh.add_face(
-                [
-                    [pos.x(), pos.y() + 1, pos.z()],
-                    [pos.x() + 1, pos.y() + 1, pos.z() + 1],
-                    [pos.x() + 1, pos.y() + 1, pos.z()],
-                ],
-                [[0, 1, 0], [0, 1, 0], [0, 1, 0]],
-                [[0, 0], [1, 1], [0, 1]],
+                [0, 1, 0],
                 texture_id,
             );
         }
 
         // Add -y face
         if pos.sub_y(1).is_none_or(|my| chunk.get(my) == BlockId::AIR) {
-            mesh.add_face(
+            mesh.add_quad(
                 [
-                    [pos.x(), pos.y(), pos.z()],
-                    [pos.x() + 1, pos.y(), pos.z()],
-                    [pos.x() + 1, pos.y(), pos.z() + 1],
+                    [x, y, z],
+                    [x + 1, y, z],
+                    [x + 1, y, z + 1],
+                    [x, y, z + 1],
                 ],
-                [[0, -1, 0], [0, -1, 0], [0, -1, 0]],
-                [[0, 0], [1, 0], [1, 1]],
-                texture_id,
-            );
-
-            mesh.add_face(
-                [
-                    [pos.x(), pos.y(), pos.z()],
-                    [pos.x() + 1, pos.y(), pos.z() + 1],
-                    [pos.x(), pos.y(), pos.z() + 1],
-                ],
-                [[0, -1, 0], [0, -1, 0], [0, -1, 0]],
-                [[0, 0], [1, 1], [0, 1]],
+                [0, -1, 0],
                 texture_id,
             );
         }
 
         // Add +x face
         if pos.add_x(1).is_none_or(|px| chunk.get(px) == BlockId::AIR) {
-            mesh.add_face(
+            mesh.add_quad(
                 [
-                    [pos.x() + 1, pos.y(), pos.z()],
-                    [pos.x() + 1, pos.y() + 1, pos.z()],
-                    [pos.x() + 1, pos.y() + 1, pos.z() + 1],
+                    [x + 1, y, z],
+                    [x + 1, y + 1, z],
+                    [x + 1, y + 1, z + 1],
+                    [x + 1, y, z + 1],
                 ],
-                [[1, 0, 0], [1, 0, 0], [1, 0, 0]],
-                [[0, 0], [1, 0], [1, 1]],
-                texture_id,
-            );
-
-            mesh.add_face(
-                [
-                    [pos.x() + 1, pos.y(), pos.z()],
-                    [pos.x() + 1, pos.y() + 1, pos.z() + 1],
-                    [pos.x() + 1, pos.y(), pos.z() + 1],
-                ],
-                [[1, 0, 0], [1, 0, 0], [1, 0, 0]],
-                [[0, 0], [1, 1], [0, 1]],
+                [1, 0, 0],
                 texture_id,
             );
         }
 
         // Add -x face
         if pos.sub_x(1).is_none_or(|mx| chunk.get(mx) == BlockId::AIR) {
-            mesh.add_face(
+            mesh.add_quad(
                 [
-                    [pos.x(), pos.y(), pos.z()],
-                    [pos.x(), pos.y(), pos.z() + 1],
-                    [pos.x(), pos.y() + 1, pos.z() + 1],
+                    [x, y, z],
+                    [x, y, z + 1],
+                    [x, y + 1, z + 1],
+                    [x, y + 1, z],
                 ],
-                [[-1, 0, 0], [-1, 0, 0], [-1, 0, 0]],
-                [[0, 0], [1, 0], [1, 1]],
-                texture_id,
-            );
-
-            mesh.add_face(
-                [
-                    [pos.x(), pos.y(), pos.z()],
-                    [pos.x(), pos.y() + 1, pos.z() + 1],
-                    [pos.x(), pos.y() + 1, pos.z()],
-                ],
-                [[-1, 0, 0], [-1, 0, 0], [-1, 0, 0]],
-                [[0, 0], [1, 1], [0, 1]],
+                [-1, 0, 0],
                 texture_id,
             );
         }
 
         // Add +z face
         if pos.add_z(1).is_none_or(|pz| chunk.get(pz) == BlockId::AIR) {
-            mesh.add_face(
+            mesh.add_quad(
                 [
-                    [pos.x(), pos.y(), pos.z() + 1],
-                    [pos.x() + 1, pos.y(), pos.z() + 1],
-                    [pos.x() + 1, pos.y() + 1, pos.z() + 1],
+                    [x, y, z + 1],
+                    [x + 1, y, z + 1],
+                    [x + 1, y + 1, z + 1],
+                    [x, y + 1, z + 1],
                 ],
-                [[0, 0, 1], [0, 0, 1], [0, 0, 1]],
-                [[0, 0], [1, 0], [1, 1]],
-                texture_id,
-            );
-
-            mesh.add_face(
-                [
-                    [pos.x(), pos.y(), pos.z() + 1],
-                    [pos.x() + 1, pos.y() + 1, pos.z() + 1],
-                    [pos.x(), pos.y() + 1, pos.z() + 1],
-                ],
-                [[0, 0, 1], [0, 0, 1], [0, 0, 1]],
-                [[0, 0], [1, 1], [0, 1]],
+                [0, 0, 1],
                 texture_id,
             );
         }
 
         // Add -z face
         if pos.sub_z(1).is_none_or(|mz| chunk.get(mz) == BlockId::AIR) {
-            mesh.add_face(
+            mesh.add_quad(
                 [
-                    [pos.x(), pos.y(), pos.z()],
-                    [pos.x(), pos.y() + 1, pos.z()],
-                    [pos.x() + 1, pos.y() + 1, pos.z()],
+                    [x, y, z],
+                    [x, y + 1, z],
+                    [x + 1, y + 1, z],
+                    [x + 1, y, z],
                 ],
-                [[0, 0, -1], [0, 0, -1], [0, 0, -1]],
-                [[0, 0], [1, 0], [1, 1]],
-                texture_id,
-            );
-
-            mesh.add_face(
-                [
-                    [pos.x(), pos.y(), pos.z()],
-                    [pos.x() + 1, pos.y() + 1, pos.z()],
-                    [pos.x() + 1, pos.y(), pos.z()],
-                ],
-                [[0, 0, -1], [0, 0, -1], [0, 0, -1]],
-                [[0, 0], [1, 1], [0, 1]],
+                [0, 0, -1],
                 texture_id,
             );
         }
