@@ -1,11 +1,15 @@
-use crate::world::get_default_world_res;
-
 use bevy::{
     asset::RenderAssetUsages,
-    mesh::{Indices, MeshCompressionArgs, MeshVertexAttribute, VertexAttributeValues},
+    material::{descriptor::RenderPipelineDescriptor, specialize::SpecializedMeshPipelineError},
+    mesh::{Indices, MeshVertexAttribute, MeshVertexBufferLayoutRef, VertexAttributeValues},
+    pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
+    render::render_resource::AsBindGroup,
 };
-use nortech_core::meshing::{MeshData, build_chunk_mesh};
+use nortech_core::meshing::MeshData;
+
+#[cfg(test)]
+mod test;
 
 fn get_mesh_data_positions(mesh_data: &MeshData) -> VertexAttributeValues {
     VertexAttributeValues::Float32x3(
@@ -48,11 +52,11 @@ fn get_mesh_data_indices(mesh_data: &MeshData) -> Indices {
 }
 
 fn get_mesh_data_texture_ids(mesh_data: &MeshData) -> VertexAttributeValues {
-    VertexAttributeValues::Uint16(mesh_data.texture_ids.iter().copied().collect())
+    VertexAttributeValues::Uint32(mesh_data.texture_ids.iter().copied().collect())
 }
 
 pub const ATTRIBUTE_TEXTURE_ID: MeshVertexAttribute =
-    MeshVertexAttribute::new("TextureId", 988540917, bevy::mesh::VertexFormat::Uint16);
+    MeshVertexAttribute::new("TextureId", 988540917, bevy::mesh::VertexFormat::Uint32);
 
 pub fn mesh_data_to_bevy(mesh_data: &MeshData) -> Mesh {
     let mut mesh = Mesh::new(
@@ -73,15 +77,38 @@ pub fn mesh_data_to_bevy(mesh_data: &MeshData) -> Mesh {
     mesh
 }
 
-#[test]
-fn default_chunks_mesh() {
-    let default_world = get_default_world_res().0;
-    for (_, chunk) in default_world.chunks() {
-        let mesh_data = build_chunk_mesh(chunk);
-        let bevy_mesh = mesh_data_to_bevy(&mesh_data);
-        bevy_mesh
-            .compressed_mesh(&MeshCompressionArgs::none())
-            .ok()
-            .unwrap();
+const SHADER_ASSET_PATH: &str = "shaders/chunk.wesl";
+
+#[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
+pub struct ChunkMaterial {}
+
+impl Material for ChunkMaterial {
+    fn vertex_shader() -> bevy::shader::ShaderRef {
+        SHADER_ASSET_PATH.into()
+    }
+
+    fn fragment_shader() -> bevy::shader::ShaderRef {
+        SHADER_ASSET_PATH.into()
+    }
+
+    fn specialize(
+        _pipeline: &MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        layout: &MeshVertexBufferLayoutRef,
+        _key: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        let vertex_layout = layout.0.get_layout(&[
+            Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
+            ATTRIBUTE_TEXTURE_ID.at_shader_location(1),
+        ])?;
+        descriptor.vertex.buffers = vec![vertex_layout];
+        Ok(())
+    }
+
+    fn enable_prepass() -> bool {
+        false
+    }
+    fn enable_shadows() -> bool {
+        false
     }
 }
