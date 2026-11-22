@@ -1,6 +1,8 @@
 use crate::{meshing::mesh_data_to_bevy, world::get_default_world_res};
+
 use bevy::mesh::MeshCompressionArgs;
-use nortech_core::meshing::build_chunk_mesh;
+
+use nortech_core::{BlockId, Chunk, LocalPos, meshing::build_chunk_mesh};
 
 #[test]
 fn default_chunks_mesh() {
@@ -12,5 +14,80 @@ fn default_chunks_mesh() {
             .compressed_mesh(&MeshCompressionArgs::none())
             .ok()
             .unwrap();
+    }
+}
+
+#[test]
+fn empty_chunk_has_no_triangles() {
+    let mesh = build_chunk_mesh(&Chunk::empty());
+    let mesh = mesh_data_to_bevy(&mesh);
+    let vertices = mesh.count_vertices();
+    let triangles = mesh.triangles().unwrap().count();
+    assert_eq!(vertices, 0);
+    assert_eq!(triangles, 0);
+}
+
+#[test]
+fn single_block_has_12_triangles() {
+    let p = LocalPos::new(7, 7, 7);
+    let c = Chunk::from_function(|pos| {
+        if p == pos {
+            BlockId::DIRT
+        } else {
+            BlockId::AIR
+        }
+    });
+    let mesh = build_chunk_mesh(&c);
+    let mesh = mesh_data_to_bevy(&mesh);
+    let triangles = mesh.triangles().unwrap().count();
+    assert_eq!(triangles, 12);
+}
+
+#[test]
+fn two_contiguous_blocks_have_20_triangles() {
+    let p1 = LocalPos::new(7, 7, 7);
+    let p2 = LocalPos::new(7, 8, 7);
+    let c = Chunk::from_function(|pos| {
+        if p1 == pos || p2 == pos {
+            BlockId::DIRT
+        } else {
+            BlockId::AIR
+        }
+    });
+    let mesh = build_chunk_mesh(&c);
+    let mesh = mesh_data_to_bevy(&mesh);
+    let triangles = mesh.triangles().unwrap().count();
+    assert_eq!(triangles, 20);
+}
+
+#[test]
+fn two_non_contiguous_blocks_have_24_triangles() {
+    let p1 = LocalPos::new(7, 7, 7);
+    let p2 = LocalPos::new(7, 9, 7);
+    let c = Chunk::from_function(|pos| {
+        if p1 == pos || p2 == pos {
+            BlockId::DIRT
+        } else {
+            BlockId::AIR
+        }
+    });
+    let mesh = build_chunk_mesh(&c);
+    let mesh = mesh_data_to_bevy(&mesh);
+    let triangles = mesh.triangles().unwrap().count();
+    assert_eq!(triangles, 24);
+}
+
+#[test]
+fn edges_have_all_their_triangles() {
+    for pos in LocalPos::all() {
+        if pos.x() != 0 && pos.y() != 0 && pos.z() != 0 {
+            continue;
+        }
+        let chunk =
+            Chunk::from_function(|p| (p == pos).then_some(BlockId::DIRT).unwrap_or(BlockId::AIR));
+        let mesh = build_chunk_mesh(&chunk);
+        let mesh = mesh_data_to_bevy(&mesh);
+        let triangles = mesh.triangles().unwrap().count();
+        assert_eq!(triangles, 12);
     }
 }
