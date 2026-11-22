@@ -17,8 +17,8 @@ impl BlockId {
     pub const DIRT: Self = Self(1);
     pub const STONE: Self = Self(2);
 
-    pub fn get_texture_id(&self) -> u16 {
-        self.0
+    pub fn get_texture_id(&self) -> u32 {
+        self.0 as u32
     }
 }
 

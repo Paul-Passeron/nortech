@@ -5,7 +5,7 @@ pub struct MeshData {
     pub normals: Vec<[i32; 3]>,
     pub uvs: Vec<[u32; 2]>,
     pub indices: Vec<[u32; 3]>,
-    pub texture_ids: Vec<u16>,
+    pub texture_ids: Vec<u32>,
 }
 
 impl MeshData {
@@ -24,7 +24,7 @@ impl MeshData {
         positions: [[u32; 3]; 3],
         normals: [[i32; 3]; 3],
         uvs: [[u32; 2]; 3],
-        texture_id: u16,
+        texture_id: u32,
     ) {
         // Naive: just allocate indices
         let base = self.positions.len() as u32;
@@ -39,6 +39,8 @@ impl MeshData {
         }
         self.indices.push([base, base + 1, base + 2]);
         self.texture_ids.push(texture_id);
+        self.texture_ids.push(texture_id);
+        self.texture_ids.push(texture_id);
     }
 }
 
@@ -52,27 +54,31 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> MeshData {
             continue;
         }
 
+        // Every face is a quad A, B, C, D listed counter-clockwise when seen
+        // from outside the block (Bevy's front face), split into the two
+        // triangles (A, B, C) and (A, C, D).
+
         // Add +y
         if pos.add_y(1).is_none_or(|py| chunk.get(py) == BlockId::AIR) {
             mesh.add_face(
                 [
                     [pos.x(), pos.y() + 1, pos.z()],
-                    [pos.x() + 1, pos.y() + 1, pos.z()],
                     [pos.x(), pos.y() + 1, pos.z() + 1],
+                    [pos.x() + 1, pos.y() + 1, pos.z() + 1],
                 ],
                 [[0, 1, 0], [0, 1, 0], [0, 1, 0]],
-                [[0, 0], [1, 0], [0, 1]],
+                [[0, 0], [1, 0], [1, 1]],
                 texture_id,
             );
 
             mesh.add_face(
                 [
+                    [pos.x(), pos.y() + 1, pos.z()],
                     [pos.x() + 1, pos.y() + 1, pos.z() + 1],
                     [pos.x() + 1, pos.y() + 1, pos.z()],
-                    [pos.x(), pos.y() + 1, pos.z() + 1],
                 ],
                 [[0, 1, 0], [0, 1, 0], [0, 1, 0]],
-                [[1, 1], [1, 0], [0, 1]],
+                [[0, 0], [1, 1], [0, 1]],
                 texture_id,
             );
         }
@@ -83,21 +89,21 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> MeshData {
                 [
                     [pos.x(), pos.y(), pos.z()],
                     [pos.x() + 1, pos.y(), pos.z()],
-                    [pos.x(), pos.y(), pos.z() + 1],
+                    [pos.x() + 1, pos.y(), pos.z() + 1],
                 ],
                 [[0, -1, 0], [0, -1, 0], [0, -1, 0]],
-                [[0, 0], [1, 0], [0, 1]],
+                [[0, 0], [1, 0], [1, 1]],
                 texture_id,
             );
 
             mesh.add_face(
                 [
+                    [pos.x(), pos.y(), pos.z()],
                     [pos.x() + 1, pos.y(), pos.z() + 1],
-                    [pos.x() + 1, pos.y(), pos.z()],
                     [pos.x(), pos.y(), pos.z() + 1],
                 ],
                 [[0, -1, 0], [0, -1, 0], [0, -1, 0]],
-                [[1, 1], [1, 0], [0, 1]],
+                [[0, 0], [1, 1], [0, 1]],
                 texture_id,
             );
         }
@@ -108,21 +114,21 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> MeshData {
                 [
                     [pos.x() + 1, pos.y(), pos.z()],
                     [pos.x() + 1, pos.y() + 1, pos.z()],
-                    [pos.x() + 1, pos.y(), pos.z() + 1],
+                    [pos.x() + 1, pos.y() + 1, pos.z() + 1],
                 ],
                 [[1, 0, 0], [1, 0, 0], [1, 0, 0]],
-                [[0, 0], [1, 0], [0, 1]],
+                [[0, 0], [1, 0], [1, 1]],
                 texture_id,
             );
 
             mesh.add_face(
                 [
-                    [pos.x(), pos.y() + 1, pos.z() + 1],
-                    [pos.x(), pos.y() + 1, pos.z()],
-                    [pos.x(), pos.y(), pos.z() + 1],
+                    [pos.x() + 1, pos.y(), pos.z()],
+                    [pos.x() + 1, pos.y() + 1, pos.z() + 1],
+                    [pos.x() + 1, pos.y(), pos.z() + 1],
                 ],
                 [[1, 0, 0], [1, 0, 0], [1, 0, 0]],
-                [[1, 1], [1, 0], [0, 1]],
+                [[0, 0], [1, 1], [0, 1]],
                 texture_id,
             );
         }
@@ -132,22 +138,22 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> MeshData {
             mesh.add_face(
                 [
                     [pos.x(), pos.y(), pos.z()],
-                    [pos.x(), pos.y() + 1, pos.z()],
                     [pos.x(), pos.y(), pos.z() + 1],
+                    [pos.x(), pos.y() + 1, pos.z() + 1],
                 ],
                 [[-1, 0, 0], [-1, 0, 0], [-1, 0, 0]],
-                [[0, 0], [1, 0], [0, 1]],
+                [[0, 0], [1, 0], [1, 1]],
                 texture_id,
             );
 
             mesh.add_face(
                 [
+                    [pos.x(), pos.y(), pos.z()],
                     [pos.x(), pos.y() + 1, pos.z() + 1],
                     [pos.x(), pos.y() + 1, pos.z()],
-                    [pos.x(), pos.y(), pos.z() + 1],
                 ],
                 [[-1, 0, 0], [-1, 0, 0], [-1, 0, 0]],
-                [[1, 1], [1, 0], [0, 1]],
+                [[0, 0], [1, 1], [0, 1]],
                 texture_id,
             );
         }
@@ -156,23 +162,23 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> MeshData {
         if pos.add_z(1).is_none_or(|pz| chunk.get(pz) == BlockId::AIR) {
             mesh.add_face(
                 [
-                    [pos.x(), pos.y(), pos.z()],
-                    [pos.x() + 1, pos.y(), pos.z()],
-                    [pos.x(), pos.y() + 1, pos.z()],
+                    [pos.x(), pos.y(), pos.z() + 1],
+                    [pos.x() + 1, pos.y(), pos.z() + 1],
+                    [pos.x() + 1, pos.y() + 1, pos.z() + 1],
                 ],
                 [[0, 0, 1], [0, 0, 1], [0, 0, 1]],
-                [[0, 0], [1, 0], [0, 1]],
+                [[0, 0], [1, 0], [1, 1]],
                 texture_id,
             );
 
             mesh.add_face(
                 [
-                    [pos.x() + 1, pos.y() + 1, pos.z()],
-                    [pos.x() + 1, pos.y(), pos.z()],
-                    [pos.x(), pos.y() + 1, pos.z()],
+                    [pos.x(), pos.y(), pos.z() + 1],
+                    [pos.x() + 1, pos.y() + 1, pos.z() + 1],
+                    [pos.x(), pos.y() + 1, pos.z() + 1],
                 ],
-                [[0, 0, -1], [0, 0, -1], [0, 0, -1]],
-                [[1, 1], [1, 0], [0, 1]],
+                [[0, 0, 1], [0, 0, 1], [0, 0, 1]],
+                [[0, 0], [1, 1], [0, 1]],
                 texture_id,
             );
         }
@@ -182,22 +188,22 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> MeshData {
             mesh.add_face(
                 [
                     [pos.x(), pos.y(), pos.z()],
-                    [pos.x() + 1, pos.y(), pos.z()],
                     [pos.x(), pos.y() + 1, pos.z()],
+                    [pos.x() + 1, pos.y() + 1, pos.z()],
                 ],
                 [[0, 0, -1], [0, 0, -1], [0, 0, -1]],
-                [[0, 0], [1, 0], [0, 1]],
+                [[0, 0], [1, 0], [1, 1]],
                 texture_id,
             );
 
             mesh.add_face(
                 [
+                    [pos.x(), pos.y(), pos.z()],
                     [pos.x() + 1, pos.y() + 1, pos.z()],
                     [pos.x() + 1, pos.y(), pos.z()],
-                    [pos.x(), pos.y() + 1, pos.z()],
                 ],
                 [[0, 0, -1], [0, 0, -1], [0, 0, -1]],
-                [[1, 1], [1, 0], [0, 1]],
+                [[0, 0], [1, 1], [0, 1]],
                 texture_id,
             );
         }
