@@ -1,4 +1,4 @@
-use nortech_core::{BlockId, CHUNK_SIZE, Chunk};
+use nortech_core::{BlockId, CHUNK_SIZE, Chunk, ChunkPos};
 
 use crate::world_gen::WorldGen;
 
@@ -8,31 +8,45 @@ pub struct Superflat {
 
 impl Default for Superflat {
     fn default() -> Self {
+        Self::empty()
+            .stack(BlockId::DIRT, 7)
+            .stack(BlockId::DIRT, 1)
+    }
+}
+
+impl Superflat {
+    pub fn empty() -> Self {
         Self {
-            slice: [
-                BlockId::STONE,
-                BlockId::STONE,
-                BlockId::STONE,
-                BlockId::STONE,
-                BlockId::STONE,
-                BlockId::STONE,
-                BlockId::STONE,
-                BlockId::DIRT,
-                BlockId::AIR,
-                BlockId::AIR,
-                BlockId::AIR,
-                BlockId::AIR,
-                BlockId::AIR,
-                BlockId::AIR,
-                BlockId::AIR,
-                BlockId::AIR,
-            ],
+            slice: [BlockId::AIR; CHUNK_SIZE as usize],
         }
+    }
+
+    pub fn set(&mut self, block: BlockId, height: usize) -> bool {
+        if height >= CHUNK_SIZE as usize {
+            return false;
+        }
+        self.slice[height] = block;
+        true
+    }
+
+    pub fn stack(mut self, block: BlockId, height: usize) -> Self {
+        let mut air: usize = (CHUNK_SIZE - 1) as usize;
+        while air > 0 && self.slice[air] == BlockId::AIR {
+            air -= 1;
+        }
+        for i in air..height.min(CHUNK_SIZE as usize) {
+            self.set(block, i);
+        }
+        self
     }
 }
 
 impl WorldGen for Superflat {
-    fn generate_chunk(&mut self, _: nortech_core::ChunkPos) -> Chunk {
-        Chunk::from_function(|local| self.slice[local.y() as usize])
+    fn generate_chunk(&mut self, pos: ChunkPos) -> Chunk {
+        if pos.y() != 0 {
+            Chunk::empty()
+        } else {
+            Chunk::from_function(|local| self.slice[local.y() as usize])
+        }
     }
 }
