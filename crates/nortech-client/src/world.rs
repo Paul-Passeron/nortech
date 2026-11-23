@@ -1,8 +1,14 @@
 use bevy::prelude as b;
+
 use nortech_core::{BlockId, CHUNK_SIZE, Chunk, ChunkPos, World};
 
+use nortech_server::world_gen::{WorldGen, superflat::Superflat};
+
 #[derive(b::Resource)]
-pub struct WorldRes(pub World);
+pub struct WorldRes {
+    pub world: World,
+    pub generator: Box<dyn WorldGen>,
+}
 
 const fn get_chunk(pos: nortech_core::LocalPos, flip_x: bool, flip_z: bool) -> BlockId {
     let x = if flip_x {
@@ -43,7 +49,7 @@ const fn get_chunk(pos: nortech_core::LocalPos, flip_x: bool, flip_z: bool) -> B
     }
 }
 
-fn get_default_world() -> World {
+pub fn get_default_world() -> World {
     let mut w = World::empty();
 
     let chunk_poses = [
@@ -66,5 +72,8 @@ fn get_default_world() -> World {
 }
 
 pub fn get_default_world_res() -> WorldRes {
-    WorldRes(get_default_world())
+    WorldRes {
+        world: World::empty(),
+        generator: Box::new(Superflat::default()),
+    }
 }

@@ -11,7 +11,7 @@ license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
 nortech-core = { path = "crates/nortech-core" }
-# nortech-server = { path = "crates/nortech-server" }
+nortech-server = { path = "crates/nortech-server" }
 
 [profile.dev]
 opt-level = 1

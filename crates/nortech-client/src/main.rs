@@ -122,7 +122,7 @@ fn spawn_world(
         Transform::from_xyz(10.0, 17.0, 7.0),
     ));
 
-    for (chunk_pos, chunk) in world.0.chunks() {
+    for (chunk_pos, chunk) in world.world.chunks() {
         setup_chunk_scene(chunk_pos, chunk, &mut commands, &mut meshes, &mut materials);
     }
 }

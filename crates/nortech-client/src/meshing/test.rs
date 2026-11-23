@@ -1,4 +1,4 @@
-use crate::{meshing::mesh_data_to_bevy, world::get_default_world_res};
+use crate::{meshing::mesh_data_to_bevy, world::get_default_world};
 
 use bevy::mesh::MeshCompressionArgs;
 
@@ -6,7 +6,7 @@ use nortech_core::{BlockId, Chunk, LocalPos, meshing::build_chunk_mesh};
 
 #[test]
 fn default_chunks_mesh() {
-    let default_world = get_default_world_res().0;
+    let default_world = get_default_world();
     for (_, chunk) in default_world.chunks() {
         let mesh_data = build_chunk_mesh(chunk);
         let bevy_mesh = mesh_data_to_bevy(&mesh_data);
