@@ -59,6 +59,8 @@ cargo_common_metadata = "allow"
 
 trivial_regex = "allow"
 
+cast_precision_loss = "allow"
+
 [workspace.lints.rust]
 unused_qualifications = "warn"
 unsafe_op_in_unsafe_fn = "warn"

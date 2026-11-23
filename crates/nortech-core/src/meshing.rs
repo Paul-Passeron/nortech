@@ -9,7 +9,7 @@ pub struct MeshData {
 }
 
 impl MeshData {
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             positions: Vec::new(),
             normals: Vec::new(),
@@ -30,6 +30,12 @@ impl MeshData {
         self.texture_ids.extend([texture_id; 4]);
         self.indices.push([base, base + 1, base + 2]);
         self.indices.push([base, base + 2, base + 3]);
+    }
+}
+
+impl Default for MeshData {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -62,12 +68,7 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> MeshData {
         // Add -y face
         if pos.sub_y(1).is_none_or(|my| chunk.get(my) == BlockId::AIR) {
             mesh.add_quad(
-                [
-                    [x, y, z],
-                    [x + 1, y, z],
-                    [x + 1, y, z + 1],
-                    [x, y, z + 1],
-                ],
+                [[x, y, z], [x + 1, y, z], [x + 1, y, z + 1], [x, y, z + 1]],
                 [0, -1, 0],
                 texture_id,
             );
@@ -90,12 +91,7 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> MeshData {
         // Add -x face
         if pos.sub_x(1).is_none_or(|mx| chunk.get(mx) == BlockId::AIR) {
             mesh.add_quad(
-                [
-                    [x, y, z],
-                    [x, y, z + 1],
-                    [x, y + 1, z + 1],
-                    [x, y + 1, z],
-                ],
+                [[x, y, z], [x, y, z + 1], [x, y + 1, z + 1], [x, y + 1, z]],
                 [-1, 0, 0],
                 texture_id,
             );
@@ -118,12 +114,7 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> MeshData {
         // Add -z face
         if pos.sub_z(1).is_none_or(|mz| chunk.get(mz) == BlockId::AIR) {
             mesh.add_quad(
-                [
-                    [x, y, z],
-                    [x, y + 1, z],
-                    [x + 1, y + 1, z],
-                    [x + 1, y, z],
-                ],
+                [[x, y, z], [x, y + 1, z], [x + 1, y + 1, z], [x + 1, y, z]],
                 [0, 0, -1],
                 texture_id,
             );
@@ -188,8 +179,13 @@ fn edges_have_faces() {
         if pos.x() != 0 && pos.y() != 0 && pos.z() != 0 {
             continue;
         }
-        let chunk =
-            Chunk::from_function(|p| (p == pos).then_some(BlockId::DIRT).unwrap_or(BlockId::AIR));
+        let chunk = Chunk::from_function(|p| {
+            if p == pos {
+                BlockId::DIRT
+            } else {
+                BlockId::AIR
+            }
+        });
         let mesh = build_chunk_mesh(&chunk);
         assert_eq!(mesh.indices.len(), 12);
     }

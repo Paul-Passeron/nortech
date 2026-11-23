@@ -18,7 +18,7 @@ impl BlockId {
     pub const STONE: Self = Self(2);
 
     pub fn get_texture_id(&self) -> u32 {
-        self.0 as u32
+        u32::from(self.0)
     }
 }
 
@@ -254,7 +254,7 @@ impl World {
     }
 
     /// Every generated chunk, loaded or not.
-    pub fn store(&self) -> &WorldStore {
+    pub const fn store(&self) -> &WorldStore {
         &self.store
     }
 
@@ -309,8 +309,7 @@ impl World {
             poses.push(pos);
             self.unload_chunk(pos);
         }
-        return self
-            .add_chunk(chunk_pos, chunk)
-            .map(|_| if poses.is_empty() { None } else { Some(poses) });
+        self.add_chunk(chunk_pos, chunk)
+            .map(|()| if poses.is_empty() { None } else { Some(poses) })
     }
 }

@@ -52,11 +52,11 @@ fn get_mesh_data_indices(mesh_data: &MeshData) -> Indices {
 }
 
 fn get_mesh_data_texture_ids(mesh_data: &MeshData) -> VertexAttributeValues {
-    VertexAttributeValues::Uint32(mesh_data.texture_ids.iter().copied().collect())
+    VertexAttributeValues::Uint32(mesh_data.texture_ids.clone())
 }
 
 pub const ATTRIBUTE_TEXTURE_ID: MeshVertexAttribute =
-    MeshVertexAttribute::new("TextureId", 988540917, bevy::mesh::VertexFormat::Uint32);
+    MeshVertexAttribute::new("TextureId", 988_540_917, bevy::mesh::VertexFormat::Uint32);
 
 pub fn mesh_data_to_bevy(mesh_data: &MeshData) -> Mesh {
     let mut mesh = Mesh::new(

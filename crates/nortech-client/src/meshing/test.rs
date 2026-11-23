@@ -100,8 +100,13 @@ fn edges_have_all_their_triangles() {
         if pos.x() != 0 && pos.y() != 0 && pos.z() != 0 {
             continue;
         }
-        let chunk =
-            Chunk::from_function(|p| (p == pos).then_some(BlockId::DIRT).unwrap_or(BlockId::AIR));
+        let chunk = Chunk::from_function(|p| {
+            if p == pos {
+                BlockId::DIRT
+            } else {
+                BlockId::AIR
+            }
+        });
         let mesh = build_chunk_mesh(&chunk);
         let mesh = mesh_data_to_bevy(&mesh);
         let triangles = mesh.triangles().unwrap().count();

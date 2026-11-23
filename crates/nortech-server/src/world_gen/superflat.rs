@@ -15,13 +15,13 @@ impl Default for Superflat {
 }
 
 impl Superflat {
-    pub fn empty() -> Self {
+    pub const fn empty() -> Self {
         Self {
             slice: [BlockId::AIR; CHUNK_SIZE as usize],
         }
     }
 
-    pub fn set(&mut self, block: BlockId, height: usize) -> bool {
+    pub const fn set(&mut self, block: BlockId, height: usize) -> bool {
         if height >= CHUNK_SIZE as usize {
             return false;
         }
@@ -29,6 +29,7 @@ impl Superflat {
         true
     }
 
+    #[must_use]
     pub fn stack(mut self, block: BlockId, height: usize) -> Self {
         let mut air: usize = (CHUNK_SIZE - 1) as usize;
         while air > 0 && self.slice[air] == BlockId::AIR {

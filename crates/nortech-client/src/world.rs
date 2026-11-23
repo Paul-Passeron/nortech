@@ -4,7 +4,7 @@ use nortech_core::{BlockId, CHUNK_SIZE, Chunk, ChunkPos, World};
 #[derive(b::Resource)]
 pub struct WorldRes(pub World);
 
-fn get_chunk(pos: nortech_core::LocalPos, flip_x: bool, flip_z: bool) -> BlockId {
+const fn get_chunk(pos: nortech_core::LocalPos, flip_x: bool, flip_z: bool) -> BlockId {
     let x = if flip_x {
         CHUNK_SIZE as u32 - pos.x()
     } else {
