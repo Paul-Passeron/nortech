@@ -65,13 +65,9 @@ pub fn mesh_data_to_bevy(mesh_data: &MeshData) -> Mesh {
     );
 
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, get_mesh_data_positions(mesh_data));
-
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, get_mesh_data_normals(mesh_data));
-
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, get_mesh_data_uvs(mesh_data));
-
     mesh.insert_indices(get_mesh_data_indices(mesh_data));
-
     mesh.insert_attribute(ATTRIBUTE_TEXTURE_ID, get_mesh_data_texture_ids(mesh_data));
 
     mesh

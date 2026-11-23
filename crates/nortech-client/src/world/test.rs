@@ -5,7 +5,7 @@ fn loads_exactly_capacity_chunks_around_position() {
     let mut w = get_default_world_res();
     let changes = w.generate_and_unload_chunks_around_position(BlockPos::new(8, 8, 8), 27);
     assert_eq!(changes.loaded.len(), 27);
-    assert!(changes.unloaded.is_empty());
+    assert_eq!(changes.unloaded, &[]);
     assert_eq!(w.world.chunks().count(), 27);
     assert!(w.world.is_loaded(ChunkPos::new(-1, -1, -1)));
     assert!(w.world.is_loaded(ChunkPos::new(1, 1, 1)));
@@ -29,8 +29,8 @@ fn small_moves_near_the_chunk_center_change_nothing() {
     let mut w = get_default_world_res();
     w.generate_and_unload_chunks_around_position(BlockPos::new(8, 8, 8), 27);
     let changes = w.generate_and_unload_chunks_around_position(BlockPos::new(7, 7, 7), 27);
-    assert!(changes.loaded.is_empty());
-    assert!(changes.unloaded.is_empty());
+    assert_eq!(&changes.loaded, &[]);
+    assert_eq!(&changes.unloaded, &[]);
 }
 
 #[test]

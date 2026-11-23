@@ -103,7 +103,7 @@ fn setup_chunk_material(
                 rows: 1,
             });
 
-            settings.sampler = ImageSampler::nearest()
+            settings.sampler = ImageSampler::nearest();
         })
         .load("textures/blocks/atlas.png");
     let handle = materials.add(ChunkMaterial { array_texture });
