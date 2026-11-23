@@ -13,6 +13,7 @@ mod test;
 pub struct WorldRes {
     pub world: World,
     pub generator: Box<dyn WorldGen>,
+    last_update: Option<(BlockPos, usize)>,
 }
 
 const fn get_chunk(pos: nortech_core::LocalPos, flip_x: bool, flip_z: bool) -> BlockId {
@@ -80,6 +81,7 @@ pub fn get_default_world_res() -> WorldRes {
     WorldRes {
         world: World::empty(),
         generator: Box::new(Superflat::default()),
+        last_update: None,
     }
 }
 
@@ -96,14 +98,16 @@ impl WorldRes {
     /// Keeps the `capacity` chunks closest to `position` loaded, generating the
     /// ones that were never generated, and unloads every other loaded chunk.
     /// Unloaded chunks stay in the world store.
-    ///
-    /// Naive: recomputes the whole set on every call, even if the player
-    /// didn't change chunk.
     pub fn generate_and_unload_chunks_around_position(
         &mut self,
         position: BlockPos,
         capacity: usize,
     ) -> ChunkChanges {
+        if self.last_update == Some((position, capacity)) {
+            return ChunkChanges::default(); // nothing loaded, nothing unloaded
+        }
+        self.last_update = Some((position, capacity));
+
         let wanted = closest_chunks(position, capacity);
         let mut changes = ChunkChanges::default();
 
