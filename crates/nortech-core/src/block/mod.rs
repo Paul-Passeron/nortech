@@ -270,13 +270,47 @@ impl World {
         })
     }
 
-    // TODO: capacity-based unloading. Was a work-in-progress stub without a
-    // body; with the HashMap store it needs an eviction order (e.g. distance
-    // to the player) rather than a Vec index.
-    // pub fn add_chunk_by_appending_or_unloading_if_capacity_exceeded(
-    //     &mut self,
-    //     cap: usize,
-    //     chunk_pos: ChunkPos,
-    //     chunk: Chunk,
-    // )
+    /// Adds `chunk` to the loaded chunks as well as the store.
+    ///
+    /// If the chunk at `chunk_pos` is unloaded and there are more
+    /// than `cap` loaded chunks, the chunk furthest away from the
+    /// player is unloaded and "replaced" by `chunk`. If the chunk
+    /// was already present in the store or the `cap` is zero, it
+    /// is returned back to the caller as an error.
+    pub fn add_chunk_by_appending_or_unloading_if_capacity_exceeded(
+        &mut self,
+        cap: usize,
+        chunk_pos: ChunkPos,
+        chunk: Chunk,
+        player_position: BlockPos,
+    ) -> Result<Option<Vec<ChunkPos>>, Chunk> {
+        if cap == 0 || self.store.contains(chunk_pos) {
+            return Err(chunk);
+        }
+        let cap = cap.min(self.loaded_chunks.len());
+
+        let ppos = player_position.chunk();
+
+        let mut poses = Vec::with_capacity(self.loaded_chunks.len() - cap);
+        while self.loaded_chunks.len() > cap {
+            let mut maxi = None;
+            for (p, _) in self.chunks() {
+                let v = ppos.dist(p);
+                if let Some((maxi_p, maxi_v)) = maxi.as_mut()
+                    && *maxi_v < v
+                {
+                    *maxi_v = v;
+                    *maxi_p = p;
+                } else {
+                    maxi = Some((p, v));
+                }
+            }
+            let pos = maxi.unwrap().0;
+            poses.push(pos);
+            self.unload_chunk(pos);
+        }
+        return self
+            .add_chunk(chunk_pos, chunk)
+            .map(|_| if poses.is_empty() { None } else { Some(poses) });
+    }
 }
