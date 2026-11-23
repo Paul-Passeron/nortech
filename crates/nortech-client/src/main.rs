@@ -49,6 +49,9 @@ fn setup_chunk_scene(
     materials: &mut ResMut<Assets<ChunkMaterial>>,
 ) {
     let mesh_data = build_chunk_mesh(chunk);
+    if mesh_data.positions.is_empty() {
+        return;
+    }
     let bevy_mesh = mesh_data_to_bevy(&mesh_data);
     let p = chunk_pos.origin();
     commands.spawn((
