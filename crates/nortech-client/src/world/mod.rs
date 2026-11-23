@@ -4,7 +4,7 @@ use bevy::prelude as b;
 
 use nortech_core::{BlockId, BlockPos, CHUNK_SIZE, Chunk, ChunkPos, World};
 
-use nortech_server::world_gen::{WorldGen, superflat::Superflat};
+use nortech_server::world_gen::{WorldGen, noise_gen::NoiseGen};
 
 #[cfg(test)]
 mod test;
@@ -80,7 +80,7 @@ pub fn get_default_world() -> World {
 pub fn get_default_world_res() -> WorldRes {
     WorldRes {
         world: World::empty(),
-        generator: Box::new(Superflat::default()),
+        generator: Box::new(NoiseGen::new(12345)),
         last_update: None,
     }
 }
