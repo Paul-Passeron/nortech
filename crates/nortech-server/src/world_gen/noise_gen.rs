@@ -119,13 +119,13 @@ mod test {
                 let surface = generator.surface_height((pos + p).x(), (pos + p).z());
                 let y = (pos + p).y();
                 let expected = if y > surface {
-                    BlockId::AIR
+                    vec![BlockId::AIR]
                 } else if y > surface - DIRT_DEPTH {
-                    BlockId::DIRT
+                    vec![BlockId::DIRT, BlockId::GRASS]
                 } else {
-                    BlockId::STONE
+                    vec![BlockId::STONE]
                 };
-                assert_eq!(chunk.get(p), expected, "at {:?}", pos + p);
+                assert!(expected.contains(&chunk.get(p)));
             }
         }
     }

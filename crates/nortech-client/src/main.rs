@@ -7,7 +7,7 @@ use bevy::{
     window::{CursorGrabMode, CursorOptions},
 };
 
-use nortech_core::{BlockPos, Chunk, ChunkPos, meshing::build_chunk_mesh};
+use nortech_core::{BlockPos, ChunkPos, meshing::build_chunk_mesh};
 
 use crate::{
     meshing::{ChunkMaterial, mesh_data_to_bevy},
@@ -47,12 +47,12 @@ struct ChunkMesh(ChunkPos);
 
 fn setup_chunk_scene(
     chunk_pos: ChunkPos,
-    chunk: &Chunk,
+    world: &nortech_core::World,
     commands: &mut Commands,
     meshes: &mut ResMut<Assets<Mesh>>,
     material: Handle<ChunkMaterial>,
 ) {
-    let mesh_data = build_chunk_mesh(chunk);
+    let mesh_data = build_chunk_mesh(world, chunk_pos);
     if mesh_data.positions.is_empty() {
         return;
     }
@@ -127,10 +127,10 @@ fn spawn_world(
         Transform::from_xyz(10.0, 17.0, 7.0),
     ));
 
-    for (chunk_pos, chunk) in world.world.chunks() {
+    for (chunk_pos, _) in world.world.chunks() {
         setup_chunk_scene(
             chunk_pos,
-            chunk,
+            &world.world,
             &mut commands,
             &mut meshes,
             chunk_material.0.clone(),
@@ -159,21 +159,41 @@ fn load_and_unload_chunks_around_player(
     if changes.loaded.is_empty() && changes.unloaded.is_empty() {
         return;
     }
-    let to_unload: HashSet<_> = HashSet::from_iter(changes.unloaded);
-    for mesh in query {
-        if to_unload.contains(&mesh.1.0) {
-            commands.entity(mesh.0).despawn();
+
+    let loaded: HashSet<ChunkPos> = changes.loaded.iter().copied().collect();
+    let to_remesh: HashSet<ChunkPos> = loaded
+        .iter()
+        .flat_map(|&pos| face_neighbors(pos))
+        .filter(|pos| !loaded.contains(pos) && world.world.is_loaded(*pos))
+        .collect();
+
+    let to_despawn: HashSet<ChunkPos> =
+        changes.unloaded.iter().chain(&to_remesh).copied().collect();
+    for (entity, ChunkMesh(pos)) in query {
+        if to_despawn.contains(pos) {
+            commands.entity(entity).despawn();
         }
     }
 
-    for chunk_pos in changes.loaded {
-        let chunk = world.world.store().get(chunk_pos).unwrap();
+    for chunk_pos in loaded.into_iter().chain(to_remesh) {
         setup_chunk_scene(
             chunk_pos,
-            chunk,
+            &world.world,
             &mut commands,
             &mut meshes,
             chunk_material.0.clone(),
         );
     }
+}
+
+const fn face_neighbors(pos: ChunkPos) -> [ChunkPos; 6] {
+    let (x, y, z) = (pos.x(), pos.y(), pos.z());
+    [
+        ChunkPos::new(x + 1, y, z),
+        ChunkPos::new(x - 1, y, z),
+        ChunkPos::new(x, y + 1, z),
+        ChunkPos::new(x, y - 1, z),
+        ChunkPos::new(x, y, z + 1),
+        ChunkPos::new(x, y, z - 1),
+    ]
 }
