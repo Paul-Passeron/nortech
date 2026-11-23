@@ -11,4 +11,4 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
-glam = "0.34.3"
+glam.workspace = true
