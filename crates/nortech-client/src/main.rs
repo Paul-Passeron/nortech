@@ -2,6 +2,7 @@ use std::collections::HashSet;
 
 use bevy::{
     dev_tools::fps_overlay::FpsOverlayPlugin,
+    image::{ImageArrayLayout, ImageLoaderSettings, ImageSampler},
     prelude::*,
     window::{CursorGrabMode, CursorOptions},
 };
@@ -27,7 +28,10 @@ fn main() {
             FpsOverlayPlugin::default(),
         ))
         .add_systems(Startup, cursor_grab)
-        .add_systems(Startup, (spawn_player, spawn_world))
+        .add_systems(
+            Startup,
+            (setup_chunk_material, spawn_player, spawn_world).chain(),
+        )
         .add_systems(Update, (update_look, update_position))
         .add_systems(Update, load_and_unload_chunks_around_player)
         .run();
@@ -46,7 +50,7 @@ fn setup_chunk_scene(
     chunk: &Chunk,
     commands: &mut Commands,
     meshes: &mut ResMut<Assets<Mesh>>,
-    materials: &mut ResMut<Assets<ChunkMaterial>>,
+    material: Handle<ChunkMaterial>,
 ) {
     let mesh_data = build_chunk_mesh(chunk);
     if mesh_data.positions.is_empty() {
@@ -56,7 +60,7 @@ fn setup_chunk_scene(
     let p = chunk_pos.origin();
     commands.spawn((
         Mesh3d(meshes.add(bevy_mesh)),
-        MeshMaterial3d(materials.add(ChunkMaterial {})),
+        MeshMaterial3d(material),
         Transform::from_xyz(p.x() as f32, p.y() as f32, p.z() as f32),
         ChunkMesh(chunk_pos),
     ));
@@ -83,11 +87,34 @@ fn spawn_player(mut commands: Commands) {
     ));
 }
 
+#[derive(Resource)]
+struct ChunkMaterialHandle(Handle<ChunkMaterial>);
+
+fn setup_chunk_material(
+    mut commands: Commands,
+    mut materials: ResMut<Assets<ChunkMaterial>>,
+    asset_server: Res<AssetServer>,
+) {
+    let array_texture = asset_server
+        .load_builder()
+        .with_settings(|settings: &mut ImageLoaderSettings| {
+            settings.array_layout = Some(ImageArrayLayout::GridCount {
+                columns: 3,
+                rows: 1,
+            });
+
+            settings.sampler = ImageSampler::nearest()
+        })
+        .load("textures/blocks/atlas.png");
+    let handle = materials.add(ChunkMaterial { array_texture });
+    commands.insert_resource(ChunkMaterialHandle(handle));
+}
+
 fn spawn_world(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<ChunkMaterial>>,
     world: Res<WorldRes>,
+    chunk_material: Res<ChunkMaterialHandle>,
 ) {
     commands.spawn((
         PointLight {
@@ -101,7 +128,13 @@ fn spawn_world(
     ));
 
     for (chunk_pos, chunk) in world.world.chunks() {
-        setup_chunk_scene(chunk_pos, chunk, &mut commands, &mut meshes, &mut materials);
+        setup_chunk_scene(
+            chunk_pos,
+            chunk,
+            &mut commands,
+            &mut meshes,
+            chunk_material.0.clone(),
+        );
     }
 }
 
@@ -118,7 +151,7 @@ fn load_and_unload_chunks_around_player(
     mut world: ResMut<WorldRes>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<ChunkMaterial>>,
+    chunk_material: Res<ChunkMaterialHandle>,
     query: Query<(Entity, &ChunkMesh)>,
 ) {
     let player_block_pos = get_player_block_pos(&player);
@@ -135,6 +168,12 @@ fn load_and_unload_chunks_around_player(
 
     for chunk_pos in changes.loaded {
         let chunk = world.world.store().get(chunk_pos).unwrap();
-        setup_chunk_scene(chunk_pos, chunk, &mut commands, &mut meshes, &mut materials);
+        setup_chunk_scene(
+            chunk_pos,
+            chunk,
+            &mut commands,
+            &mut meshes,
+            chunk_material.0.clone(),
+        );
     }
 }

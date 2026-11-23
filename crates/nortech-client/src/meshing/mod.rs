@@ -80,7 +80,11 @@ pub fn mesh_data_to_bevy(mesh_data: &MeshData) -> Mesh {
 const SHADER_ASSET_PATH: &str = "shaders/chunk.wesl";
 
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
-pub struct ChunkMaterial {}
+pub struct ChunkMaterial {
+    #[texture(0, dimension = "2d_array")]
+    #[sampler(1)]
+    pub array_texture: Handle<Image>,
+}
 
 impl Material for ChunkMaterial {
     fn vertex_shader() -> bevy::shader::ShaderRef {
