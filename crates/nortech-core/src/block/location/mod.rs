@@ -1,4 +1,4 @@
-use std::ops::{Add, Mul};
+use std::ops::{Add, Mul, Sub};
 
 use glam::{IVec3, UVec3, Vec3, vec3};
 
@@ -273,6 +273,14 @@ impl Add<Self> for ChunkPos {
             self.0.y + rhs.0.y,
             self.0.z + rhs.0.z,
         ))
+    }
+}
+
+impl Sub<Self> for BlockPos {
+    type Output = Self;
+
+    fn sub(self, rhs: Self) -> Self::Output {
+        Self::new(self.x() - rhs.x(), self.y() - rhs.y(), self.z() - rhs.z())
     }
 }
 

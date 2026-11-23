@@ -7,7 +7,7 @@ use bevy::{
     window::{CursorGrabMode, CursorOptions},
 };
 
-use nortech_core::{BlockPos, Chunk, ChunkPos, meshing::build_chunk_mesh};
+use nortech_core::{BlockPos, ChunkPos, meshing::build_chunk_mesh};
 
 use crate::{
     meshing::{ChunkMaterial, mesh_data_to_bevy},
@@ -47,12 +47,12 @@ struct ChunkMesh(ChunkPos);
 
 fn setup_chunk_scene(
     chunk_pos: ChunkPos,
-    chunk: &Chunk,
+    world: &nortech_core::World,
     commands: &mut Commands,
     meshes: &mut ResMut<Assets<Mesh>>,
     material: Handle<ChunkMaterial>,
 ) {
-    let mesh_data = build_chunk_mesh(chunk);
+    let mesh_data = build_chunk_mesh(world, chunk_pos);
     if mesh_data.positions.is_empty() {
         return;
     }
@@ -127,10 +127,10 @@ fn spawn_world(
         Transform::from_xyz(10.0, 17.0, 7.0),
     ));
 
-    for (chunk_pos, chunk) in world.world.chunks() {
+    for (chunk_pos, _) in world.world.chunks() {
         setup_chunk_scene(
             chunk_pos,
-            chunk,
+            &world.world,
             &mut commands,
             &mut meshes,
             chunk_material.0.clone(),
@@ -167,10 +167,9 @@ fn load_and_unload_chunks_around_player(
     }
 
     for chunk_pos in changes.loaded {
-        let chunk = world.world.store().get(chunk_pos).unwrap();
         setup_chunk_scene(
             chunk_pos,
-            chunk,
+            &world.world,
             &mut commands,
             &mut meshes,
             chunk_material.0.clone(),
