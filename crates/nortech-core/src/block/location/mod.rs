@@ -1,6 +1,6 @@
 use std::ops::{Add, Mul};
 
-use glam::{IVec3, UVec3};
+use glam::{IVec3, UVec3, Vec3, vec3};
 
 #[cfg(test)]
 mod test;
@@ -62,6 +62,14 @@ impl BlockPos {
     pub const fn z(&self) -> i32 {
         self.0.z
     }
+
+    pub const fn as_vec3(&self) -> Vec3 {
+        vec3(self.x() as f32, self.y() as f32, self.z() as f32)
+    }
+
+    pub fn dist(&self, other: Self) -> f32 {
+        self.as_vec3().distance(other.as_vec3())
+    }
 }
 
 impl ChunkPos {
@@ -94,6 +102,14 @@ impl ChunkPos {
 
     pub const fn z(&self) -> i32 {
         self.0.z
+    }
+
+    pub const fn as_vec3(&self) -> Vec3 {
+        vec3(self.x() as f32, self.y() as f32, self.z() as f32)
+    }
+
+    pub fn dist(&self, other: Self) -> f32 {
+        self.as_vec3().distance(other.as_vec3())
     }
 }
 
@@ -205,6 +221,14 @@ impl LocalPos {
             x: self.x() - off,
             ..self.0
         }))
+    }
+
+    pub const fn as_vec3(&self) -> Vec3 {
+        vec3(self.x() as f32, self.y() as f32, self.z() as f32)
+    }
+
+    pub fn dist(&self, other: Self) -> f32 {
+        self.as_vec3().distance(other.as_vec3())
     }
 }
 
