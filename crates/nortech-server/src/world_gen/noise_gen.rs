@@ -125,7 +125,7 @@ mod test {
                 } else {
                     vec![BlockId::STONE]
                 };
-                assert!(expected.contains(&chunk.get(p)))
+                assert!(expected.contains(&chunk.get(p)));
             }
         }
     }
