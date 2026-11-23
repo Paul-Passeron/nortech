@@ -122,7 +122,7 @@ fn load_and_unload_chunks_around_player(
     query: Query<(Entity, &ChunkMesh)>,
 ) {
     let player_block_pos = get_player_block_pos(&player);
-    let changes = world.generate_and_unload_chunks_around_position(player_block_pos, 64);
+    let changes = world.generate_and_unload_chunks_around_position(player_block_pos, 4096);
     if changes.loaded.is_empty() && changes.unloaded.is_empty() {
         return;
     }
