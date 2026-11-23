@@ -52,11 +52,11 @@ fn get_mesh_data_indices(mesh_data: &MeshData) -> Indices {
 }
 
 fn get_mesh_data_texture_ids(mesh_data: &MeshData) -> VertexAttributeValues {
-    VertexAttributeValues::Uint32(mesh_data.texture_ids.iter().copied().collect())
+    VertexAttributeValues::Uint32(mesh_data.texture_ids.clone())
 }
 
 pub const ATTRIBUTE_TEXTURE_ID: MeshVertexAttribute =
-    MeshVertexAttribute::new("TextureId", 988540917, bevy::mesh::VertexFormat::Uint32);
+    MeshVertexAttribute::new("TextureId", 988_540_917, bevy::mesh::VertexFormat::Uint32);
 
 pub fn mesh_data_to_bevy(mesh_data: &MeshData) -> Mesh {
     let mut mesh = Mesh::new(
@@ -80,7 +80,11 @@ pub fn mesh_data_to_bevy(mesh_data: &MeshData) -> Mesh {
 const SHADER_ASSET_PATH: &str = "shaders/chunk.wesl";
 
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
-pub struct ChunkMaterial {}
+pub struct ChunkMaterial {
+    #[texture(0, dimension = "2d_array")]
+    #[sampler(1)]
+    pub array_texture: Handle<Image>,
+}
 
 impl Material for ChunkMaterial {
     fn vertex_shader() -> bevy::shader::ShaderRef {
@@ -99,7 +103,9 @@ impl Material for ChunkMaterial {
     ) -> Result<(), SpecializedMeshPipelineError> {
         let vertex_layout = layout.0.get_layout(&[
             Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
-            ATTRIBUTE_TEXTURE_ID.at_shader_location(1),
+            Mesh::ATTRIBUTE_NORMAL.at_shader_location(1),
+            Mesh::ATTRIBUTE_UV_0.at_shader_location(2),
+            ATTRIBUTE_TEXTURE_ID.at_shader_location(3),
         ])?;
         descriptor.vertex.buffers = vec![vertex_layout];
         Ok(())

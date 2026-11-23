@@ -1,18 +1,22 @@
-use std::f32::consts::FRAC_PI_2;
+use std::collections::HashSet;
 
 use bevy::{
     dev_tools::fps_overlay::FpsOverlayPlugin,
-    input::mouse::AccumulatedMouseMotion,
+    image::{ImageArrayLayout, ImageLoaderSettings, ImageSampler},
     prelude::*,
     window::{CursorGrabMode, CursorOptions},
 };
 
-use nortech_core::{Chunk, ChunkPos, meshing::build_chunk_mesh};
+use nortech_core::{BlockPos, Chunk, ChunkPos, meshing::build_chunk_mesh};
 
-use meshing::{ChunkMaterial, mesh_data_to_bevy};
-use world::WorldRes;
+use crate::{
+    meshing::{ChunkMaterial, mesh_data_to_bevy},
+    movement::{CameraSensitivity, FlyCamera, update_look, update_position},
+    world::WorldRes,
+};
 
 pub mod meshing;
+pub mod movement;
 pub mod world;
 
 fn main() {
@@ -24,8 +28,12 @@ fn main() {
             FpsOverlayPlugin::default(),
         ))
         .add_systems(Startup, cursor_grab)
-        .add_systems(Startup, (spawn_player, spawn_world))
+        .add_systems(
+            Startup,
+            (setup_chunk_material, spawn_player, spawn_world).chain(),
+        )
         .add_systems(Update, (update_look, update_position))
+        .add_systems(Update, load_and_unload_chunks_around_player)
         .run();
 }
 
@@ -34,20 +42,27 @@ fn cursor_grab(mut cursor_options: Single<&mut CursorOptions>) {
     cursor_options.grab_mode = CursorGrabMode::Locked;
 }
 
+#[derive(Component)]
+struct ChunkMesh(ChunkPos);
+
 fn setup_chunk_scene(
     chunk_pos: ChunkPos,
     chunk: &Chunk,
     commands: &mut Commands,
     meshes: &mut ResMut<Assets<Mesh>>,
-    materials: &mut ResMut<Assets<ChunkMaterial>>,
+    material: Handle<ChunkMaterial>,
 ) {
     let mesh_data = build_chunk_mesh(chunk);
+    if mesh_data.positions.is_empty() {
+        return;
+    }
     let bevy_mesh = mesh_data_to_bevy(&mesh_data);
     let p = chunk_pos.origin();
     commands.spawn((
         Mesh3d(meshes.add(bevy_mesh)),
-        MeshMaterial3d(materials.add(ChunkMaterial {})),
+        MeshMaterial3d(material),
         Transform::from_xyz(p.x() as f32, p.y() as f32, p.z() as f32),
+        ChunkMesh(chunk_pos),
     ));
 }
 
@@ -55,43 +70,10 @@ const PLAYER_HEIGHT: f32 = 1.7;
 
 const PLAYER_SPAWN_EYE_POSITION: Vec3 = Vec3::new(7.0, 7.0 + PLAYER_HEIGHT, 7.0);
 const PLAYER_SPAWN_EYE_DIRECTION: Vec3 = Vec3::new(1.0, 0.0, 0.0);
-const PLAYER_SPEED: f32 = 6.0;
-const PLAYER_FLY_SPEED: f32 = 6.0;
-
-#[derive(Component)]
-#[require(Camera3d, Projection = fly_projection())]
-struct FlyCamera;
 
 #[derive(Debug, Component)]
 #[require(CameraSensitivity, Transform)]
-struct Player;
-
-#[derive(Debug, Component, Deref, DerefMut)]
-struct CameraSensitivity(Vec2);
-
-impl CameraSensitivity {
-    #[allow(unused, reason = "Used by the default implementation")]
-    const DEFAULT_X_SENSITIVITY: f32 = 0.003;
-
-    #[allow(unused, reason = "Used by the default implementation")]
-    const DEFAULT_Y_SENSITIVITY: f32 = 0.003;
-}
-
-impl Default for CameraSensitivity {
-    fn default() -> Self {
-        Self(Vec2::new(
-            Self::DEFAULT_X_SENSITIVITY,
-            Self::DEFAULT_Y_SENSITIVITY,
-        ))
-    }
-}
-
-fn fly_projection() -> Projection {
-    Projection::from(PerspectiveProjection {
-        fov: 70.0_f32.to_radians(),
-        ..default()
-    })
-}
+pub struct Player;
 
 fn spawn_player(mut commands: Commands) {
     commands.spawn((
@@ -105,11 +87,34 @@ fn spawn_player(mut commands: Commands) {
     ));
 }
 
+#[derive(Resource)]
+struct ChunkMaterialHandle(Handle<ChunkMaterial>);
+
+fn setup_chunk_material(
+    mut commands: Commands,
+    mut materials: ResMut<Assets<ChunkMaterial>>,
+    asset_server: Res<AssetServer>,
+) {
+    let array_texture = asset_server
+        .load_builder()
+        .with_settings(|settings: &mut ImageLoaderSettings| {
+            settings.array_layout = Some(ImageArrayLayout::GridCount {
+                columns: 3,
+                rows: 1,
+            });
+
+            settings.sampler = ImageSampler::nearest()
+        })
+        .load("textures/blocks/atlas.png");
+    let handle = materials.add(ChunkMaterial { array_texture });
+    commands.insert_resource(ChunkMaterialHandle(handle));
+}
+
 fn spawn_world(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<ChunkMaterial>>,
     world: Res<WorldRes>,
+    chunk_material: Res<ChunkMaterialHandle>,
 ) {
     commands.spawn((
         PointLight {
@@ -122,72 +127,53 @@ fn spawn_world(
         Transform::from_xyz(10.0, 17.0, 7.0),
     ));
 
-    for (chunk_pos, chunk) in world.0.chunks() {
-        setup_chunk_scene(chunk_pos, chunk, &mut commands, &mut meshes, &mut materials);
+    for (chunk_pos, chunk) in world.world.chunks() {
+        setup_chunk_scene(
+            chunk_pos,
+            chunk,
+            &mut commands,
+            &mut meshes,
+            chunk_material.0.clone(),
+        );
     }
 }
 
-fn update_look(
-    accumulated_mouse_motion: Res<AccumulatedMouseMotion>,
-    player: Single<(&mut Transform, &CameraSensitivity), With<Player>>,
+fn get_player_block_pos(player: &Single<&Transform, With<Player>>) -> BlockPos {
+    BlockPos::new(
+        player.translation.x as i32,
+        player.translation.y as i32,
+        player.translation.z as i32,
+    )
+}
+
+fn load_and_unload_chunks_around_player(
+    player: Single<&Transform, With<Player>>,
+    mut world: ResMut<WorldRes>,
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    chunk_material: Res<ChunkMaterialHandle>,
+    query: Query<(Entity, &ChunkMesh)>,
 ) {
-    let (mut transform, camera_sensitivity) = player.into_inner();
-
-    let delta = accumulated_mouse_motion.delta;
-
-    if delta != Vec2::ZERO {
-        let delta_yaw = -delta.x * camera_sensitivity.x;
-        let delta_pitch = -delta.y * camera_sensitivity.y;
-
-        let (yaw, pitch, roll) = transform.rotation.to_euler(EulerRot::YXZ);
-        let yaw = yaw + delta_yaw;
-
-        const PITCH_LIMIT: f32 = FRAC_PI_2 - 0.01;
-        let pitch = (pitch + delta_pitch).clamp(-PITCH_LIMIT, PITCH_LIMIT);
-
-        transform.rotation = Quat::from_euler(EulerRot::YXZ, yaw, pitch, roll);
+    let player_block_pos = get_player_block_pos(&player);
+    let changes = world.generate_and_unload_chunks_around_position(player_block_pos, 4096);
+    if changes.loaded.is_empty() && changes.unloaded.is_empty() {
+        return;
     }
-}
+    let to_unload: HashSet<_> = HashSet::from_iter(changes.unloaded);
+    for mesh in query {
+        if to_unload.contains(&mesh.1.0) {
+            commands.entity(mesh.0).despawn();
+        }
+    }
 
-fn wasd(dt: f32, keys: &Res<ButtonInput<KeyCode>>, facing_rotation: Quat) -> Vec3 {
-    let mut dir = Vec3::ZERO;
-    if keys.pressed(KeyCode::KeyW) {
-        dir -= Vec3::Z;
+    for chunk_pos in changes.loaded {
+        let chunk = world.world.store().get(chunk_pos).unwrap();
+        setup_chunk_scene(
+            chunk_pos,
+            chunk,
+            &mut commands,
+            &mut meshes,
+            chunk_material.0.clone(),
+        );
     }
-    if keys.pressed(KeyCode::KeyA) {
-        dir -= Vec3::X;
-    }
-    if keys.pressed(KeyCode::KeyS) {
-        dir += Vec3::Z;
-    }
-    if keys.pressed(KeyCode::KeyD) {
-        dir += Vec3::X;
-    }
-    if dir == Vec3::ZERO {
-        return Vec3::ZERO;
-    }
-    let t = Transform::from_rotation(facing_rotation);
-    let actual_dir = t.transform_point(dir).with_y(0.0).normalize();
-    actual_dir * dt * PLAYER_SPEED
-}
-
-fn fly(dt: f32, keys: &ButtonInput<KeyCode>) -> Vec3 {
-    let mut dir = Vec3::ZERO;
-    if keys.pressed(KeyCode::Space) {
-        dir += Vec3::Y;
-    }
-    if keys.pressed(KeyCode::ShiftLeft) {
-        dir -= Vec3::Y;
-    }
-    dir * dt * PLAYER_FLY_SPEED
-}
-
-fn update_position(
-    time: Res<Time>,
-    keys: Res<ButtonInput<KeyCode>>,
-    mut player: Single<&mut Transform, With<Player>>,
-) {
-    let dt = time.delta_secs();
-    let mvt = wasd(dt, &keys, player.rotation) + fly(dt, &keys);
-    player.translation += mvt;
 }

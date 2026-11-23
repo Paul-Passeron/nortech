@@ -1,6 +1,6 @@
 use std::ops::{Add, Mul};
 
-use glam::{IVec3, UVec3};
+use glam::{IVec3, UVec3, Vec3, vec3};
 
 #[cfg(test)]
 mod test;
@@ -62,6 +62,14 @@ impl BlockPos {
     pub const fn z(&self) -> i32 {
         self.0.z
     }
+
+    pub const fn as_vec3(&self) -> Vec3 {
+        vec3(self.x() as f32, self.y() as f32, self.z() as f32)
+    }
+
+    pub fn dist(&self, other: Self) -> f32 {
+        self.as_vec3().distance(other.as_vec3())
+    }
 }
 
 impl ChunkPos {
@@ -94,6 +102,14 @@ impl ChunkPos {
 
     pub const fn z(&self) -> i32 {
         self.0.z
+    }
+
+    pub const fn as_vec3(&self) -> Vec3 {
+        vec3(self.x() as f32, self.y() as f32, self.z() as f32)
+    }
+
+    pub fn dist(&self, other: Self) -> f32 {
+        self.as_vec3().distance(other.as_vec3())
     }
 }
 
@@ -153,58 +169,66 @@ impl LocalPos {
         self.0.z
     }
 
-    pub fn add_y(self, off: u32) -> Option<Self> {
+    pub const fn add_y(self, off: u32) -> Option<Self> {
         let new_y = self.y() + off;
         if new_y >= CHUNK_SIZE as u32 {
             return None;
-        };
+        }
         Some(Self(UVec3 { y: new_y, ..self.0 }))
     }
 
-    pub fn sub_y(self, off: u32) -> Option<Self> {
+    pub const fn sub_y(self, off: u32) -> Option<Self> {
         if self.y() < off {
             return None;
-        };
+        }
         Some(Self(UVec3 {
             y: self.y() - off,
             ..self.0
         }))
     }
 
-    pub fn add_z(self, off: u32) -> Option<Self> {
+    pub const fn add_z(self, off: u32) -> Option<Self> {
         let new_z = self.z() + off;
         if new_z >= CHUNK_SIZE as u32 {
             return None;
-        };
+        }
         Some(Self(UVec3 { z: new_z, ..self.0 }))
     }
 
-    pub fn sub_z(self, off: u32) -> Option<Self> {
+    pub const fn sub_z(self, off: u32) -> Option<Self> {
         if self.z() < off {
             return None;
-        };
+        }
         Some(Self(UVec3 {
             z: self.z() - off,
             ..self.0
         }))
     }
 
-    pub fn add_x(self, off: u32) -> Option<Self> {
+    pub const fn add_x(self, off: u32) -> Option<Self> {
         let new_x = self.x() + off;
         if new_x >= CHUNK_SIZE as u32 {
             return None;
-        };
+        }
         Some(Self(UVec3 { x: new_x, ..self.0 }))
     }
 
-    pub fn sub_x(self, off: u32) -> Option<Self> {
+    pub const fn sub_x(self, off: u32) -> Option<Self> {
         if self.x() < off {
             return None;
-        };
+        }
         Some(Self(UVec3 {
             x: self.x() - off,
             ..self.0
         }))
+    }
+
+    pub const fn as_vec3(&self) -> Vec3 {
+        vec3(self.x() as f32, self.y() as f32, self.z() as f32)
+    }
+
+    pub fn dist(&self, other: Self) -> f32 {
+        self.as_vec3().distance(other.as_vec3())
     }
 }
 

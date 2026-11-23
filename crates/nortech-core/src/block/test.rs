@@ -55,3 +55,43 @@ fn blocks_in_unloaded_chunks_are_air() {
     assert_eq!(BlockId::AIR, w.get_block_or_air(BlockPos::new(-1, 0, 0)));
     assert_eq!(BlockId::AIR, w.get_block_or_air(BlockPos::new(-10, -2, -4)));
 }
+
+#[test]
+fn unloaded_chunks_keep_their_blocks() {
+    let mut w = World::empty();
+    let pos = BlockPos::new(3, 4, 5);
+    let chunk_pos = w.set_block(pos, BlockId::STONE).unwrap();
+
+    assert!(w.unload_chunk(chunk_pos));
+    assert!(!w.is_loaded(chunk_pos));
+    assert_eq!(w.chunks().count(), 0);
+    assert_eq!(w.get_block(pos), Some(BlockId::STONE));
+
+    assert_eq!(w.set_block(BlockPos::new(0, 0, 0), BlockId::DIRT), None);
+    assert_eq!(w.get_block(pos), Some(BlockId::STONE));
+
+    assert!(w.load_chunk(chunk_pos));
+    assert_eq!(w.chunks().count(), 1);
+}
+
+#[test]
+fn only_generated_chunks_can_be_loaded() {
+    let mut w = World::empty();
+    let chunk_pos = BlockPos::new(0, 0, 0).chunk();
+    assert!(!w.load_chunk(chunk_pos));
+    assert!(!w.is_loaded(chunk_pos));
+    assert!(!w.unload_chunk(chunk_pos));
+}
+
+#[test]
+fn removed_chunks_leave_store_and_loaded_set() {
+    let mut w = World::empty();
+    let pos = BlockPos::new(0, 0, 0);
+    let chunk_pos = w.set_block(pos, BlockId::DIRT).unwrap();
+
+    assert!(w.remove_chunk(chunk_pos).is_some());
+    assert!(!w.is_loaded(chunk_pos));
+    assert!(w.store().is_empty());
+    assert_eq!(w.get_block(pos), None);
+    assert!(!w.load_chunk(chunk_pos));
+}
