@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use glam::Vec3;
 
+pub mod connection;
 pub mod messages;
 pub mod world_gen;
 
@@ -9,11 +10,10 @@ pub mod world_gen;
 pub struct PlayerId(u32);
 
 pub struct PlayerState {
-    name: String,
-
-    pos: Vec3,
-    yaw: f32,
-    pitch: f32,
+    pub name: String,
+    pub pos: Vec3,
+    pub yaw: f32,
+    pub pitch: f32,
 }
 
 pub struct Server {
@@ -34,5 +34,9 @@ impl Server {
         self.next_player += 1;
         self.players.insert(player, state);
         player
+    }
+
+    pub fn player_state(&self, player: PlayerId) -> &PlayerState {
+        &self.players[&player]
     }
 }
