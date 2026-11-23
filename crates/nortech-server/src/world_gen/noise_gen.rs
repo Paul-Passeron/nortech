@@ -10,15 +10,27 @@ pub struct NoiseGen {
     terrain: Perlin,
     /// Small bumps on top of the hills.
     detail: Perlin,
+    // Chooses whether to use grass or dirt for the terrain
+    grass: Perlin,
 }
 
 impl NoiseGen {
     pub fn new(seed: u32) -> Self {
+        let terrain = seed;
+        let grass = terrain.wrapping_mul(31).wrapping_add(1);
+        let detail = grass.wrapping_mul(31).wrapping_add(1);
         Self {
             // Wrapping so big seeds don't overflow (which panics in debug).
-            terrain: Perlin::new(seed.wrapping_mul(31).wrapping_add(1)),
-            detail: Perlin::new(seed),
+            terrain: Perlin::new(terrain),
+            grass: Perlin::new(grass),
+            detail: Perlin::new(detail),
         }
+    }
+
+    fn grass(&self, x: i32, z: i32) -> bool {
+        let (x, z) = (f64::from(x), f64::from(z));
+        let grass = self.grass.get([x * GRASS_SCALE, z * GRASS_SCALE]);
+        grass < GRASS_THRESHOLD
     }
 
     /// World y of the topmost solid block of the column at world `(x, z)`.
@@ -34,9 +46,11 @@ impl NoiseGen {
 const BASE_HEIGHT: i32 = 8;
 const TERRAIN_AMPLITUDE: f64 = 20.0;
 const TERRAIN_SCALE: f64 = 1.0 / 97.0;
+const GRASS_SCALE: f64 = 1.0 / 9.70;
 const DETAIL_AMPLITUDE: f64 = 3.0;
 const DETAIL_SCALE: f64 = 1.0 / 13.0;
 const DIRT_DEPTH: i32 = 3;
+const GRASS_THRESHOLD: f64 = 0.2;
 
 const COLUMN_COUNT: usize = (CHUNK_SIZE * CHUNK_SIZE) as usize;
 
@@ -74,7 +88,8 @@ impl WorldGen for NoiseGen {
             if y > surface {
                 BlockId::AIR
             } else if y > surface - DIRT_DEPTH {
-                BlockId::DIRT
+                let grass = self.grass((pos + local).x(), (pos + local).z());
+                if grass { BlockId::GRASS } else { BlockId::DIRT }
             } else {
                 BlockId::STONE
             }
