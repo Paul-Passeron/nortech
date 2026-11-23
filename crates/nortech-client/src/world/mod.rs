@@ -6,6 +6,9 @@ use nortech_core::{BlockId, BlockPos, CHUNK_SIZE, Chunk, ChunkPos, World};
 
 use nortech_server::world_gen::{WorldGen, superflat::Superflat};
 
+#[cfg(test)]
+mod test;
+
 #[derive(b::Resource)]
 pub struct WorldRes {
     pub world: World,
