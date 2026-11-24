@@ -172,6 +172,11 @@ impl Server {
                     chunk: chunk.clone(),
                 },
             );
+            self.clients
+                .get_mut(&client)
+                .unwrap()
+                .sent_chunks
+                .insert(pos);
         }
     }
 
