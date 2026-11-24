@@ -8,17 +8,13 @@ pub struct Superflat {
 
 impl Default for Superflat {
     fn default() -> Self {
-        Self::empty()
-            .stack(BlockId::DIRT, 7)
-            .stack(BlockId::DIRT, 1)
+        Self::empty().stack(BlockId::DIRT, 7).stack(BlockId::DIRT, 1)
     }
 }
 
 impl Superflat {
     pub const fn empty() -> Self {
-        Self {
-            slice: [BlockId::AIR; CHUNK_SIZE as usize],
-        }
+        Self { slice: [BlockId::AIR; CHUNK_SIZE as usize] }
     }
 
     pub const fn set(&mut self, block: BlockId, height: usize) -> bool {

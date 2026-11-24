@@ -1,8 +1,9 @@
-use crate::{meshing::mesh_data_to_bevy, world::test::get_default_world};
-
+use super::*;
+use crate::world::test::get_default_world;
 use bevy::mesh::MeshCompressionArgs;
-
-use nortech_core::{BlockId, Chunk, ChunkPos, LocalPos, World, meshing::build_chunk_mesh};
+use nortech_core::{
+    BlockId, Chunk, ChunkPos, LocalPos, World, meshing::build_chunk_mesh,
+};
 
 #[test]
 fn default_chunks_mesh() {
@@ -10,10 +11,7 @@ fn default_chunks_mesh() {
     for (pos, _) in default_world.chunks() {
         let mesh_data = build_chunk_mesh(&default_world, pos);
         let bevy_mesh = mesh_data_to_bevy(&mesh_data);
-        bevy_mesh
-            .compressed_mesh(&MeshCompressionArgs::none())
-            .ok()
-            .unwrap();
+        bevy_mesh.compressed_mesh(&MeshCompressionArgs::none()).ok().unwrap();
     }
 }
 
@@ -34,11 +32,7 @@ fn empty_chunk_has_no_triangles() {
 fn single_block_has_12_triangles() {
     let p = LocalPos::new(7, 7, 7);
     let c = Chunk::from_function(|pos| {
-        if p == pos {
-            BlockId::DIRT
-        } else {
-            BlockId::AIR
-        }
+        if p == pos { BlockId::DIRT } else { BlockId::AIR }
     });
     let mut w = World::empty();
     let pos = ChunkPos::new(0, 0, 0);
@@ -66,11 +60,7 @@ fn two_contiguous_blocks_have_20_triangles() {
     let p1 = LocalPos::new(7, 7, 7);
     for p2 in poses {
         let c = Chunk::from_function(|pos| {
-            if p1 == pos || p2 == pos {
-                BlockId::DIRT
-            } else {
-                BlockId::AIR
-            }
+            if p1 == pos || p2 == pos { BlockId::DIRT } else { BlockId::AIR }
         });
         let mut w = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
@@ -87,11 +77,7 @@ fn two_non_contiguous_blocks_have_24_triangles() {
     let p1 = LocalPos::new(7, 7, 7);
     let p2 = LocalPos::new(7, 9, 7);
     let c = Chunk::from_function(|pos| {
-        if p1 == pos || p2 == pos {
-            BlockId::DIRT
-        } else {
-            BlockId::AIR
-        }
+        if p1 == pos || p2 == pos { BlockId::DIRT } else { BlockId::AIR }
     });
     let mut w = World::empty();
     let pos = ChunkPos::new(0, 0, 0);
@@ -113,11 +99,7 @@ fn edges_have_all_their_triangles() {
             continue;
         }
         let chunk = Chunk::from_function(|p| {
-            if p == pos {
-                BlockId::DIRT
-            } else {
-                BlockId::AIR
-            }
+            if p == pos { BlockId::DIRT } else { BlockId::AIR }
         });
         let mut w = World::empty();
         let pos = ChunkPos::new(0, 0, 0);

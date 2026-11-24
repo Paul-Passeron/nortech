@@ -21,14 +21,8 @@ fn channel_pair_impl<A: Send + Sync, B: Send + Sync>()
     let client = channel::<A>();
     let server = channel::<B>();
     (
-        ChannelConnection {
-            sender: client.0,
-            receiver: server.1,
-        },
-        ChannelConnection {
-            sender: server.0,
-            receiver: client.1,
-        },
+        ChannelConnection { sender: client.0, receiver: server.1 },
+        ChannelConnection { sender: server.0, receiver: client.1 },
     )
 }
 
@@ -39,7 +33,9 @@ pub fn channel_pair() -> (
     channel_pair_impl()
 }
 
-impl<Out: Send + Sync, In: Send + Sync> Connection<Out, In> for ChannelConnection<Out, In> {
+impl<Out: Send + Sync, In: Send + Sync> Connection<Out, In>
+    for ChannelConnection<Out, In>
+{
     fn send(&mut self, msg: Out) -> Result<(), Disconnected> {
         self.sender.send(msg).map_err(|_| Disconnected)
     }

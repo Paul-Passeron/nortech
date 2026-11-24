@@ -76,7 +76,8 @@ impl ChunkPos {
     /// Creates a new chunk position at chunk coordinates (x, y, z). Note
     /// that these aren't world coordinate. If you want to get the chunk
     /// at world coordinates `x', y', z'`, you should rather call
-    /// `BlockPos::new(x', y', z').chunk()` or `ChunkPos::from_world(x', y', z')`
+    /// `BlockPos::new(x', y', z').chunk()` or `ChunkPos::from_world(x', y',
+    /// z')`
     pub const fn new(x: i32, y: i32, z: i32) -> Self {
         Self(IVec3::new(x, y, z))
     }
@@ -115,16 +116,14 @@ impl ChunkPos {
 
 impl LocalPos {
     /// Local position representing the middle block of the chunk.
-    pub const CHUNK_CENTER: Self = Self(UVec3::new(
-        MID_CHUNK as u32,
-        MID_CHUNK as u32,
-        MID_CHUNK as u32,
-    ));
+    pub const CHUNK_CENTER: Self =
+        Self(UVec3::new(MID_CHUNK as u32, MID_CHUNK as u32, MID_CHUNK as u32));
 
     /// Converts `self` to index into the block array of the chunk.
     pub const fn index(&self) -> usize {
-        (self.0.x + self.0.y * CHUNK_SIZE as u32 + self.0.z * (CHUNK_SIZE * CHUNK_SIZE) as u32)
-            as usize
+        (self.0.x
+            + self.0.y * CHUNK_SIZE as u32
+            + self.0.z * (CHUNK_SIZE * CHUNK_SIZE) as u32) as usize
     }
 
     pub const fn from_index(mut index: usize) -> Option<Self> {
@@ -143,12 +142,14 @@ impl LocalPos {
     pub fn all() -> impl Iterator<Item = Self> {
         (0..CHUNK_SIZE).flat_map(|x| {
             (0..CHUNK_SIZE).flat_map(move |y| {
-                (0..CHUNK_SIZE).map(move |z| Self::new(x as u32, y as u32, z as u32))
+                (0..CHUNK_SIZE)
+                    .map(move |z| Self::new(x as u32, y as u32, z as u32))
             })
         })
     }
 
-    /// Creates a new local position. `x`, `y` and `z` will be clamped to `CHUNK_SIZE - 1`.
+    /// Creates a new local position. `x`, `y` and `z` will be clamped to
+    /// `CHUNK_SIZE - 1`.
     pub const fn new(x: u32, y: u32, z: u32) -> Self {
         Self(UVec3::new(
             x % CHUNK_SIZE as u32,
@@ -181,10 +182,7 @@ impl LocalPos {
         if self.y() < off {
             return None;
         }
-        Some(Self(UVec3 {
-            y: self.y() - off,
-            ..self.0
-        }))
+        Some(Self(UVec3 { y: self.y() - off, ..self.0 }))
     }
 
     pub const fn add_z(self, off: u32) -> Option<Self> {
@@ -199,10 +197,7 @@ impl LocalPos {
         if self.z() < off {
             return None;
         }
-        Some(Self(UVec3 {
-            z: self.z() - off,
-            ..self.0
-        }))
+        Some(Self(UVec3 { z: self.z() - off, ..self.0 }))
     }
 
     pub const fn add_x(self, off: u32) -> Option<Self> {
@@ -217,10 +212,7 @@ impl LocalPos {
         if self.x() < off {
             return None;
         }
-        Some(Self(UVec3 {
-            x: self.x() - off,
-            ..self.0
-        }))
+        Some(Self(UVec3 { x: self.x() - off, ..self.0 }))
     }
 
     pub const fn as_vec3(&self) -> Vec3 {

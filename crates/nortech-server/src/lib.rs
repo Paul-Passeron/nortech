@@ -10,8 +10,10 @@ use nortech_core::{
     BlockId, BlockPos, CHUNK_SIZE, ChunkPos, World,
     player::PlayerId,
     protocol::{
-        BlockChangedMsg, BreakBlockMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg, HelloMsg,
-        PlaceBlockMsg, PlayerMoveMsg, ServerMsg, WelcomeMsg, transport::Connection,
+        BlockChangedMsg, BreakBlockMsg, ChunkDataMsg, ChunkUnloadMsg,
+        ClientMsg, HelloMsg, PlaceBlockMsg, PlayerMoveMsg, ServerMsg,
+        WelcomeMsg,
+        transport::{Connection, Disconnected},
     },
 };
 
@@ -84,7 +86,7 @@ impl Server {
             players: BTreeMap::new(),
             next_player_id: 0,
             player_chunk_load_count: 1024,
-            chunks_per_tick: 8,
+            chunks_per_tick: 256,
         }
     }
 
@@ -127,13 +129,8 @@ impl Server {
     }
 
     pub fn add_player(&mut self, client: ClientId, name: String) -> PlayerId {
-        let state = PlayerState {
-            name,
-            client,
-            pos: Vec3::ZERO,
-            yaw: 0.0,
-            pitch: 0.0,
-        };
+        let state =
+            PlayerState { name, client, pos: Vec3::ZERO, yaw: 0.0, pitch: 0.0 };
         let player_id = PlayerId(self.next_player_id);
         self.next_player_id += 1;
         self.players.insert(player_id, state);
@@ -159,7 +156,8 @@ impl Server {
         {
             cube_radius += 1;
         }
-        let search_radius = 3.0_f32.sqrt().mul_add(cube_radius as f32 + 0.5, 0.5).ceil() as i32;
+        let search_radius =
+            3.0_f32.sqrt().mul_add(cube_radius as f32 + 0.5, 0.5).ceil() as i32;
 
         let player = [
             2 * i64::from(position.x()) + 1,
@@ -173,9 +171,7 @@ impl Server {
                 2 * i64::from(origin.y()) + i64::from(CHUNK_SIZE),
                 2 * i64::from(origin.z()) + i64::from(CHUNK_SIZE),
             ];
-            (0..3)
-                .map(|i| (chunk_center[i] - player[i]).pow(2))
-                .sum::<i64>()
+            (0..3).map(|i| (chunk_center[i] - player[i]).pow(2)).sum::<i64>()
         };
 
         let mut candidates = Vec::new();
@@ -192,9 +188,8 @@ impl Server {
         }
 
         candidates.sort_by_key(|&chunk| squared_distance_to_player(chunk));
-        let it = candidates
-            .into_iter()
-            .take(self.player_chunk_load_count as usize);
+        let it =
+            candidates.into_iter().take(self.player_chunk_load_count as usize);
         if load {
             for p in it.clone() {
                 if !self.world.load_chunk(p) {
@@ -202,7 +197,7 @@ impl Server {
                     self.world.add_chunk_unchecked(p, c);
                 }
             }
-        };
+        }
         it.collect()
     }
 
@@ -219,11 +214,7 @@ impl Server {
             .collect();
         for pos in to_unload {
             self.send(Target::Client(client), ChunkUnloadMsg { pos });
-            self.clients
-                .get_mut(&client)
-                .unwrap()
-                .sent_chunks
-                .remove(&pos);
+            self.clients.get_mut(&client).unwrap().sent_chunks.remove(&pos);
         }
 
         let player_chunks = self.client_state(client).sent_chunks.clone();
@@ -239,16 +230,9 @@ impl Server {
                 count += 1;
                 self.send(
                     Target::Client(client),
-                    ChunkDataMsg {
-                        pos,
-                        chunk: chunk.clone(),
-                    },
+                    ChunkDataMsg { pos, chunk: chunk.clone() },
                 );
-                self.clients
-                    .get_mut(&client)
-                    .unwrap()
-                    .sent_chunks
-                    .insert(pos);
+                self.clients.get_mut(&client).unwrap().sent_chunks.insert(pos);
             }
         }
     }
@@ -259,14 +243,15 @@ impl Server {
         cs.phase = ClientPhase::Playing(player_id);
         self.send(
             Target::Client(client),
-            WelcomeMsg {
-                player_id,
-                spawn: self.player_state(player_id).pos,
-            },
+            WelcomeMsg { player_id, spawn: self.player_state(player_id).pos },
         );
     }
 
-    pub fn handle_player_move(&mut self, client: ClientId, player_move: PlayerMoveMsg) {
+    pub fn handle_player_move(
+        &mut self,
+        client: ClientId,
+        player_move: PlayerMoveMsg,
+    ) {
         let Some(id) = self.player_of_client(client) else {
             return;
         };
@@ -284,19 +269,28 @@ impl Server {
         self.send(Target::HasChunk(chunk_pos), BlockChangedMsg { pos, block });
     }
 
-    pub fn handle_break_block(&mut self, client: ClientId, break_block: BreakBlockMsg) {
+    pub fn handle_break_block(
+        &mut self,
+        client: ClientId,
+        break_block: BreakBlockMsg,
+    ) {
         let _ = client;
         let chunk_pos = break_block.pos.chunk();
         if !self.world.is_loaded(chunk_pos) {
             // Can't break a block in an unloaded chunk !
             return;
         }
-        // TODO: How to handle who can break which block with what: tools + permissions, etc...
+        // TODO: How to handle who can break which block with what: tools +
+        // permissions, etc...
 
         self.change_block(break_block.pos, BlockId::AIR);
     }
 
-    pub fn handle_place_block(&mut self, client: ClientId, place_block: PlaceBlockMsg) {
+    pub fn handle_place_block(
+        &mut self,
+        client: ClientId,
+        place_block: PlaceBlockMsg,
+    ) {
         let _ = client;
         if place_block.block == BlockId::AIR {
             // Can't place AIR anyway, use break block instead
@@ -355,10 +349,7 @@ impl Server {
     }
 
     fn clients(&self) -> Vec<ClientId> {
-        self.players()
-            .into_iter()
-            .map(|p| self.client_of_player(p))
-            .collect()
+        self.players().into_iter().map(|p| self.client_of_player(p)).collect()
     }
 
     fn send_msg(&mut self, target: Target, msg: ServerMsg) {
@@ -378,21 +369,20 @@ impl Server {
         }
     }
 
-    fn clients_with_chunk(&mut self, chunk_pos: ChunkPos) -> Vec<ClientId> {
+    fn clients_with_chunk(&self, chunk_pos: ChunkPos) -> Vec<ClientId> {
         self.players()
             .into_iter()
             .map(|p| self.client_of_player(p))
-            .filter(|client| self.client_state(*client).sent_chunks.contains(&chunk_pos))
+            .filter(|client| {
+                self.client_state(*client).sent_chunks.contains(&chunk_pos)
+            })
             .collect::<Vec<_>>()
     }
 
     fn send_to_client(&mut self, msg: ServerMsg, client_id: ClientId) {
         let result = self.connections.get_mut(&client_id).unwrap().send(msg);
-        match result {
-            Ok(()) => (),
-            Err(_) => {
-                // TODO: disconnect_client
-            }
+        if result == Err(Disconnected) {
+            // TODO: disconnect_client
         }
     }
 
@@ -428,7 +418,8 @@ impl Server {
                 wanted.insert(c);
             }
         }
-        let loaded_chunks: HashSet<_> = self.world.chunks().map(|(p, _)| p).collect();
+        let loaded_chunks: HashSet<_> =
+            self.world.chunks().map(|(p, _)| p).collect();
         for chunk in loaded_chunks.difference(&wanted) {
             self.world.unload_chunk(*chunk);
         }
@@ -445,8 +436,8 @@ impl Server {
 
     pub fn client_count(&self) -> usize {
         self.clients
-            .iter()
-            .map(|(_, state)| state.phase != ClientPhase::Disconnected)
+            .values()
+            .filter(|state| state.phase != ClientPhase::Disconnected)
             .count()
     }
 }
@@ -464,73 +455,6 @@ impl Default for Server {
     fn default() -> Self {
         Self::new(NoiseGen::new(0xdead_beef))
     }
-}
-
-#[cfg(test)]
-mod test {
-    use std::assert_matches;
-
-    use nortech_core::protocol::transport::Disconnected;
-
-    use super::*;
-
-    pub struct DummyConnection;
-
-    impl Connection<ServerMsg, ClientMsg> for DummyConnection {
-        fn send(&mut self, _msg: ServerMsg) -> Result<(), Disconnected> {
-            Ok(())
-        }
-
-        fn try_recv(&mut self) -> Result<Option<ClientMsg>, Disconnected> {
-            Ok(None)
-        }
-    }
-
-    #[test]
-    fn hello_from_client() {
-        let mut s = Server::default();
-        let c = s.register_client(DummyConnection);
-        s.handle(
-            c,
-            HelloMsg {
-                name: "John Doe".into(),
-            }
-            .into(),
-        );
-        assert_matches!(s.player_of_client(c), Some(PlayerId(_)));
-        assert!(!s.outbox.is_empty());
-    }
-
-    #[test]
-    fn moving_away_unloads_sent_chunks() {
-        let mut s = Server::default();
-        let c = s.register_client(DummyConnection);
-        s.handle(c, HelloMsg { name: "A".into() }.into());
-        s.tick();
-        let first: HashSet<ChunkPos> = s.client_state(c).sent_chunks.clone();
-        assert!(!first.is_empty());
-
-        let far = PlayerMoveMsg {
-            pos: Vec3::new(10_000.0, 0.0, 0.0),
-            yaw: 0.0,
-            pitch: 0.0,
-        };
-        s.handle(c, far.into());
-        s.load_and_unload_chunks_around_players();
-
-        let unloaded: HashSet<ChunkPos> = s
-            .outbox
-            .iter()
-            .filter_map(|(target, msg)| match (target, msg) {
-                (Target::Client(to), ServerMsg::ChunkUnload(m)) if *to == c => Some(m.pos),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(unloaded, first);
-        assert!(s.client_state(c).sent_chunks.is_disjoint(&first));
-    }
-
-    // TODO: Add more tests, too lazy for now
 }
 
 pub const TICK_PER_SECOND: u32 = 20;
@@ -566,7 +490,7 @@ pub fn run_server(
 
         let took = start.elapsed();
         if took > TICK {
-            eprintln!("[server] tick {tick} took {took:?} (budget = {TICK:?})")
+            eprintln!("[server] tick {tick} took {took:?} (budget = {TICK:?})");
         }
 
         next_tick += TICK;
@@ -577,4 +501,67 @@ pub fn run_server(
             thread::sleep(next_tick - now);
         }
     }
+}
+
+#[cfg(test)]
+mod test {
+    use std::assert_matches;
+
+    use nortech_core::protocol::transport::Disconnected;
+
+    use super::*;
+
+    pub struct DummyConnection;
+
+    impl Connection<ServerMsg, ClientMsg> for DummyConnection {
+        fn send(&mut self, _msg: ServerMsg) -> Result<(), Disconnected> {
+            Ok(())
+        }
+
+        fn try_recv(&mut self) -> Result<Option<ClientMsg>, Disconnected> {
+            Ok(None)
+        }
+    }
+
+    #[test]
+    fn hello_from_client() {
+        let mut s = Server::default();
+        let c = s.register_client(DummyConnection);
+        s.handle(c, HelloMsg { name: "John Doe".into() }.into());
+        assert_matches!(s.player_of_client(c), Some(PlayerId(_)));
+        assert!(!s.outbox.is_empty());
+    }
+
+    #[test]
+    fn moving_away_unloads_sent_chunks() {
+        let mut s = Server::default();
+        let c = s.register_client(DummyConnection);
+        s.handle(c, HelloMsg { name: "A".into() }.into());
+        s.tick();
+        let first: HashSet<ChunkPos> = s.client_state(c).sent_chunks.clone();
+        assert!(!first.is_empty());
+
+        let far = PlayerMoveMsg {
+            pos: Vec3::new(10_000.0, 0.0, 0.0),
+            yaw: 0.0,
+            pitch: 0.0,
+        };
+        s.handle(c, far.into());
+        s.load_and_unload_chunks_around_players();
+
+        let unloaded: HashSet<ChunkPos> = s
+            .outbox
+            .iter()
+            .filter_map(|(target, msg)| match (target, msg) {
+                (Target::Client(to), ServerMsg::ChunkUnload(m)) if *to == c => {
+                    Some(m.pos)
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(unloaded, first);
+        assert!(s.client_state(c).sent_chunks.is_disjoint(&first));
+    }
+
+    // TODO: Add more tests, too lazy for now
 }

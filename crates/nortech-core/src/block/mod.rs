@@ -65,8 +65,8 @@ impl Chunk {
     /// Returns an empty chunk. All blocks will be set to `AIR`.
     pub fn empty() -> Self {
         Self {
-            // We are using a vec here so the array isn't created on the stack and then
-            // moved in the box, as would `Box::new([...])`.
+            // We are using a vec here so the array isn't created on the stack
+            // and then moved in the box, as would `Box::new([...])`.
             blocks: vec![BlockId::AIR; CHUNK_BLOCK_COUNT as usize]
                 .into_boxed_slice()
                 .into_array()
@@ -74,8 +74,8 @@ impl Chunk {
         }
     }
 
-    /// Creates a chunk from `f` where `f` returns the block corresponding to the
-    /// local position within the chunk.
+    /// Creates a chunk from `f` where `f` returns the block corresponding to
+    /// the local position within the chunk.
     pub fn from_function(mut f: impl FnMut(LocalPos) -> BlockId) -> Self {
         let mut this = Self::empty();
         for pos in LocalPos::all() {
@@ -151,15 +151,16 @@ impl World {
     /// Returns an empty world. This doesn't contain any chunk and
     /// all calls to `Self::get_block` wil therefore return `None`.
     pub fn empty() -> Self {
-        Self {
-            loaded_chunks: HashSet::new(),
-            store: WorldStore::new(),
-        }
+        Self { loaded_chunks: HashSet::new(), store: WorldStore::new() }
     }
 
-    /// Tries to set the block value at `pos` but only if its containing chunk has
-    /// been generated (loaded or not).
-    pub fn set_block_in_generated_chunks(&mut self, pos: BlockPos, block: BlockId) -> bool {
+    /// Tries to set the block value at `pos` but only if its containing chunk
+    /// has been generated (loaded or not).
+    pub fn set_block_in_generated_chunks(
+        &mut self,
+        pos: BlockPos,
+        block: BlockId,
+    ) -> bool {
         let Some(chunk) = self.store.get_mut(pos.chunk()) else {
             return false;
         };
@@ -179,8 +180,13 @@ impl World {
         self.store.remove(at)
     }
 
-    /// Adds or replace the chunk at `pos`. If a chunk was replaced, it is returned.
-    pub fn add_or_replace_chunk(&mut self, pos: ChunkPos, chunk: Chunk) -> Option<Chunk> {
+    /// Adds or replace the chunk at `pos`. If a chunk was replaced, it is
+    /// returned.
+    pub fn add_or_replace_chunk(
+        &mut self,
+        pos: ChunkPos,
+        chunk: Chunk,
+    ) -> Option<Chunk> {
         let res = self.remove_chunk(pos);
         self.add_chunk_unchecked(pos, chunk);
         res
@@ -197,8 +203,13 @@ impl World {
         self.loaded_chunks.insert(pos);
     }
 
-    /// Adds chunk `chunk` at `pos`. Gives back the chunk if it couldn't be added
-    pub fn add_chunk(&mut self, pos: ChunkPos, chunk: Chunk) -> Result<(), Chunk> {
+    /// Adds chunk `chunk` at `pos`. Gives back the chunk if it couldn't be
+    /// added
+    pub fn add_chunk(
+        &mut self,
+        pos: ChunkPos,
+        chunk: Chunk,
+    ) -> Result<(), Chunk> {
         if self.store.contains(pos) {
             return Err(chunk);
         }
@@ -206,8 +217,8 @@ impl World {
         Ok(())
     }
 
-    /// Sets the block value at `pos`, creating a chunk with `chunk` and returning
-    /// the chunk position of the generated chunk.
+    /// Sets the block value at `pos`, creating a chunk with `chunk` and
+    /// returning the chunk position of the generated chunk.
     pub fn set_block_with(
         &mut self,
         pos: BlockPos,
@@ -230,7 +241,11 @@ impl World {
 
     /// Sets the block value at `pos`, creating an empty containing chunk before
     /// if needed.
-    pub fn set_block(&mut self, pos: BlockPos, block: BlockId) -> Option<ChunkPos> {
+    pub fn set_block(
+        &mut self,
+        pos: BlockPos,
+        block: BlockId,
+    ) -> Option<ChunkPos> {
         self.set_block_with(pos, block, |_, _| Chunk::empty())
     }
 
@@ -244,8 +259,8 @@ impl World {
         true
     }
 
-    /// Unloads the chunk at `pos`. It stays in the store, so its blocks are kept.
-    /// Returns `false` if it wasn't loaded.
+    /// Unloads the chunk at `pos`. It stays in the store, so its blocks are
+    /// kept. Returns `false` if it wasn't loaded.
     pub fn unload_chunk(&mut self, pos: ChunkPos) -> bool {
         self.loaded_chunks.remove(&pos)
     }
