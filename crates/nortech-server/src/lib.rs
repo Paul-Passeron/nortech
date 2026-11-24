@@ -1,7 +1,14 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 
 use glam::Vec3;
-use nortech_core::{Chunk, ChunkPos, World, player::PlayerId, protocol::ServerMsg};
+use nortech_core::{
+    BlockId, BlockPos, ChunkPos, World,
+    player::PlayerId,
+    protocol::{
+        BlockChangedMsg, BreakBlockMsg, ClientMsg, HelloMsg, PlaceBlockMsg, PlayerMoveMsg,
+        ServerMsg,
+    },
+};
 
 use crate::world_gen::{WorldGen, noise_gen::NoiseGen};
 
@@ -14,6 +21,7 @@ pub struct ClientId(u32);
 pub enum ClientPhase {
     Connecting,
     Playing(PlayerId),
+    Disconnected,
 }
 
 #[derive(Debug, Clone)]
@@ -70,12 +78,119 @@ impl Server {
     pub fn player_of_client(&self, client: ClientId) -> Option<PlayerId> {
         self.client_state(client).phase.player()
     }
+
+    pub fn add_player(&mut self, client: ClientId, name: String) -> PlayerId {
+        let state = PlayerState {
+            name,
+            client,
+            pos: Vec3::ZERO,
+            yaw: 0.0,
+            pitch: 0.0,
+        };
+        let player_id = PlayerId(self.players.len() as u32);
+        self.players.insert(player_id, state);
+        player_id
+    }
+
+    pub fn send(&mut self, target: Target, msg: impl Into<ServerMsg>) {
+        self.outbox.push((target, msg.into()));
+    }
+
+    pub fn handle_hello(&mut self, client: ClientId, hello: HelloMsg) {
+        let new_player_id = self.add_player(client, hello.name);
+        let cs = self.clients.get_mut(&client).unwrap();
+        cs.phase = ClientPhase::Playing(new_player_id);
+        // TODO: Send chunks to the player via the outbox
+    }
+
+    pub fn handle_player_move(&mut self, client: ClientId, player_move: PlayerMoveMsg) {
+        let Some(id) = self.player_of_client(client) else {
+            return;
+        };
+
+        // TODO: validate player_move
+        let state = self.players.get_mut(&id).unwrap();
+        state.pos = player_move.pos;
+        state.pitch = player_move.pitch;
+        state.yaw = player_move.yaw;
+
+        // TODO: Potentially send new chunks around the player
+    }
+
+    pub fn change_block(&mut self, pos: BlockPos, block: BlockId) {
+        let chunk_pos = pos.chunk();
+        let _ = self.world.set_block(pos, block);
+        self.send(Target::HasChunk(chunk_pos), BlockChangedMsg { pos, block });
+    }
+
+    pub fn handle_break_block(&mut self, client: ClientId, break_block: BreakBlockMsg) {
+        let _ = client;
+        let chunk_pos = break_block.pos.chunk();
+        if !self.world.is_loaded(chunk_pos) {
+            // Can't break a block in an unloaded chunk !
+            return;
+        }
+        // TODO: How to handle who can break which block with what: tools + permissions, etc...
+
+        self.change_block(break_block.pos, BlockId::AIR);
+    }
+
+    pub fn handle_place_block(&mut self, client: ClientId, place_block: PlaceBlockMsg) {
+        let _ = client;
+        if place_block.block == BlockId::AIR {
+            // Can't place AIR anyway, use break block instead
+            return;
+        }
+        let chunk_pos = place_block.pos.chunk();
+        if !self.world.is_loaded(chunk_pos) {
+            // Can't break a block in an unloaded chunk !
+            return;
+        }
+        self.change_block(place_block.pos, place_block.block);
+    }
+
+    pub fn handle_bye(&mut self, client: ClientId) {
+        if let Some(cs) = self.clients.get_mut(&client) {
+            cs.phase = ClientPhase::Disconnected;
+        }
+    }
+
+    pub fn handle_connecting(&mut self, client: ClientId, msg: ClientMsg) {
+        match msg {
+            ClientMsg::Hello(hello_msg) => self.handle_hello(client, hello_msg),
+            _ => (),
+        }
+    }
+
+    pub fn handle_playing(&mut self, client: ClientId, msg: ClientMsg) {
+        match msg {
+            ClientMsg::Hello(_) => (),
+            ClientMsg::PlayerMove(player_move_msg) => {
+                self.handle_player_move(client, player_move_msg)
+            }
+            ClientMsg::BreakBlock(break_block_msg) => {
+                self.handle_break_block(client, break_block_msg)
+            }
+            ClientMsg::PlaceBlock(place_block_msg) => {
+                self.handle_place_block(client, place_block_msg)
+            }
+            ClientMsg::Bye => self.handle_bye(client),
+        }
+    }
+
+    pub fn handle(&mut self, client: ClientId, msg: ClientMsg) {
+        match self.client_state(client).phase {
+            ClientPhase::Connecting => self.handle_connecting(client, msg),
+            ClientPhase::Playing(_) => self.handle_playing(client, msg),
+            ClientPhase::Disconnected => (),
+        }
+    }
 }
 
 impl ClientPhase {
     pub fn player(self) -> Option<PlayerId> {
         match self {
-            ClientPhase::Connecting => None,
+            ClientPhase::Disconnected | ClientPhase::Connecting => None,
             ClientPhase::Playing(player_id) => Some(player_id),
         }
     }
