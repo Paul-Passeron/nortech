@@ -5,24 +5,24 @@ use glam::Vec3;
 
 pub mod transport;
 
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HelloMsg {
     pub name: String,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Copy)]
 pub struct PlayerMoveMsg {
     pub pos: Vec3,
     pub yaw: f32,
     pub pitch: f32,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BreakBlockMsg {
     pub pos: BlockPos,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PlaceBlockMsg {
     pub pos: BlockPos,
     pub block: BlockId,
@@ -52,7 +52,7 @@ impl From<PlaceBlockMsg> for ClientMsg {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ByeMsg;
 
 impl From<ByeMsg> for ClientMsg {
@@ -61,6 +61,7 @@ impl From<ByeMsg> for ClientMsg {
     }
 }
 
+#[derive(Clone, PartialEq)]
 pub enum ClientMsg {
     Hello(HelloMsg),
     PlayerMove(PlayerMoveMsg),
@@ -81,12 +82,13 @@ impl fmt::Debug for ClientMsg {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WelcomeMsg {
     pub player_id: PlayerId,
     pub spawn: Vec3,
 }
 
+#[derive(Clone)]
 pub struct ChunkDataMsg {
     pub pos: ChunkPos,
     pub chunk: Chunk,
@@ -100,17 +102,18 @@ impl fmt::Debug for ChunkDataMsg {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChunkUnloadMsg {
     pub pos: ChunkPos,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BlockChangedMsg {
     pub pos: BlockPos,
     pub block: BlockId,
 }
 
+#[derive(Clone)]
 pub enum ServerMsg {
     Welcome(WelcomeMsg),
     ChunkData(ChunkDataMsg),
