@@ -5,8 +5,8 @@ use nortech_core::{
     BlockId, BlockPos, CHUNK_SIZE, ChunkPos, World,
     player::PlayerId,
     protocol::{
-        BlockChangedMsg, BreakBlockMsg, ChunkDataMsg, ClientMsg, HelloMsg, PlaceBlockMsg,
-        PlayerMoveMsg, ServerMsg, WelcomeMsg, transport::Connection,
+        BlockChangedMsg, BreakBlockMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg, HelloMsg,
+        PlaceBlockMsg, PlayerMoveMsg, ServerMsg, WelcomeMsg, transport::Connection,
     },
 };
 
@@ -191,6 +191,23 @@ impl Server {
     pub fn send_chunks_around_player(&mut self, player: PlayerId) {
         let client = self.client_of_player(player);
         let chunks = self.get_generated_chunks_around_player(player, true);
+
+        let wanted: HashSet<ChunkPos> = chunks.iter().copied().collect();
+        let to_unload: Vec<ChunkPos> = self
+            .client_state(client)
+            .sent_chunks
+            .difference(&wanted)
+            .copied()
+            .collect();
+        for pos in to_unload {
+            self.send(Target::Client(client), ChunkUnloadMsg { pos });
+            self.clients
+                .get_mut(&client)
+                .unwrap()
+                .sent_chunks
+                .remove(&pos);
+        }
+
         let player_chunks = self.client_state(client).sent_chunks.clone();
         let mut count = 0;
         for pos in chunks {
@@ -457,6 +474,35 @@ mod test {
         );
         assert_matches!(s.player_of_client(c), Some(PlayerId(_)));
         assert!(!s.outbox.is_empty());
+    }
+
+    #[test]
+    fn moving_away_unloads_sent_chunks() {
+        let mut s = Server::default();
+        let c = s.register_client(DummyConnection);
+        s.handle(c, HelloMsg { name: "A".into() }.into());
+        s.tick();
+        let first: HashSet<ChunkPos> = s.client_state(c).sent_chunks.clone();
+        assert!(!first.is_empty());
+
+        let far = PlayerMoveMsg {
+            pos: Vec3::new(10_000.0, 0.0, 0.0),
+            yaw: 0.0,
+            pitch: 0.0,
+        };
+        s.handle(c, far.into());
+        s.load_and_unload_chunks_around_players();
+
+        let unloaded: HashSet<ChunkPos> = s
+            .outbox
+            .iter()
+            .filter_map(|(target, msg)| match (target, msg) {
+                (Target::Client(to), ServerMsg::ChunkUnload(m)) if *to == c => Some(m.pos),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(unloaded, first);
+        assert!(s.client_state(c).sent_chunks.is_disjoint(&first));
     }
 
     // TODO: Add more tests, too lazy for now
