@@ -6,7 +6,7 @@ use nortech_core::{
     player::PlayerId,
     protocol::{
         BlockChangedMsg, BreakBlockMsg, ChunkDataMsg, ClientMsg, HelloMsg, PlaceBlockMsg,
-        PlayerMoveMsg, ServerMsg,
+        PlayerMoveMsg, ServerMsg, WelcomeMsg, transport::Connection,
     },
 };
 
@@ -46,11 +46,19 @@ pub enum Target {
 }
 
 pub struct Server {
+    // World
     world: World,
     generator: Box<dyn WorldGen>,
+
+    // Clients
     clients: BTreeMap<ClientId, ClientState>,
-    players: BTreeMap<PlayerId, PlayerState>,
+    connections: BTreeMap<ClientId, Box<dyn Connection<ServerMsg, ClientMsg>>>,
+
+    // Outbox (to send via connections)
     outbox: Vec<(Target, ServerMsg)>,
+
+    // Players
+    players: BTreeMap<PlayerId, PlayerState>,
 
     // Config
     player_chunk_load_radius: u32,
@@ -63,20 +71,25 @@ impl Server {
             world: World::empty(),
             generator: Box::new(generator),
             clients: BTreeMap::new(),
-            players: BTreeMap::new(),
+            connections: BTreeMap::new(),
             outbox: Vec::new(),
+            players: BTreeMap::new(),
             player_chunk_load_radius: 8,
             chunks_per_tick: 8,
         }
     }
 
-    pub fn register_client(&mut self) -> ClientId {
+    pub fn register_client<C: Connection<ServerMsg, ClientMsg> + 'static>(
+        &mut self,
+        connection: C,
+    ) -> ClientId {
         let state = ClientState {
             phase: ClientPhase::Connecting,
             sent_chunks: HashSet::new(),
         };
         let client_id = ClientId(self.clients.len() as u32);
         self.clients.insert(client_id, state);
+        self.connections.insert(client_id, Box::new(connection));
         client_id
     }
 
@@ -209,6 +222,13 @@ impl Server {
         let player_id = self.add_player(client, hello.name);
         let cs = self.clients.get_mut(&client).unwrap();
         cs.phase = ClientPhase::Playing(player_id);
+        self.send(
+            Target::Client(client),
+            WelcomeMsg {
+                player_id,
+                spawn: self.player_state(player_id).pos,
+            },
+        );
     }
 
     pub fn handle_player_move(&mut self, client: ClientId, player_move: PlayerMoveMsg) {
@@ -299,11 +319,66 @@ impl Server {
             .collect()
     }
 
+    fn clients(&self) -> Vec<ClientId> {
+        self.players()
+            .into_iter()
+            .map(|p| self.client_of_player(p))
+            .collect()
+    }
+
+    fn send_msg(&mut self, target: Target, msg: ServerMsg) {
+        match target {
+            Target::Client(client) => self.send_to_client(msg, client),
+            Target::All => {
+                for client in self.clients() {
+                    self.send_to_client(msg.clone(), client);
+                }
+            }
+            Target::HasChunk(chunk_pos) => {
+                let clients = self.clients_with_chunk(chunk_pos);
+                for client in clients {
+                    self.send_to_client(msg.clone(), client);
+                }
+            }
+        }
+    }
+
+    fn clients_with_chunk(&mut self, chunk_pos: ChunkPos) -> Vec<ClientId> {
+        self.players()
+            .into_iter()
+            .map(|p| self.client_of_player(p))
+            .filter(|client| self.client_state(*client).sent_chunks.contains(&chunk_pos))
+            .collect::<Vec<_>>()
+    }
+
+    fn send_to_client(&mut self, msg: ServerMsg, client_id: ClientId) {
+        let result = self
+            .connections
+            .get_mut(&client_id)
+            .unwrap()
+            .as_mut()
+            .send(msg);
+        match result {
+            Ok(()) => (),
+            Err(_) => {
+                // TODO: disconnect_client
+            }
+        }
+    }
+
     fn drain_outbox(&mut self) {
+        let outbox = std::mem::take(&mut self.outbox);
+        for (target, msg) in outbox {
+            self.send_msg(target, msg);
+        }
+    }
+
+    fn handle_messages(&mut self) {
         todo!()
     }
 
     pub fn tick(&mut self) {
+        self.handle_messages();
         self.load_and_unload_chunks_around_players();
         self.drain_outbox();
     }
@@ -350,12 +425,26 @@ impl Default for Server {
 mod test {
     use std::assert_matches;
 
+    use nortech_core::protocol::transport::Disconnected;
+
     use super::*;
+
+    pub struct DummyConnection;
+
+    impl Connection<ServerMsg, ClientMsg> for DummyConnection {
+        fn send(&mut self, _msg: ServerMsg) -> Result<(), Disconnected> {
+            Ok(())
+        }
+
+        fn try_recv(&mut self) -> Result<Option<ClientMsg>, Disconnected> {
+            Ok(None)
+        }
+    }
 
     #[test]
     fn hello_from_client() {
         let mut s = Server::default();
-        let c = s.register_client();
+        let c = s.register_client(DummyConnection);
         s.handle(
             ClientId(0),
             HelloMsg {
