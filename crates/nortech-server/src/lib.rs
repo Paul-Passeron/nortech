@@ -8,7 +8,7 @@ use std::{
 use glam::Vec3;
 use nortech_core::{
     BlockId, BlockPos, CHUNK_SIZE, ChunkPos, World,
-    player::PlayerId,
+    player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{
         BlockChangedMsg, BreakBlockMsg, ChunkDataMsg, ChunkUnloadMsg,
         ClientMsg, HelloMsg, PlaceBlockMsg, PlayerMoveMsg, ServerMsg,
@@ -129,12 +129,17 @@ impl Server {
     }
 
     pub fn add_player(&mut self, client: ClientId, name: String) -> PlayerId {
-        let state =
-            PlayerState { name, client, pos: Vec3::ZERO, yaw: 0.0, pitch: 0.0 };
+        let pos = self.spawn_position();
+        let state = PlayerState { name, client, pos, yaw: 0.0, pitch: 0.0 };
         let player_id = PlayerId(self.next_player_id);
         self.next_player_id += 1;
         self.players.insert(player_id, state);
         player_id
+    }
+
+    pub fn spawn_position(&self) -> Vec3 {
+        let surface = self.generator.surface_height(0, 0);
+        Vec3::new(0.5, surface as f32 + 1.0 + PLAYER_EYE_HEIGHT, 0.5)
     }
 
     pub fn send(&mut self, target: Target, msg: impl Into<ServerMsg>) {
@@ -241,10 +246,8 @@ impl Server {
         let player_id = self.add_player(client, hello.name);
         let cs = self.clients.get_mut(&client).unwrap();
         cs.phase = ClientPhase::Playing(player_id);
-        self.send(
-            Target::Client(client),
-            WelcomeMsg { player_id, spawn: self.player_state(player_id).pos },
-        );
+        let spawn = self.player_state(player_id).pos;
+        self.send(Target::Client(client), WelcomeMsg { player_id, spawn });
     }
 
     pub fn handle_player_move(
@@ -561,6 +564,25 @@ mod test {
             .collect();
         assert_eq!(unloaded, first);
         assert!(s.client_state(c).sent_chunks.is_disjoint(&first));
+    }
+
+    #[test]
+    fn player_spawns_on_top_of_terrain() {
+        let mut s = Server::default();
+        let c = s.register_client(DummyConnection);
+        s.handle(c, HelloMsg { name: "A".into() }.into());
+        s.tick();
+        let pos = s.player_state(s.player_of_client(c).unwrap()).pos;
+
+        let feet = (pos - Vec3::Y * PLAYER_EYE_HEIGHT).floor().as_ivec3();
+        let feet = BlockPos::new(feet.x, feet.y, feet.z);
+        let below = BlockPos::new(feet.x(), feet.y() - 1, feet.z());
+        assert_eq!(s.world.get_block(feet), Some(BlockId::AIR));
+        let ground = s.world.get_block(below);
+        assert!(
+            ground.is_some_and(|b| b != BlockId::AIR),
+            "expected solid ground under spawn, got {ground:?}"
+        );
     }
 
     // TODO: Add more tests, too lazy for now
