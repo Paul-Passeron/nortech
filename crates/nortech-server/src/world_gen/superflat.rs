@@ -46,4 +46,11 @@ impl WorldGen for Superflat {
             Chunk::from_function(|local| self.slice[local.y() as usize])
         }
     }
+
+    fn surface_height(&self, _x: i32, _z: i32) -> i32 {
+        self.slice
+            .iter()
+            .rposition(|&block| block != BlockId::AIR)
+            .map_or(-1, |y| y as i32)
+    }
 }

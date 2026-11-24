@@ -1,4 +1,5 @@
 use bevy::prelude::*;
+use nortech_core::player::PLAYER_EYE_HEIGHT;
 
 use crate::{
     Welcomed,
@@ -16,10 +17,8 @@ pub struct PlayerPlugin;
 pub struct Player;
 
 impl PlayerPlugin {
-    const PLAYER_HEIGHT: f32 = 1.7;
-
     const PLAYER_SPAWN_EYE_POSITION: Vec3 =
-        Vec3::new(7.0, 7.0 + Self::PLAYER_HEIGHT, 7.0);
+        Vec3::new(7.0, 7.0 + PLAYER_EYE_HEIGHT, 7.0);
     const PLAYER_SPAWN_EYE_DIRECTION: Vec3 = Vec3::new(1.0, 0.0, 0.0);
 
     fn spawn_player(mut commands: Commands) {

@@ -32,16 +32,6 @@ impl NoiseGen {
         let grass = self.grass.get([x * GRASS_SCALE, z * GRASS_SCALE]);
         grass < GRASS_THRESHOLD
     }
-
-    /// World y of the topmost solid block of the column at world `(x, z)`.
-    fn surface_height(&self, x: i32, z: i32) -> i32 {
-        let (x, z) = (f64::from(x), f64::from(z));
-        let terrain = self.terrain.get([x * TERRAIN_SCALE, z * TERRAIN_SCALE]);
-        let detail = self.detail.get([x * DETAIL_SCALE, z * DETAIL_SCALE]);
-        let height =
-            terrain.mul_add(TERRAIN_AMPLITUDE, detail * DETAIL_AMPLITUDE);
-        BASE_HEIGHT + height.round() as i32
-    }
 }
 
 const BASE_HEIGHT: i32 = 8;
@@ -60,6 +50,15 @@ const fn column_index(x: u32, z: u32) -> usize {
 }
 
 impl WorldGen for NoiseGen {
+    fn surface_height(&self, x: i32, z: i32) -> i32 {
+        let (x, z) = (f64::from(x), f64::from(z));
+        let terrain = self.terrain.get([x * TERRAIN_SCALE, z * TERRAIN_SCALE]);
+        let detail = self.detail.get([x * DETAIL_SCALE, z * DETAIL_SCALE]);
+        let height =
+            terrain.mul_add(TERRAIN_AMPLITUDE, detail * DETAIL_AMPLITUDE);
+        BASE_HEIGHT + height.round() as i32
+    }
+
     fn generate_chunk(&mut self, pos: ChunkPos) -> Chunk {
         let origin = pos.origin();
 
