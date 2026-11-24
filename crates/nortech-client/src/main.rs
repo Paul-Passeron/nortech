@@ -9,7 +9,10 @@ use nortech_core::player::PlayerId;
 use crate::{
     net::NetPlugin,
     player::PlayerPlugin,
-    render::{chunk::ChunkRenderPlugin, crosshair::CrosshairPlugin},
+    render::{
+        chunk::ChunkRenderPlugin, crosshair::CrosshairPlugin,
+        lighting::LightingPlugin,
+    },
     sets::ClientSetsPlugin,
     world::WorldRes,
 };
@@ -39,6 +42,7 @@ fn main() {
             PlayerPlugin,
             ChunkRenderPlugin,
             CrosshairPlugin,
+            LightingPlugin,
         ))
         .add_systems(Startup, cursor_grab)
         .run();

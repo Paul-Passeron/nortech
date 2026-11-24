@@ -1,37 +1,48 @@
-import bevy_pbr::render::mesh_functions::{get_world_from_local, mesh_position_local_to_clip};
 
-@group(constants::MATERIAL_BIND_GROUP) @binding(0) var atlas_texture: texture_2d_array<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(1) var atlas_sampler: sampler;
-
-struct Vertex {
-    @builtin(instance_index) instance_index: u32,
-    @location(0) position: vec3<f32>,
-    @location(1) normal: vec3<f32>,
-    @location(2) uv: vec2<f32>,
-    @location(3) texture_id: u32,
+import bevy_pbr::render::{
+    pbr_fragment::pbr_input_from_standard_material,
+    pbr_functions::alpha_discard,
 };
 
-struct VertexOutput {
-    @builtin(position) clip_position: vec4<f32>,
-    @location(0) uv: vec2<f32>,
-    @location(1) @interpolate(flat) layer: u32,
-    @location(2) light: f32,
+@if(PREPASS_PIPELINE)
+import bevy_pbr::{
+    prepass::io::{VertexOutput, FragmentOutput},
+    deferred::functions::deferred_output,
+};
+@else
+import bevy_pbr::render::{
+    forward_io::{VertexOutput, FragmentOutput},
+    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
 };
 
-@vertex
-fn vertex(vertex: Vertex) -> VertexOutput {
-    let light_direction = normalize(vec3(0.1, 0.3, 0.58));
-    var out: VertexOutput;
-    let world_from_local = get_world_from_local(vertex.instance_index);
-    out.clip_position = mesh_position_local_to_clip(world_from_local, vec4<f32>(vertex.position, 1.0));
-    out.uv = vertex.uv;
-    out.layer = vertex.texture_id - 1u;
-    out.light = ((dot(light_direction, vertex.normal) + 1.0) / 2.0) * 0.8 + 0.2;
-    return out;
-}
+@group(constants::MATERIAL_BIND_GROUP) @binding(100) var atlas_texture: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(101) var atlas_sampler: sampler;
 
 @fragment
-fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
-    let color = textureSample(atlas_texture, atlas_sampler, in.uv, in.layer);
-    return vec4(color.rgb * in.light, color.a);
+fn fragment(
+    in: VertexOutput,
+    @builtin(front_facing) is_front: bool,
+) -> FragmentOutput {
+    var pbr_input = pbr_input_from_standard_material(in, is_front);
+
+    let layer = u32(round(in.uv_b.x));
+    let texel = textureSample(atlas_texture, atlas_sampler, in.uv, layer);
+    pbr_input.material.base_color *= texel;
+
+    pbr_input.material.base_color = alpha_discard(
+        pbr_input.material.flags,
+        pbr_input.material.alpha_cutoff,
+        pbr_input.material.base_color,
+    );
+
+@if(PREPASS_PIPELINE)
+    let out = deferred_output(in, pbr_input);
+@if(!PREPASS_PIPELINE)
+    var out: FragmentOutput;
+@if(!PREPASS_PIPELINE)
+    out.color = apply_pbr_lighting(pbr_input);
+@if(!PREPASS_PIPELINE)
+    out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+
+    return out;
 }
