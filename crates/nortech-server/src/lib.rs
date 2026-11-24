@@ -53,15 +53,17 @@ pub struct Server {
     // Clients
     clients: BTreeMap<ClientId, ClientState>,
     connections: BTreeMap<ClientId, Box<dyn Connection<ServerMsg, ClientMsg>>>,
+    next_client_id: u32,
 
     // Outbox (to send via connections)
     outbox: Vec<(Target, ServerMsg)>,
 
     // Players
     players: BTreeMap<PlayerId, PlayerState>,
+    next_player_id: u32,
 
     // Config
-    player_chunk_load_radius: u32,
+    player_chunk_load_count: u32,
     chunks_per_tick: u32,
 }
 
@@ -71,10 +73,12 @@ impl Server {
             world: World::empty(),
             generator: Box::new(generator),
             clients: BTreeMap::new(),
+            next_client_id: 0,
             connections: BTreeMap::new(),
             outbox: Vec::new(),
             players: BTreeMap::new(),
-            player_chunk_load_radius: 8,
+            next_player_id: 0,
+            player_chunk_load_count: 1024,
             chunks_per_tick: 8,
         }
     }
@@ -87,7 +91,8 @@ impl Server {
             phase: ClientPhase::Connecting,
             sent_chunks: HashSet::new(),
         };
-        let client_id = ClientId(self.clients.len() as u32);
+        let client_id = ClientId(self.next_client_id);
+        self.next_client_id += 1;
         self.clients.insert(client_id, state);
         self.connections.insert(client_id, Box::new(connection));
         client_id
@@ -117,7 +122,8 @@ impl Server {
             yaw: 0.0,
             pitch: 0.0,
         };
-        let player_id = PlayerId(self.players.len() as u32);
+        let player_id = PlayerId(self.next_player_id);
+        self.next_player_id += 1;
         self.players.insert(player_id, state);
         player_id
     }
@@ -137,7 +143,7 @@ impl Server {
 
         let mut cube_radius: i32 = 0;
         while usize::try_from(2 * cube_radius + 1).unwrap().pow(3)
-            < self.player_chunk_load_radius as usize
+            < self.player_chunk_load_count as usize
         {
             cube_radius += 1;
         }
@@ -176,7 +182,7 @@ impl Server {
         candidates.sort_by_key(|&chunk| squared_distance_to_player(chunk));
         let it = candidates
             .into_iter()
-            .take(self.player_chunk_load_radius as usize);
+            .take(self.player_chunk_load_count as usize);
         if load {
             for p in it.clone() {
                 if !self.world.load_chunk(p) {
@@ -466,7 +472,7 @@ mod test {
         let mut s = Server::default();
         let c = s.register_client(DummyConnection);
         s.handle(
-            ClientId(0),
+            c,
             HelloMsg {
                 name: "John Doe".into(),
             }
