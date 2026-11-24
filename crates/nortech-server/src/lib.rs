@@ -5,8 +5,8 @@ use nortech_core::{
     BlockId, BlockPos, ChunkPos, World,
     player::PlayerId,
     protocol::{
-        BlockChangedMsg, BreakBlockMsg, ClientMsg, HelloMsg, PlaceBlockMsg, PlayerMoveMsg,
-        ServerMsg,
+        BlockChangedMsg, BreakBlockMsg, ChunkDataMsg, ClientMsg, HelloMsg, PlaceBlockMsg,
+        PlayerMoveMsg, ServerMsg,
     },
 };
 
@@ -96,11 +96,38 @@ impl Server {
         self.outbox.push((target, msg.into()));
     }
 
+    pub fn get_generated_chunks_around_player(&mut self, player: PlayerId) -> Vec<ChunkPos> {
+        let _ = player;
+        // TODO: Lookup the generated chunks around the player or generate thems
+        vec![]
+    }
+
+    pub fn send_chunks_around_player(&mut self, player: PlayerId) {
+        let client = self.client_of_player(player);
+        let chunks = self.get_generated_chunks_around_player(player);
+        let player_chunks = self.client_state(client).sent_chunks.clone();
+        for pos in chunks {
+            if player_chunks.contains(&pos) {
+                continue;
+            }
+            let Some(chunk) = self.world.store().get(pos) else {
+                continue;
+            };
+            self.send(
+                Target::Client(client),
+                ChunkDataMsg {
+                    pos,
+                    chunk: chunk.clone(),
+                },
+            );
+        }
+    }
+
     pub fn handle_hello(&mut self, client: ClientId, hello: HelloMsg) {
-        let new_player_id = self.add_player(client, hello.name);
+        let player_id = self.add_player(client, hello.name);
         let cs = self.clients.get_mut(&client).unwrap();
-        cs.phase = ClientPhase::Playing(new_player_id);
-        // TODO: Send chunks to the player via the outbox
+        cs.phase = ClientPhase::Playing(player_id);
+        self.send_chunks_around_player(player_id);
     }
 
     pub fn handle_player_move(&mut self, client: ClientId, player_move: PlayerMoveMsg) {
