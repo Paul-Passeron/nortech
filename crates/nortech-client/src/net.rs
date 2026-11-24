@@ -7,7 +7,7 @@ use nortech_core::protocol::{
 };
 use nortech_server::{Server, run_server, world_gen::noise_gen::NoiseGen};
 
-use crate::{Welcomed, world::WorldRes};
+use crate::{Welcomed, sets::ClientSet, world::WorldRes};
 
 pub struct NetPlugin;
 
@@ -85,6 +85,9 @@ impl NetPlugin {
 impl Plugin for NetPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, Self::start_server);
-        app.add_systems(Update, Self::drain_server_messages);
+        app.add_systems(
+            Update,
+            Self::drain_server_messages.in_set(ClientSet::Receive),
+        );
     }
 }

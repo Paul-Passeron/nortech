@@ -13,6 +13,7 @@ use crate::{
         movement::{update_look, update_position},
     },
     render::{chunk::ChunkRenderPlugin, mesh::ChunkMaterial},
+    sets::{ClientSet, ClientSetsPlugin},
     world::WorldRes,
 };
 
@@ -20,6 +21,7 @@ mod loading;
 mod net;
 mod player;
 mod render;
+mod sets;
 mod world;
 
 #[derive(Event)]
@@ -36,12 +38,16 @@ fn main() {
             DefaultPlugins,
             MaterialPlugin::<ChunkMaterial>::default(),
             FpsOverlayPlugin::default(),
+            ClientSetsPlugin,
             NetPlugin,
             PlayerPlugin,
             ChunkRenderPlugin,
         ))
         .add_systems(Startup, cursor_grab)
-        .add_systems(Update, (update_look, update_position))
+        .add_systems(
+            Update,
+            (update_look, update_position).in_set(ClientSet::Input),
+        )
         .run();
 }
 

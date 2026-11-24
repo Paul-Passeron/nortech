@@ -6,6 +6,7 @@ use nortech_core::{ChunkPos, meshing::build_chunk_mesh};
 
 use crate::{
     render::mesh::{ChunkMaterial, mesh_data_to_bevy},
+    sets::ClientSet,
     world::WorldRes,
 };
 
@@ -90,6 +91,6 @@ impl ChunkRenderPlugin {
 impl Plugin for ChunkRenderPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, Self::setup_chunk_material)
-            .add_systems(Update, Self::update_chunk_meshes);
+            .add_systems(Update, Self::update_chunk_meshes.in_set(ClientSet::Render));
     }
 }
