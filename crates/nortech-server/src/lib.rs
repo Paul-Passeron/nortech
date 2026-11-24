@@ -141,7 +141,7 @@ impl Server {
         state.pitch = player_move.pitch;
         state.yaw = player_move.yaw;
 
-        // TODO: Potentially send new chunks around the player
+        self.send_chunks_around_player(id);
     }
 
     pub fn change_block(&mut self, pos: BlockPos, block: BlockId) {
