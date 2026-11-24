@@ -27,6 +27,7 @@ const CHUNK_BLOCK_COUNT: u32 = (CHUNK_SIZE * CHUNK_SIZE * CHUNK_SIZE) as u32;
 
 /// Describes a single chunk. It contains `CHUNK_SIZE^3`
 /// blocks.
+#[derive(Clone)]
 pub struct Chunk {
     blocks: Box<[BlockId; CHUNK_BLOCK_COUNT as usize]>,
 }

@@ -1,1 +1,580 @@
+use std::{
+    collections::{BTreeMap, HashSet},
+    sync::mpsc::{Receiver, TryRecvError},
+    thread,
+    time::{Duration, Instant},
+};
+
+use glam::Vec3;
+use nortech_core::{
+    BlockId, BlockPos, CHUNK_SIZE, ChunkPos, World,
+    player::PlayerId,
+    protocol::{
+        BlockChangedMsg, BreakBlockMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg, HelloMsg,
+        PlaceBlockMsg, PlayerMoveMsg, ServerMsg, WelcomeMsg, transport::Connection,
+    },
+};
+
+use crate::world_gen::{WorldGen, noise_gen::NoiseGen};
+
 pub mod world_gen;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ClientId(u32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClientPhase {
+    Connecting,
+    Playing(PlayerId),
+    Disconnected,
+}
+
+#[derive(Debug, Clone)]
+pub struct ClientState {
+    phase: ClientPhase,
+    sent_chunks: HashSet<ChunkPos>,
+}
+
+pub struct PlayerState {
+    pub name: String,
+    pub client: ClientId,
+    pub pos: Vec3,
+    pub yaw: f32,
+    pub pitch: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Target {
+    Client(ClientId),
+    All,
+    HasChunk(ChunkPos),
+}
+
+pub struct Server {
+    // World
+    world: World,
+    generator: Box<dyn WorldGen>,
+
+    // Clients
+    clients: BTreeMap<ClientId, ClientState>,
+    connections: BTreeMap<ClientId, Box<dyn Connection<ServerMsg, ClientMsg>>>,
+    next_client_id: u32,
+
+    // Outbox (to send via connections)
+    outbox: Vec<(Target, ServerMsg)>,
+
+    // Players
+    players: BTreeMap<PlayerId, PlayerState>,
+    next_player_id: u32,
+
+    // Config
+    player_chunk_load_count: u32,
+    chunks_per_tick: u32,
+}
+
+impl Server {
+    pub fn new<T: WorldGen + 'static>(generator: T) -> Self {
+        Self {
+            world: World::empty(),
+            generator: Box::new(generator),
+            clients: BTreeMap::new(),
+            next_client_id: 0,
+            connections: BTreeMap::new(),
+            outbox: Vec::new(),
+            players: BTreeMap::new(),
+            next_player_id: 0,
+            player_chunk_load_count: 1024,
+            chunks_per_tick: 8,
+        }
+    }
+
+    pub fn register_boxed_client(
+        &mut self,
+        connection: Box<dyn Connection<ServerMsg, ClientMsg>>,
+    ) -> ClientId {
+        let state = ClientState {
+            phase: ClientPhase::Connecting,
+            sent_chunks: HashSet::new(),
+        };
+        let client_id = ClientId(self.next_client_id);
+        self.next_client_id += 1;
+        self.clients.insert(client_id, state);
+        self.connections.insert(client_id, connection);
+        client_id
+    }
+
+    pub fn register_client<C: Connection<ServerMsg, ClientMsg> + 'static>(
+        &mut self,
+        connection: C,
+    ) -> ClientId {
+        self.register_boxed_client(Box::new(connection))
+    }
+
+    pub fn player_state(&self, player: PlayerId) -> &PlayerState {
+        &self.players[&player]
+    }
+
+    pub fn client_state(&self, client: ClientId) -> &ClientState {
+        &self.clients[&client]
+    }
+
+    pub fn client_of_player(&self, player: PlayerId) -> ClientId {
+        self.player_state(player).client
+    }
+
+    pub fn player_of_client(&self, client: ClientId) -> Option<PlayerId> {
+        self.client_state(client).phase.player()
+    }
+
+    pub fn add_player(&mut self, client: ClientId, name: String) -> PlayerId {
+        let state = PlayerState {
+            name,
+            client,
+            pos: Vec3::ZERO,
+            yaw: 0.0,
+            pitch: 0.0,
+        };
+        let player_id = PlayerId(self.next_player_id);
+        self.next_player_id += 1;
+        self.players.insert(player_id, state);
+        player_id
+    }
+
+    pub fn send(&mut self, target: Target, msg: impl Into<ServerMsg>) {
+        self.outbox.push((target, msg.into()));
+    }
+
+    pub fn get_generated_chunks_around_player(
+        &mut self,
+        player: PlayerId,
+        load: bool,
+    ) -> Vec<ChunkPos> {
+        let position = self.player_state(player).pos.floor().as_ivec3();
+        let position = BlockPos::new(position.x, position.y, position.z);
+        let center = position.chunk();
+
+        let mut cube_radius: i32 = 0;
+        while usize::try_from(2 * cube_radius + 1).unwrap().pow(3)
+            < self.player_chunk_load_count as usize
+        {
+            cube_radius += 1;
+        }
+        let search_radius = 3.0_f32.sqrt().mul_add(cube_radius as f32 + 0.5, 0.5).ceil() as i32;
+
+        let player = [
+            2 * i64::from(position.x()) + 1,
+            2 * i64::from(position.y()) + 1,
+            2 * i64::from(position.z()) + 1,
+        ];
+        let squared_distance_to_player = |chunk: ChunkPos| {
+            let origin = chunk.origin();
+            let chunk_center = [
+                2 * i64::from(origin.x()) + i64::from(CHUNK_SIZE),
+                2 * i64::from(origin.y()) + i64::from(CHUNK_SIZE),
+                2 * i64::from(origin.z()) + i64::from(CHUNK_SIZE),
+            ];
+            (0..3)
+                .map(|i| (chunk_center[i] - player[i]).pow(2))
+                .sum::<i64>()
+        };
+
+        let mut candidates = Vec::new();
+        for dx in -search_radius..=search_radius {
+            for dy in -search_radius..=search_radius {
+                for dz in -search_radius..=search_radius {
+                    candidates.push(ChunkPos::new(
+                        center.x() + dx,
+                        center.y() + dy,
+                        center.z() + dz,
+                    ));
+                }
+            }
+        }
+
+        candidates.sort_by_key(|&chunk| squared_distance_to_player(chunk));
+        let it = candidates
+            .into_iter()
+            .take(self.player_chunk_load_count as usize);
+        if load {
+            for p in it.clone() {
+                if !self.world.load_chunk(p) {
+                    let c = self.generator.generate_chunk(p);
+                    self.world.add_chunk_unchecked(p, c);
+                }
+            }
+        };
+        it.collect()
+    }
+
+    pub fn send_chunks_around_player(&mut self, player: PlayerId) {
+        let client = self.client_of_player(player);
+        let chunks = self.get_generated_chunks_around_player(player, true);
+
+        let wanted: HashSet<ChunkPos> = chunks.iter().copied().collect();
+        let to_unload: Vec<ChunkPos> = self
+            .client_state(client)
+            .sent_chunks
+            .difference(&wanted)
+            .copied()
+            .collect();
+        for pos in to_unload {
+            self.send(Target::Client(client), ChunkUnloadMsg { pos });
+            self.clients
+                .get_mut(&client)
+                .unwrap()
+                .sent_chunks
+                .remove(&pos);
+        }
+
+        let player_chunks = self.client_state(client).sent_chunks.clone();
+        let mut count = 0;
+        for pos in chunks {
+            if player_chunks.contains(&pos) {
+                continue;
+            }
+            let Some(chunk) = self.world.store().get(pos) else {
+                continue;
+            };
+            if count < self.chunks_per_tick {
+                count += 1;
+                self.send(
+                    Target::Client(client),
+                    ChunkDataMsg {
+                        pos,
+                        chunk: chunk.clone(),
+                    },
+                );
+                self.clients
+                    .get_mut(&client)
+                    .unwrap()
+                    .sent_chunks
+                    .insert(pos);
+            }
+        }
+    }
+
+    pub fn handle_hello(&mut self, client: ClientId, hello: HelloMsg) {
+        let player_id = self.add_player(client, hello.name);
+        let cs = self.clients.get_mut(&client).unwrap();
+        cs.phase = ClientPhase::Playing(player_id);
+        self.send(
+            Target::Client(client),
+            WelcomeMsg {
+                player_id,
+                spawn: self.player_state(player_id).pos,
+            },
+        );
+    }
+
+    pub fn handle_player_move(&mut self, client: ClientId, player_move: PlayerMoveMsg) {
+        let Some(id) = self.player_of_client(client) else {
+            return;
+        };
+
+        // TODO: validate player_move
+        let state = self.players.get_mut(&id).unwrap();
+        state.pos = player_move.pos;
+        state.pitch = player_move.pitch;
+        state.yaw = player_move.yaw;
+    }
+
+    pub fn change_block(&mut self, pos: BlockPos, block: BlockId) {
+        let chunk_pos = pos.chunk();
+        let _ = self.world.set_block(pos, block);
+        self.send(Target::HasChunk(chunk_pos), BlockChangedMsg { pos, block });
+    }
+
+    pub fn handle_break_block(&mut self, client: ClientId, break_block: BreakBlockMsg) {
+        let _ = client;
+        let chunk_pos = break_block.pos.chunk();
+        if !self.world.is_loaded(chunk_pos) {
+            // Can't break a block in an unloaded chunk !
+            return;
+        }
+        // TODO: How to handle who can break which block with what: tools + permissions, etc...
+
+        self.change_block(break_block.pos, BlockId::AIR);
+    }
+
+    pub fn handle_place_block(&mut self, client: ClientId, place_block: PlaceBlockMsg) {
+        let _ = client;
+        if place_block.block == BlockId::AIR {
+            // Can't place AIR anyway, use break block instead
+            return;
+        }
+        let chunk_pos = place_block.pos.chunk();
+        if !self.world.is_loaded(chunk_pos) {
+            // Can't break a block in an unloaded chunk !
+            return;
+        }
+        self.change_block(place_block.pos, place_block.block);
+    }
+
+    pub fn handle_bye(&mut self, client: ClientId) {
+        if let Some(cs) = self.clients.get_mut(&client) {
+            cs.phase = ClientPhase::Disconnected;
+        }
+    }
+
+    pub fn handle_connecting(&mut self, client: ClientId, msg: ClientMsg) {
+        if let ClientMsg::Hello(hello_msg) = msg {
+            self.handle_hello(client, hello_msg);
+        }
+    }
+
+    pub fn handle_playing(&mut self, client: ClientId, msg: ClientMsg) {
+        match msg {
+            ClientMsg::Hello(_) => (),
+            ClientMsg::PlayerMove(player_move_msg) => {
+                self.handle_player_move(client, player_move_msg);
+            }
+            ClientMsg::BreakBlock(break_block_msg) => {
+                self.handle_break_block(client, break_block_msg);
+            }
+            ClientMsg::PlaceBlock(place_block_msg) => {
+                self.handle_place_block(client, place_block_msg);
+            }
+            ClientMsg::Bye => self.handle_bye(client),
+        }
+    }
+
+    pub fn handle(&mut self, client: ClientId, msg: ClientMsg) {
+        match self.client_state(client).phase {
+            ClientPhase::Connecting => self.handle_connecting(client, msg),
+            ClientPhase::Playing(_) => self.handle_playing(client, msg),
+            ClientPhase::Disconnected => (),
+        }
+    }
+
+    fn players(&self) -> Vec<PlayerId> {
+        self.clients
+            .keys()
+            .copied()
+            .filter_map(|client| self.player_of_client(client))
+            .collect()
+    }
+
+    fn clients(&self) -> Vec<ClientId> {
+        self.players()
+            .into_iter()
+            .map(|p| self.client_of_player(p))
+            .collect()
+    }
+
+    fn send_msg(&mut self, target: Target, msg: ServerMsg) {
+        match target {
+            Target::Client(client) => self.send_to_client(msg, client),
+            Target::All => {
+                for client in self.clients() {
+                    self.send_to_client(msg.clone(), client);
+                }
+            }
+            Target::HasChunk(chunk_pos) => {
+                let clients = self.clients_with_chunk(chunk_pos);
+                for client in clients {
+                    self.send_to_client(msg.clone(), client);
+                }
+            }
+        }
+    }
+
+    fn clients_with_chunk(&mut self, chunk_pos: ChunkPos) -> Vec<ClientId> {
+        self.players()
+            .into_iter()
+            .map(|p| self.client_of_player(p))
+            .filter(|client| self.client_state(*client).sent_chunks.contains(&chunk_pos))
+            .collect::<Vec<_>>()
+    }
+
+    fn send_to_client(&mut self, msg: ServerMsg, client_id: ClientId) {
+        let result = self.connections.get_mut(&client_id).unwrap().send(msg);
+        match result {
+            Ok(()) => (),
+            Err(_) => {
+                // TODO: disconnect_client
+            }
+        }
+    }
+
+    fn drain_outbox(&mut self) {
+        let outbox = std::mem::take(&mut self.outbox);
+        for (target, msg) in outbox {
+            self.send_msg(target, msg);
+        }
+    }
+
+    fn handle_messages(&mut self) {
+        let mut incoming = vec![];
+        for (client, connection) in &mut self.connections {
+            while let Ok(Some(msg)) = connection.try_recv() {
+                incoming.push((*client, msg));
+            }
+        }
+        for (client, msg) in incoming {
+            self.handle(client, msg);
+        }
+    }
+
+    pub fn tick(&mut self) {
+        self.handle_messages();
+        self.load_and_unload_chunks_around_players();
+        self.drain_outbox();
+    }
+
+    fn load_and_unload_chunks_around_players(&mut self) {
+        let mut wanted = HashSet::new();
+        for player in self.players() {
+            for c in self.get_generated_chunks_around_player(player, false) {
+                wanted.insert(c);
+            }
+        }
+        let loaded_chunks: HashSet<_> = self.world.chunks().map(|(p, _)| p).collect();
+        for chunk in loaded_chunks.difference(&wanted) {
+            self.world.unload_chunk(*chunk);
+        }
+        for chunk in wanted {
+            if !self.world.load_chunk(chunk) {
+                let generated = self.generator.generate_chunk(chunk);
+                self.world.add_chunk_unchecked(chunk, generated);
+            }
+        }
+        for player in self.players() {
+            self.send_chunks_around_player(player);
+        }
+    }
+
+    pub fn client_count(&self) -> usize {
+        self.clients
+            .iter()
+            .map(|(_, state)| state.phase != ClientPhase::Disconnected)
+            .count()
+    }
+}
+
+impl ClientPhase {
+    pub const fn player(self) -> Option<PlayerId> {
+        match self {
+            Self::Disconnected | Self::Connecting => None,
+            Self::Playing(player_id) => Some(player_id),
+        }
+    }
+}
+
+impl Default for Server {
+    fn default() -> Self {
+        Self::new(NoiseGen::new(0xdead_beef))
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use std::assert_matches;
+
+    use nortech_core::protocol::transport::Disconnected;
+
+    use super::*;
+
+    pub struct DummyConnection;
+
+    impl Connection<ServerMsg, ClientMsg> for DummyConnection {
+        fn send(&mut self, _msg: ServerMsg) -> Result<(), Disconnected> {
+            Ok(())
+        }
+
+        fn try_recv(&mut self) -> Result<Option<ClientMsg>, Disconnected> {
+            Ok(None)
+        }
+    }
+
+    #[test]
+    fn hello_from_client() {
+        let mut s = Server::default();
+        let c = s.register_client(DummyConnection);
+        s.handle(
+            c,
+            HelloMsg {
+                name: "John Doe".into(),
+            }
+            .into(),
+        );
+        assert_matches!(s.player_of_client(c), Some(PlayerId(_)));
+        assert!(!s.outbox.is_empty());
+    }
+
+    #[test]
+    fn moving_away_unloads_sent_chunks() {
+        let mut s = Server::default();
+        let c = s.register_client(DummyConnection);
+        s.handle(c, HelloMsg { name: "A".into() }.into());
+        s.tick();
+        let first: HashSet<ChunkPos> = s.client_state(c).sent_chunks.clone();
+        assert!(!first.is_empty());
+
+        let far = PlayerMoveMsg {
+            pos: Vec3::new(10_000.0, 0.0, 0.0),
+            yaw: 0.0,
+            pitch: 0.0,
+        };
+        s.handle(c, far.into());
+        s.load_and_unload_chunks_around_players();
+
+        let unloaded: HashSet<ChunkPos> = s
+            .outbox
+            .iter()
+            .filter_map(|(target, msg)| match (target, msg) {
+                (Target::Client(to), ServerMsg::ChunkUnload(m)) if *to == c => Some(m.pos),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(unloaded, first);
+        assert!(s.client_state(c).sent_chunks.is_disjoint(&first));
+    }
+
+    // TODO: Add more tests, too lazy for now
+}
+
+pub const TICK_PER_SECOND: u32 = 20;
+pub const TICK: Duration = Duration::from_millis(1000 / TICK_PER_SECOND as u64);
+const MAX_BEHIND: Duration = Duration::from_millis(250);
+
+pub fn run_server(
+    mut server: Server,
+    new_clients: Receiver<Box<dyn Connection<ServerMsg, ClientMsg>>>,
+) -> Server {
+    let mut accepting = true;
+    let mut next_tick = Instant::now();
+    let mut tick: u64 = 0;
+    loop {
+        let start = Instant::now();
+        while accepting {
+            match new_clients.try_recv() {
+                Ok(conn) => {
+                    let id = server.register_boxed_client(conn);
+                    eprintln!("[server] client {id:?} connected");
+                }
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => accepting = false,
+            }
+        }
+
+        server.tick();
+        tick += 1;
+
+        if !accepting && server.client_count() == 0 {
+            eprintln!("[server] no one here, stopping after {tick} ticks");
+        }
+
+        let took = start.elapsed();
+        if took > TICK {
+            eprintln!("[server] tick {tick} took {took:?} (budget = {TICK:?})")
+        }
+
+        next_tick += TICK;
+        let now = Instant::now();
+        if now > next_tick + MAX_BEHIND {
+            next_tick = now;
+        } else if next_tick > now {
+            thread::sleep(next_tick - now);
+        }
+    }
+}

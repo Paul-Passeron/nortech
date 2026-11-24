@@ -1,8 +1,9 @@
 use std::f32::consts::FRAC_PI_2;
 
 use bevy::{input::mouse::AccumulatedMouseMotion, prelude::*};
+use nortech_core::protocol::{PlayerMoveMsg, transport::Connection};
 
-use crate::Player;
+use crate::{ClientConnectionRes, Player};
 
 pub const PLAYER_SPEED: f32 = 6.0;
 pub const PLAYER_FLY_SPEED: f32 = 6.0;
@@ -97,8 +98,26 @@ pub fn update_position(
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
     mut player: Single<&mut Transform, With<Player>>,
+    mut conn: ResMut<ClientConnectionRes>,
 ) {
     let dt = time.delta_secs();
     let mvt = wasd(dt, &keys, player.rotation) + fly(dt, &keys);
     player.translation += mvt;
+    let (yaw, pitch, _) = player.rotation.to_euler(EulerRot::YXZ);
+
+    conn.0
+        .get()
+        .send(
+            PlayerMoveMsg {
+                pos: glam::f32::Vec3::new(
+                    player.translation.x,
+                    player.translation.y,
+                    player.translation.z,
+                ),
+                yaw,
+                pitch,
+            }
+            .into(),
+        )
+        .unwrap();
 }

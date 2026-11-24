@@ -1,4 +1,4 @@
-use crate::{meshing::mesh_data_to_bevy, world::get_default_world};
+use crate::{meshing::mesh_data_to_bevy, world::test::get_default_world};
 
 use bevy::mesh::MeshCompressionArgs;
 

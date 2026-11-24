@@ -1,13 +1,22 @@
-use std::collections::HashSet;
+use std::thread::JoinHandle;
 
 use bevy::{
     dev_tools::fps_overlay::FpsOverlayPlugin,
     image::{ImageArrayLayout, ImageLoaderSettings, ImageSampler},
+    platform::cell::SyncCell,
     prelude::*,
     window::{CursorGrabMode, CursorOptions},
 };
 
-use nortech_core::{BlockPos, ChunkPos, meshing::build_chunk_mesh};
+use nortech_core::{
+    ChunkPos,
+    meshing::build_chunk_mesh,
+    protocol::{
+        ClientMsg, HelloMsg, ServerMsg,
+        transport::{ChannelConnection, Connection, Disconnected, channel_pair},
+    },
+};
+use nortech_server::{Server, run_server, world_gen::noise_gen::NoiseGen};
 
 use crate::{
     meshing::{ChunkMaterial, mesh_data_to_bevy},
@@ -15,13 +24,15 @@ use crate::{
     world::WorldRes,
 };
 
-pub mod meshing;
-pub mod movement;
-pub mod world;
+mod loading;
+mod meshing;
+mod movement;
+mod world;
 
 fn main() {
     App::new()
-        .insert_resource(world::get_default_world_res())
+        .insert_resource(WorldRes::default())
+        .insert_resource(ClearColor(Color::srgb(0.4, 0.7, 1.0)))
         .add_plugins((
             DefaultPlugins,
             MaterialPlugin::<ChunkMaterial>::default(),
@@ -30,11 +41,71 @@ fn main() {
         .add_systems(Startup, cursor_grab)
         .add_systems(
             Startup,
-            (setup_chunk_material, spawn_player, spawn_world).chain(),
+            (start_server, setup_chunk_material, spawn_player).chain(),
         )
+        .add_systems(Update, drain_server_messages)
+        .add_systems(Update, update_chunk_meshes)
         .add_systems(Update, (update_look, update_position))
-        .add_systems(Update, load_and_unload_chunks_around_player)
         .run();
+}
+
+#[derive(Resource)]
+struct ClientConnectionRes(SyncCell<ChannelConnection<ClientMsg, ServerMsg>>);
+
+#[allow(unused)]
+#[derive(Resource)]
+struct IntegratedServer(Option<JoinHandle<Server>>);
+
+fn start_server(mut commands: Commands) {
+    let (for_client, for_server) = channel_pair();
+    let (clients_tx, clients_rx) =
+        std::sync::mpsc::channel::<Box<dyn Connection<ServerMsg, ClientMsg>>>();
+    clients_tx.send(Box::new(for_server)).unwrap();
+    let handle =
+        std::thread::spawn(move || run_server(Server::new(NoiseGen::new(0xdead_beef)), clients_rx));
+    drop(clients_tx);
+    commands.insert_resource(ClientConnectionRes(SyncCell::new(for_client)));
+    commands.insert_resource(IntegratedServer(Some(handle)));
+}
+
+fn drain_server_messages(
+    mut conn: ResMut<ClientConnectionRes>,
+    mut player: Single<&mut Transform, With<Player>>,
+    mut world: ResMut<WorldRes>,
+) {
+    let conn = conn.0.get();
+    loop {
+        match conn.try_recv() {
+            Ok(Some(msg)) => match msg {
+                ServerMsg::Welcome(welcome_msg) => {
+                    player.translation.x = welcome_msg.spawn.x;
+                    player.translation.y = welcome_msg.spawn.y;
+                    player.translation.z = welcome_msg.spawn.z;
+                }
+                ServerMsg::ChunkData(chunk_data_msg) => {
+                    world
+                        .world
+                        .add_chunk_unchecked(chunk_data_msg.pos, chunk_data_msg.chunk);
+                    world.chunks_to_mesh.push(chunk_data_msg.pos);
+                }
+                ServerMsg::ChunkUnload(chunk_unload_msg) => {
+                    world.world.unload_chunk(chunk_unload_msg.pos);
+                }
+                ServerMsg::BlockChanged(block_changed_msg) => {
+                    let chunk = block_changed_msg.pos.chunk();
+                    world
+                        .world
+                        .set_block(block_changed_msg.pos, block_changed_msg.block);
+                    world.chunks_to_mesh.push(chunk);
+                }
+            },
+            Ok(None) => break,
+            Err(Disconnected) => {
+                eprintln!("Server disconnected !");
+                break;
+            }
+        }
+    }
 }
 
 fn cursor_grab(mut cursor_options: Single<&mut CursorOptions>) {
@@ -75,7 +146,7 @@ const PLAYER_SPAWN_EYE_DIRECTION: Vec3 = Vec3::new(1.0, 0.0, 0.0);
 #[require(CameraSensitivity, Transform)]
 pub struct Player;
 
-fn spawn_player(mut commands: Commands) {
+fn spawn_player(mut commands: Commands, mut connection: ResMut<ClientConnectionRes>) {
     commands.spawn((
         Player,
         Visibility::default(),
@@ -85,6 +156,16 @@ fn spawn_player(mut commands: Commands) {
         ),
         children![FlyCamera],
     ));
+    connection
+        .0
+        .get()
+        .send(
+            HelloMsg {
+                name: "PaulPPP".into(),
+            }
+            .into(),
+        )
+        .unwrap();
 }
 
 #[derive(Resource)]
@@ -110,72 +191,18 @@ fn setup_chunk_material(
     commands.insert_resource(ChunkMaterialHandle(handle));
 }
 
-fn spawn_world(
+fn update_chunk_meshes(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    world: Res<WorldRes>,
-    chunk_material: Res<ChunkMaterialHandle>,
-) {
-    commands.spawn((
-        PointLight {
-            color: Color::WHITE,
-            intensity: 100_000.0,
-            range: 20.0,
-            shadow_maps_enabled: true,
-            ..default()
-        },
-        Transform::from_xyz(10.0, 17.0, 7.0),
-    ));
-
-    for (chunk_pos, _) in world.world.chunks() {
-        setup_chunk_scene(
-            chunk_pos,
-            &world.world,
-            &mut commands,
-            &mut meshes,
-            chunk_material.0.clone(),
-        );
-    }
-}
-
-fn get_player_block_pos(player: &Single<&Transform, With<Player>>) -> BlockPos {
-    BlockPos::new(
-        player.translation.x as i32,
-        player.translation.y as i32,
-        player.translation.z as i32,
-    )
-}
-
-fn load_and_unload_chunks_around_player(
-    player: Single<&Transform, With<Player>>,
     mut world: ResMut<WorldRes>,
-    mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
     chunk_material: Res<ChunkMaterialHandle>,
     query: Query<(Entity, &ChunkMesh)>,
 ) {
-    let player_block_pos = get_player_block_pos(&player);
-    let changes = world.generate_and_unload_chunks_around_position(player_block_pos, 4096);
-    if changes.loaded.is_empty() && changes.unloaded.is_empty() {
+    if world.chunks_to_mesh.is_empty() {
         return;
     }
-
-    let loaded: HashSet<ChunkPos> = changes.loaded.iter().copied().collect();
-    let to_remesh: HashSet<ChunkPos> = loaded
-        .iter()
-        .flat_map(|&pos| face_neighbors(pos))
-        .filter(|pos| !loaded.contains(pos) && world.world.is_loaded(*pos))
-        .collect();
-
-    let to_despawn: HashSet<ChunkPos> =
-        changes.unloaded.iter().chain(&to_remesh).copied().collect();
-    for (entity, ChunkMesh(pos)) in query {
-        if to_despawn.contains(pos) {
-            commands.entity(entity).despawn();
-        }
-    }
-
-    for chunk_pos in loaded.into_iter().chain(to_remesh) {
+    let to_mesh = std::mem::take(&mut world.chunks_to_mesh);
+    for chunk_pos in to_mesh {
         setup_chunk_scene(
             chunk_pos,
             &world.world,
@@ -184,16 +211,9 @@ fn load_and_unload_chunks_around_player(
             chunk_material.0.clone(),
         );
     }
-}
-
-const fn face_neighbors(pos: ChunkPos) -> [ChunkPos; 6] {
-    let (x, y, z) = (pos.x(), pos.y(), pos.z());
-    [
-        ChunkPos::new(x + 1, y, z),
-        ChunkPos::new(x - 1, y, z),
-        ChunkPos::new(x, y + 1, z),
-        ChunkPos::new(x, y - 1, z),
-        ChunkPos::new(x, y, z + 1),
-        ChunkPos::new(x, y, z - 1),
-    ]
+    for chunk in query {
+        if !world.world.is_loaded(chunk.1.0) {
+            commands.entity(chunk.0).despawn();
+        }
+    }
 }
