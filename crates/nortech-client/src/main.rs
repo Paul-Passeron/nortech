@@ -8,18 +8,18 @@ use bevy::{
 use nortech_core::{ChunkPos, meshing::build_chunk_mesh, player::PlayerId};
 
 use crate::{
-    meshing::{ChunkMaterial, mesh_data_to_bevy},
     movement::{update_look, update_position},
     net::NetPlugin,
     player::PlayerPlugin,
+    render::mesh::{ChunkMaterial, mesh_data_to_bevy},
     world::WorldRes,
 };
 
 mod loading;
-mod meshing;
 mod movement;
 mod net;
 mod player;
+mod render;
 mod world;
 
 #[derive(Event)]

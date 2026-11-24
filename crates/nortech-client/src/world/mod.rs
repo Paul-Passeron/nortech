@@ -25,5 +25,3 @@ impl Default for WorldRes {
         Self::new()
     }
 }
-
-impl WorldRes {}

@@ -1,7 +1,6 @@
-use crate::{meshing::mesh_data_to_bevy, world::test::get_default_world};
-
+use super::*;
+use crate::world::test::get_default_world;
 use bevy::mesh::MeshCompressionArgs;
-
 use nortech_core::{BlockId, Chunk, ChunkPos, LocalPos, World, meshing::build_chunk_mesh};
 
 #[test]
