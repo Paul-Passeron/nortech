@@ -5,6 +5,9 @@ use nortech_core::player::PlayerId;
 
 pub mod world_gen;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ClientId(u32);
+
 pub struct PlayerState {
     pub name: String,
     pub pos: Vec3,
