@@ -96,8 +96,10 @@ pub struct ChunkDataMsg {
 
 impl fmt::Debug for ChunkDataMsg {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let _ = &self.chunk;
         f.debug_struct("ChunkDataMsg")
             .field("pos", &self.pos)
+            .field_with("chunk", |fmt| write!(fmt, "[...]"))
             .finish()
     }
 }
