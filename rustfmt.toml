@@ -1,0 +1,4 @@
+max_width = 80
+wrap_comments = true
+use_small_heuristics = "MAX"
+imports_granularity = "Crate"

@@ -18,22 +18,28 @@ pub struct Player;
 impl PlayerPlugin {
     const PLAYER_HEIGHT: f32 = 1.7;
 
-    const PLAYER_SPAWN_EYE_POSITION: Vec3 = Vec3::new(7.0, 7.0 + Self::PLAYER_HEIGHT, 7.0);
+    const PLAYER_SPAWN_EYE_POSITION: Vec3 =
+        Vec3::new(7.0, 7.0 + Self::PLAYER_HEIGHT, 7.0);
     const PLAYER_SPAWN_EYE_DIRECTION: Vec3 = Vec3::new(1.0, 0.0, 0.0);
 
     fn spawn_player(mut commands: Commands) {
         commands.spawn((
             Player,
             Visibility::default(),
-            Transform::from_translation(Self::PLAYER_SPAWN_EYE_POSITION).looking_at(
-                Self::PLAYER_SPAWN_EYE_POSITION + Self::PLAYER_SPAWN_EYE_DIRECTION,
-                Vec3::Y,
-            ),
+            Transform::from_translation(Self::PLAYER_SPAWN_EYE_POSITION)
+                .looking_at(
+                    Self::PLAYER_SPAWN_EYE_POSITION
+                        + Self::PLAYER_SPAWN_EYE_DIRECTION,
+                    Vec3::Y,
+                ),
             children![FlyCamera],
         ));
     }
 
-    fn get_welcomed(welcome: On<Welcomed>, mut player: Single<&mut Transform, With<Player>>) {
+    fn get_welcomed(
+        welcome: On<Welcomed>,
+        mut player: Single<&mut Transform, With<Player>>,
+    ) {
         player.translation = welcome.spawn;
     }
 }

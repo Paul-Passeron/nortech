@@ -61,7 +61,11 @@ pub fn update_look(
     }
 }
 
-pub fn wasd(dt: f32, keys: &Res<ButtonInput<KeyCode>>, facing_rotation: Quat) -> Vec3 {
+pub fn wasd(
+    dt: f32,
+    keys: &Res<ButtonInput<KeyCode>>,
+    facing_rotation: Quat,
+) -> Vec3 {
     let mut dir = Vec3::ZERO;
     if keys.pressed(KeyCode::KeyW) {
         dir -= Vec3::Z;
@@ -107,13 +111,6 @@ pub fn update_position(
 
     conn.0
         .get()
-        .send(
-            PlayerMoveMsg {
-                pos: player.translation,
-                yaw,
-                pitch,
-            }
-            .into(),
-        )
+        .send(PlayerMoveMsg { pos: player.translation, yaw, pitch }.into())
         .unwrap();
 }

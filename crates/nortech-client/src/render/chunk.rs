@@ -48,10 +48,8 @@ impl ChunkRenderPlugin {
         let array_texture = asset_server
             .load_builder()
             .with_settings(|settings: &mut ImageLoaderSettings| {
-                settings.array_layout = Some(ImageArrayLayout::GridCount {
-                    columns: 3,
-                    rows: 1,
-                });
+                settings.array_layout =
+                    Some(ImageArrayLayout::GridCount { columns: 3, rows: 1 });
 
                 settings.sampler = ImageSampler::nearest();
             })
@@ -92,6 +90,9 @@ impl Plugin for ChunkRenderPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(MaterialPlugin::<ChunkMaterial>::default())
             .add_systems(Startup, Self::setup_chunk_material)
-            .add_systems(Update, Self::update_chunk_meshes.in_set(ClientSet::Render));
+            .add_systems(
+                Update,
+                Self::update_chunk_meshes.in_set(ClientSet::Render),
+            );
     }
 }

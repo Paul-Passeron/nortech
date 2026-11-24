@@ -7,8 +7,8 @@ use bevy::{
 use nortech_core::player::PlayerId;
 
 use crate::{
-    net::NetPlugin, player::PlayerPlugin, render::chunk::ChunkRenderPlugin, sets::ClientSetsPlugin,
-    world::WorldRes,
+    net::NetPlugin, player::PlayerPlugin, render::chunk::ChunkRenderPlugin,
+    sets::ClientSetsPlugin, world::WorldRes,
 };
 
 mod loading;

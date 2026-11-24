@@ -2,27 +2,19 @@ use nortech_core::{BlockId, CHUNK_SIZE, Chunk, ChunkPos};
 
 use super::*;
 
-const fn get_chunk(pos: nortech_core::LocalPos, flip_x: bool, flip_z: bool) -> BlockId {
-    let x = if flip_x {
-        CHUNK_SIZE as u32 - pos.x()
-    } else {
-        pos.x()
-    };
+const fn get_chunk(
+    pos: nortech_core::LocalPos,
+    flip_x: bool,
+    flip_z: bool,
+) -> BlockId {
+    let x = if flip_x { CHUNK_SIZE as u32 - pos.x() } else { pos.x() };
     let y = pos.y();
-    let z = if flip_z {
-        CHUNK_SIZE as u32 - pos.z()
-    } else {
-        pos.z()
-    };
+    let z = if flip_z { CHUNK_SIZE as u32 - pos.z() } else { pos.z() };
     if x > 6 {
         if y < 6 {
             BlockId::STONE
         } else if x >= y {
-            if x % 2 == 0 {
-                BlockId::STONE
-            } else {
-                BlockId::DIRT
-            }
+            if x % 2 == 0 { BlockId::STONE } else { BlockId::DIRT }
         } else {
             BlockId::AIR
         }
@@ -30,11 +22,7 @@ const fn get_chunk(pos: nortech_core::LocalPos, flip_x: bool, flip_z: bool) -> B
         if y < 6 {
             BlockId::STONE
         } else if y < 7 {
-            if (x + z) % 2 == 0 {
-                BlockId::STONE
-            } else {
-                BlockId::DIRT
-            }
+            if (x + z) % 2 == 0 { BlockId::STONE } else { BlockId::DIRT }
         } else {
             BlockId::AIR
         }
@@ -54,7 +42,9 @@ pub fn get_default_world() -> World {
     let chunks = chunk_poses.iter().map(|cp| {
         (
             cp,
-            Chunk::from_function(|pos| get_chunk(pos, cp.z() % 2 == 1, cp.x() % 2 == 0)),
+            Chunk::from_function(|pos| {
+                get_chunk(pos, cp.z() % 2 == 1, cp.x() % 2 == 0)
+            }),
         )
     });
     for chunk in chunks {

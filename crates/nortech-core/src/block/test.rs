@@ -15,7 +15,11 @@ fn set_then_get_returns_the_same_block() {
     try_set_then_get(&mut w, BlockPos::new(-10, -2, -4), BlockId::STONE);
 }
 
-fn try_get_then_set_then_get_then_set(w: &mut World, pos: BlockPos, block: BlockId) {
+fn try_get_then_set_then_get_then_set(
+    w: &mut World,
+    pos: BlockPos,
+    block: BlockId,
+) {
     assert_eq!(None, w.get_block(pos));
     w.set_block(pos, block).unwrap();
     assert_eq!(w.get_block(pos).unwrap(), block);
@@ -24,13 +28,21 @@ fn try_get_then_set_then_get_then_set(w: &mut World, pos: BlockPos, block: Block
 
 #[test]
 fn set_creates_chunks() {
-    try_get_then_set_then_get_then_set(&mut World::empty(), BlockPos::new(0, 0, 0), BlockId::DIRT);
+    try_get_then_set_then_get_then_set(
+        &mut World::empty(),
+        BlockPos::new(0, 0, 0),
+        BlockId::DIRT,
+    );
     try_get_then_set_then_get_then_set(
         &mut World::empty(),
         BlockPos::new(100, 30, 40),
         BlockId::STONE,
     );
-    try_get_then_set_then_get_then_set(&mut World::empty(), BlockPos::new(-1, 0, 0), BlockId::DIRT);
+    try_get_then_set_then_get_then_set(
+        &mut World::empty(),
+        BlockPos::new(-1, 0, 0),
+        BlockId::DIRT,
+    );
     try_get_then_set_then_get_then_set(
         &mut World::empty(),
         BlockPos::new(-10, -2, -4),

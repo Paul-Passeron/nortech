@@ -13,10 +13,7 @@ pub struct WorldRes {
 
 impl WorldRes {
     pub fn new() -> Self {
-        Self {
-            world: World::empty(),
-            chunks_to_mesh: Vec::new(),
-        }
+        Self { world: World::empty(), chunks_to_mesh: Vec::new() }
     }
 }
 

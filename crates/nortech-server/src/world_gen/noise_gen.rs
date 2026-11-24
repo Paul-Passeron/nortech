@@ -38,7 +38,8 @@ impl NoiseGen {
         let (x, z) = (f64::from(x), f64::from(z));
         let terrain = self.terrain.get([x * TERRAIN_SCALE, z * TERRAIN_SCALE]);
         let detail = self.detail.get([x * DETAIL_SCALE, z * DETAIL_SCALE]);
-        let height = terrain.mul_add(TERRAIN_AMPLITUDE, detail * DETAIL_AMPLITUDE);
+        let height =
+            terrain.mul_add(TERRAIN_AMPLITUDE, detail * DETAIL_AMPLITUDE);
         BASE_HEIGHT + height.round() as i32
     }
 }
@@ -116,7 +117,8 @@ mod test {
             let pos = ChunkPos::new(1, chunk_y, 1);
             let chunk = generator.generate_chunk(pos);
             for p in LocalPos::all() {
-                let surface = generator.surface_height((pos + p).x(), (pos + p).z());
+                let surface =
+                    generator.surface_height((pos + p).x(), (pos + p).z());
                 let y = (pos + p).y();
                 let expected = if y > surface {
                     vec![BlockId::AIR]
@@ -136,7 +138,9 @@ mod test {
         // Neighbouring columns never differ by more than a couple of blocks,
         // including across chunk borders (x = 15 -> 16).
         for x in -64..64 {
-            let step = (generator.surface_height(x + 1, 5) - generator.surface_height(x, 5)).abs();
+            let step = (generator.surface_height(x + 1, 5)
+                - generator.surface_height(x, 5))
+            .abs();
             assert!(step <= 2, "cliff of {step} blocks at x = {x}");
         }
     }

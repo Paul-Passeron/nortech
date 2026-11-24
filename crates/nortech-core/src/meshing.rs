@@ -22,7 +22,12 @@ impl MeshData {
     /// Adds a quad from its 4 corners `[A, B, C, D]`, listed counter-clockwise
     /// when seen from outside the block (Bevy's front face). The 4 vertices are
     /// shared by the two triangles (A, B, C) and (A, C, D).
-    pub fn add_quad(&mut self, corners: [[u32; 3]; 4], normal: [i32; 3], texture_id: u32) {
+    pub fn add_quad(
+        &mut self,
+        corners: [[u32; 3]; 4],
+        normal: [i32; 3],
+        texture_id: u32,
+    ) {
         let base = self.positions.len() as u32;
         self.positions.extend(corners);
         self.normals.extend([normal; 4]);
@@ -53,7 +58,9 @@ pub fn build_chunk_mesh(world: &World, chunk_pos: ChunkPos) -> MeshData {
         let (x, y, z) = (pos.x(), pos.y(), pos.z());
 
         // Add +y face
-        if world.get_block_or_air(block_pos + BlockPos::new(0, 1, 0)) == BlockId::AIR {
+        if world.get_block_or_air(block_pos + BlockPos::new(0, 1, 0))
+            == BlockId::AIR
+        {
             mesh.add_quad(
                 [
                     [x, y + 1, z],
@@ -67,7 +74,9 @@ pub fn build_chunk_mesh(world: &World, chunk_pos: ChunkPos) -> MeshData {
         }
 
         // Add -y face
-        if world.get_block_or_air(block_pos - BlockPos::new(0, 1, 0)) == BlockId::AIR {
+        if world.get_block_or_air(block_pos - BlockPos::new(0, 1, 0))
+            == BlockId::AIR
+        {
             mesh.add_quad(
                 [[x, y, z], [x + 1, y, z], [x + 1, y, z + 1], [x, y, z + 1]],
                 [0, -1, 0],
@@ -76,7 +85,9 @@ pub fn build_chunk_mesh(world: &World, chunk_pos: ChunkPos) -> MeshData {
         }
 
         // Add +x face
-        if world.get_block_or_air(block_pos + BlockPos::new(1, 0, 0)) == BlockId::AIR {
+        if world.get_block_or_air(block_pos + BlockPos::new(1, 0, 0))
+            == BlockId::AIR
+        {
             mesh.add_quad(
                 // Seen from outside, "right" is -z.
                 [
@@ -91,7 +102,9 @@ pub fn build_chunk_mesh(world: &World, chunk_pos: ChunkPos) -> MeshData {
         }
 
         // Add -x face
-        if world.get_block_or_air(block_pos - BlockPos::new(1, 0, 0)) == BlockId::AIR {
+        if world.get_block_or_air(block_pos - BlockPos::new(1, 0, 0))
+            == BlockId::AIR
+        {
             mesh.add_quad(
                 [[x, y, z], [x, y, z + 1], [x, y + 1, z + 1], [x, y + 1, z]],
                 [-1, 0, 0],
@@ -100,7 +113,9 @@ pub fn build_chunk_mesh(world: &World, chunk_pos: ChunkPos) -> MeshData {
         }
 
         // Add +z face
-        if world.get_block_or_air(block_pos + BlockPos::new(0, 0, 1)) == BlockId::AIR {
+        if world.get_block_or_air(block_pos + BlockPos::new(0, 0, 1))
+            == BlockId::AIR
+        {
             mesh.add_quad(
                 [
                     [x, y, z + 1],
@@ -114,7 +129,9 @@ pub fn build_chunk_mesh(world: &World, chunk_pos: ChunkPos) -> MeshData {
         }
 
         // Add -z face
-        if world.get_block_or_air(block_pos - BlockPos::new(0, 0, 1)) == BlockId::AIR {
+        if world.get_block_or_air(block_pos - BlockPos::new(0, 0, 1))
+            == BlockId::AIR
+        {
             mesh.add_quad(
                 // Seen from outside, "right" is -x.
                 [[x + 1, y, z], [x, y, z], [x, y + 1, z], [x + 1, y + 1, z]],
@@ -144,11 +161,7 @@ mod tests {
     fn single_block_has_12_faces() {
         let p = LocalPos::new(7, 7, 7);
         let c = Chunk::from_function(|pos| {
-            if p == pos {
-                BlockId::DIRT
-            } else {
-                BlockId::AIR
-            }
+            if p == pos { BlockId::DIRT } else { BlockId::AIR }
         });
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
@@ -162,11 +175,7 @@ mod tests {
         let p1 = LocalPos::new(7, 7, 7);
         let p2 = LocalPos::new(7, 8, 7);
         let c = Chunk::from_function(|pos| {
-            if p1 == pos || p2 == pos {
-                BlockId::DIRT
-            } else {
-                BlockId::AIR
-            }
+            if p1 == pos || p2 == pos { BlockId::DIRT } else { BlockId::AIR }
         });
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
@@ -180,11 +189,7 @@ mod tests {
         let p1 = LocalPos::new(7, 7, 7);
         let p2 = LocalPos::new(7, 9, 7);
         let c = Chunk::from_function(|pos| {
-            if p1 == pos || p2 == pos {
-                BlockId::DIRT
-            } else {
-                BlockId::AIR
-            }
+            if p1 == pos || p2 == pos { BlockId::DIRT } else { BlockId::AIR }
         });
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
@@ -200,11 +205,7 @@ mod tests {
                 continue;
             }
             let chunk = Chunk::from_function(|p| {
-                if p == pos {
-                    BlockId::DIRT
-                } else {
-                    BlockId::AIR
-                }
+                if p == pos { BlockId::DIRT } else { BlockId::AIR }
             });
             let mut world = World::empty();
             let pos = ChunkPos::new(0, 0, 0);
@@ -217,11 +218,7 @@ mod tests {
     fn single_block_mesh() -> MeshData {
         let p = LocalPos::new(7, 7, 7);
         let chunk = Chunk::from_function(|pos| {
-            if pos == p {
-                BlockId::DIRT
-            } else {
-                BlockId::AIR
-            }
+            if pos == p { BlockId::DIRT } else { BlockId::AIR }
         });
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
@@ -272,12 +269,18 @@ mod tests {
             let normal = normals[0].map(i64::from);
             for (pos, uv) in positions.iter().zip(uvs) {
                 // v = 0 (top of the image) exactly on the top edge.
-                assert_eq!(uv[1] == 0, pos[1] == 8, "{normal:?}: {pos:?} has uv {uv:?}");
+                assert_eq!(
+                    uv[1] == 0,
+                    pos[1] == 8,
+                    "{normal:?}: {pos:?} has uv {uv:?}"
+                );
             }
-            // u grows toward the right as seen from outside: right = up x normal.
+            // u grows toward the right as seen from outside: right = up x
+            // normal.
             let right = cross([0, 1, 0], normal);
             let (left_pos, right_pos) = (positions[0], positions[1]); // u = 0, u = 1
-            let along: i64 = (0..3).map(|i| sub(right_pos, left_pos)[i] * right[i]).sum();
+            let along: i64 =
+                (0..3).map(|i| sub(right_pos, left_pos)[i] * right[i]).sum();
             assert!(along > 0, "{normal:?}: u runs the wrong way");
         }
     }

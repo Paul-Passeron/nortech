@@ -12,7 +12,9 @@ use crate::{Welcomed, sets::ClientSet, world::WorldRes};
 pub struct NetPlugin;
 
 #[derive(Resource)]
-pub struct ClientConnectionRes(pub SyncCell<ChannelConnection<ClientMsg, ServerMsg>>);
+pub struct ClientConnectionRes(
+    pub SyncCell<ChannelConnection<ClientMsg, ServerMsg>>,
+);
 
 #[allow(unused)]
 #[derive(Resource)]
@@ -21,22 +23,19 @@ pub struct IntegratedServer(Option<JoinHandle<Server>>);
 impl NetPlugin {
     fn start_server(mut commands: Commands) {
         let (mut for_client, for_server) = channel_pair();
-        let (clients_tx, clients_rx) =
-            std::sync::mpsc::channel::<Box<dyn Connection<ServerMsg, ClientMsg>>>();
+        let (clients_tx, clients_rx) = std::sync::mpsc::channel::<
+            Box<dyn Connection<ServerMsg, ClientMsg>>,
+        >();
         clients_tx.send(Box::new(for_server)).unwrap();
         for_client
-            .send(
-                HelloMsg {
-                    name: "PaulPPP".into(),
-                }
-                .into(),
-            )
+            .send(HelloMsg { name: "PaulPPP".into() }.into())
             .expect("integrated server just started");
         let handle = std::thread::spawn(move || {
             run_server(Server::new(NoiseGen::new(0xdead_beef)), clients_rx)
         });
         drop(clients_tx);
-        commands.insert_resource(ClientConnectionRes(SyncCell::new(for_client)));
+        commands
+            .insert_resource(ClientConnectionRes(SyncCell::new(for_client)));
         commands.insert_resource(IntegratedServer(Some(handle)));
     }
 
@@ -56,9 +55,10 @@ impl NetPlugin {
                         });
                     }
                     ServerMsg::ChunkData(chunk_data_msg) => {
-                        world
-                            .world
-                            .add_chunk_unchecked(chunk_data_msg.pos, chunk_data_msg.chunk);
+                        world.world.add_chunk_unchecked(
+                            chunk_data_msg.pos,
+                            chunk_data_msg.chunk,
+                        );
                         world.chunks_to_mesh.push(chunk_data_msg.pos);
                     }
                     ServerMsg::ChunkUnload(chunk_unload_msg) => {
@@ -66,9 +66,10 @@ impl NetPlugin {
                     }
                     ServerMsg::BlockChanged(block_changed_msg) => {
                         let chunk = block_changed_msg.pos.chunk();
-                        world
-                            .world
-                            .set_block(block_changed_msg.pos, block_changed_msg.block);
+                        world.world.set_block(
+                            block_changed_msg.pos,
+                            block_changed_msg.block,
+                        );
                         world.chunks_to_mesh.push(chunk);
                     }
                 },
