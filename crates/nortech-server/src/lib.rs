@@ -84,7 +84,7 @@ impl Server {
             players: BTreeMap::new(),
             next_player_id: 0,
             player_chunk_load_count: 1024,
-            chunks_per_tick: 8,
+            chunks_per_tick: 256,
         }
     }
 

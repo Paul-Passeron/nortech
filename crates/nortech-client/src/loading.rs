@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use nortech_core::{BlockPos, ChunkPos};
 
-use crate::Player;
+use crate::player::Player;
 
 #[allow(unused)]
 fn get_player_block_pos(player: &Single<&Transform, With<Player>>) -> BlockPos {

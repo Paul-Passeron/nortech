@@ -3,7 +3,7 @@ use std::f32::consts::FRAC_PI_2;
 use bevy::{input::mouse::AccumulatedMouseMotion, prelude::*};
 use nortech_core::protocol::{PlayerMoveMsg, transport::Connection};
 
-use crate::{ClientConnectionRes, Player};
+use crate::{net::ClientConnectionRes, player::Player};
 
 pub const PLAYER_SPEED: f32 = 6.0;
 pub const PLAYER_FLY_SPEED: f32 = 6.0;
@@ -109,11 +109,7 @@ pub fn update_position(
         .get()
         .send(
             PlayerMoveMsg {
-                pos: glam::f32::Vec3::new(
-                    player.translation.x,
-                    player.translation.y,
-                    player.translation.z,
-                ),
+                pos: player.translation,
                 yaw,
                 pitch,
             }
