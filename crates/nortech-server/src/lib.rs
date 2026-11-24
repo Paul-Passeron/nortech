@@ -1,12 +1,24 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use glam::Vec3;
-use nortech_core::player::PlayerId;
+use nortech_core::{ChunkPos, player::PlayerId};
 
 pub mod world_gen;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ClientId(u32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClientPhase {
+    Connecting,
+    Playing(PlayerId),
+}
+
+#[derive(Debug, Clone)]
+pub struct ClientState {
+    phase: ClientPhase,
+    sent_chunks: HashSet<ChunkPos>,
+}
 
 pub struct PlayerState {
     pub name: String,
