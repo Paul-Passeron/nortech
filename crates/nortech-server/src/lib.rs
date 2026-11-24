@@ -11,7 +11,8 @@ use nortech_core::{
     player::PlayerId,
     protocol::{
         BlockChangedMsg, BreakBlockMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg, HelloMsg,
-        PlaceBlockMsg, PlayerMoveMsg, ServerMsg, WelcomeMsg, transport::Connection,
+        PlaceBlockMsg, PlayerMoveMsg, ServerMsg, WelcomeMsg,
+        transport::{Connection, Disconnected},
     },
 };
 
@@ -202,7 +203,7 @@ impl Server {
                     self.world.add_chunk_unchecked(p, c);
                 }
             }
-        };
+        }
         it.collect()
     }
 
@@ -378,7 +379,7 @@ impl Server {
         }
     }
 
-    fn clients_with_chunk(&mut self, chunk_pos: ChunkPos) -> Vec<ClientId> {
+    fn clients_with_chunk(&self, chunk_pos: ChunkPos) -> Vec<ClientId> {
         self.players()
             .into_iter()
             .map(|p| self.client_of_player(p))
@@ -388,11 +389,8 @@ impl Server {
 
     fn send_to_client(&mut self, msg: ServerMsg, client_id: ClientId) {
         let result = self.connections.get_mut(&client_id).unwrap().send(msg);
-        match result {
-            Ok(()) => (),
-            Err(_) => {
-                // TODO: disconnect_client
-            }
+        if result == Err(Disconnected) {
+            // TODO: disconnect_client
         }
     }
 
@@ -445,8 +443,8 @@ impl Server {
 
     pub fn client_count(&self) -> usize {
         self.clients
-            .iter()
-            .map(|(_, state)| state.phase != ClientPhase::Disconnected)
+            .values()
+            .filter(|state| state.phase != ClientPhase::Disconnected)
             .count()
     }
 }
@@ -463,6 +461,52 @@ impl ClientPhase {
 impl Default for Server {
     fn default() -> Self {
         Self::new(NoiseGen::new(0xdead_beef))
+    }
+}
+
+pub const TICK_PER_SECOND: u32 = 20;
+pub const TICK: Duration = Duration::from_millis(1000 / TICK_PER_SECOND as u64);
+const MAX_BEHIND: Duration = Duration::from_millis(250);
+
+pub fn run_server(
+    mut server: Server,
+    new_clients: Receiver<Box<dyn Connection<ServerMsg, ClientMsg>>>,
+) -> Server {
+    let mut accepting = true;
+    let mut next_tick = Instant::now();
+    let mut tick: u64 = 0;
+    loop {
+        let start = Instant::now();
+        while accepting {
+            match new_clients.try_recv() {
+                Ok(conn) => {
+                    let id = server.register_boxed_client(conn);
+                    eprintln!("[server] client {id:?} connected");
+                }
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => accepting = false,
+            }
+        }
+
+        server.tick();
+        tick += 1;
+
+        if !accepting && server.client_count() == 0 {
+            eprintln!("[server] no one here, stopping after {tick} ticks");
+        }
+
+        let took = start.elapsed();
+        if took > TICK {
+            eprintln!("[server] tick {tick} took {took:?} (budget = {TICK:?})");
+        }
+
+        next_tick += TICK;
+        let now = Instant::now();
+        if now > next_tick + MAX_BEHIND {
+            next_tick = now;
+        } else if next_tick > now {
+            thread::sleep(next_tick - now);
+        }
     }
 }
 
@@ -531,50 +575,4 @@ mod test {
     }
 
     // TODO: Add more tests, too lazy for now
-}
-
-pub const TICK_PER_SECOND: u32 = 20;
-pub const TICK: Duration = Duration::from_millis(1000 / TICK_PER_SECOND as u64);
-const MAX_BEHIND: Duration = Duration::from_millis(250);
-
-pub fn run_server(
-    mut server: Server,
-    new_clients: Receiver<Box<dyn Connection<ServerMsg, ClientMsg>>>,
-) -> Server {
-    let mut accepting = true;
-    let mut next_tick = Instant::now();
-    let mut tick: u64 = 0;
-    loop {
-        let start = Instant::now();
-        while accepting {
-            match new_clients.try_recv() {
-                Ok(conn) => {
-                    let id = server.register_boxed_client(conn);
-                    eprintln!("[server] client {id:?} connected");
-                }
-                Err(TryRecvError::Empty) => break,
-                Err(TryRecvError::Disconnected) => accepting = false,
-            }
-        }
-
-        server.tick();
-        tick += 1;
-
-        if !accepting && server.client_count() == 0 {
-            eprintln!("[server] no one here, stopping after {tick} ticks");
-        }
-
-        let took = start.elapsed();
-        if took > TICK {
-            eprintln!("[server] tick {tick} took {took:?} (budget = {TICK:?})")
-        }
-
-        next_tick += TICK;
-        let now = Instant::now();
-        if now > next_tick + MAX_BEHIND {
-            next_tick = now;
-        } else if next_tick > now {
-            thread::sleep(next_tick - now);
-        }
-    }
 }
