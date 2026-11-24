@@ -3,7 +3,6 @@ use std::collections::HashMap;
 use glam::Vec3;
 use nortech_core::player::PlayerId;
 
-pub mod protocol;
 pub mod world_gen;
 
 pub struct PlayerState {
