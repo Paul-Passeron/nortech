@@ -41,15 +41,10 @@ fn main() {
         .add_systems(Startup, cursor_grab)
         .add_systems(
             Startup,
-            (
-                start_server,
-                setup_chunk_material,
-                spawn_player,
-                spawn_world,
-            )
-                .chain(),
+            (start_server, setup_chunk_material, spawn_player).chain(),
         )
         .add_systems(Update, drain_server_messages)
+        .add_systems(Update, update_chunk_meshes)
         .add_systems(Update, (update_look, update_position))
         .run();
 }
@@ -73,13 +68,37 @@ fn start_server(mut commands: Commands) {
     commands.insert_resource(IntegratedServer(Some(handle)));
 }
 
-fn drain_server_messages(mut conn: ResMut<ClientConnectionRes>) {
+fn drain_server_messages(
+    mut conn: ResMut<ClientConnectionRes>,
+    mut player: Single<&mut Transform, With<Player>>,
+    mut world: ResMut<WorldRes>,
+) {
     let conn = conn.0.get();
     loop {
         match conn.try_recv() {
-            Ok(Some(msg)) => {
-                println!("TODO: handle server msg {msg:?} !")
-            }
+            Ok(Some(msg)) => match msg {
+                ServerMsg::Welcome(welcome_msg) => {
+                    player.translation.x = welcome_msg.spawn.x;
+                    player.translation.y = welcome_msg.spawn.y;
+                    player.translation.z = welcome_msg.spawn.z;
+                }
+                ServerMsg::ChunkData(chunk_data_msg) => {
+                    world
+                        .world
+                        .add_chunk_unchecked(chunk_data_msg.pos, chunk_data_msg.chunk);
+                    world.chunks_to_mesh.push(chunk_data_msg.pos);
+                }
+                ServerMsg::ChunkUnload(chunk_unload_msg) => {
+                    world.world.unload_chunk(chunk_unload_msg.pos);
+                }
+                ServerMsg::BlockChanged(block_changed_msg) => {
+                    let chunk = block_changed_msg.pos.chunk();
+                    world
+                        .world
+                        .set_block(block_changed_msg.pos, block_changed_msg.block);
+                    world.chunks_to_mesh.push(chunk);
+                }
+            },
             Ok(None) => break,
             Err(Disconnected) => {
                 eprintln!("Server disconnected !");
@@ -172,24 +191,18 @@ fn setup_chunk_material(
     commands.insert_resource(ChunkMaterialHandle(handle));
 }
 
-fn spawn_world(
+fn update_chunk_meshes(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    world: Res<WorldRes>,
+    mut world: ResMut<WorldRes>,
     chunk_material: Res<ChunkMaterialHandle>,
+    query: Query<(Entity, &ChunkMesh)>,
 ) {
-    commands.spawn((
-        PointLight {
-            color: Color::WHITE,
-            intensity: 100_000.0,
-            range: 20.0,
-            shadow_maps_enabled: true,
-            ..default()
-        },
-        Transform::from_xyz(10.0, 17.0, 7.0),
-    ));
-
-    for (chunk_pos, _) in world.world.chunks() {
+    if world.chunks_to_mesh.is_empty() {
+        return;
+    }
+    let to_mesh = std::mem::take(&mut world.chunks_to_mesh);
+    for chunk_pos in to_mesh {
         setup_chunk_scene(
             chunk_pos,
             &world.world,
@@ -197,5 +210,10 @@ fn spawn_world(
             &mut meshes,
             chunk_material.0.clone(),
         );
+    }
+    for chunk in query {
+        if !world.world.is_loaded(chunk.1.0) {
+            commands.entity(chunk.0).despawn();
+        }
     }
 }

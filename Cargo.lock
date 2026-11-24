@@ -3832,6 +3832,7 @@ name = "nortech-client"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "glam 0.34.3",
  "nortech-core",
  "nortech-server",
 ]

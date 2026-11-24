@@ -1,6 +1,6 @@
 use bevy::prelude as b;
 
-use nortech_core::{BlockPos, World};
+use nortech_core::{ChunkPos, World};
 
 #[cfg(test)]
 pub mod test;
@@ -8,14 +8,14 @@ pub mod test;
 #[derive(b::Resource)]
 pub struct WorldRes {
     pub world: World,
-    last_update: Option<(BlockPos, usize)>,
+    pub chunks_to_mesh: Vec<ChunkPos>,
 }
 
 impl WorldRes {
     pub fn new() -> Self {
         Self {
             world: World::empty(),
-            last_update: None,
+            chunks_to_mesh: Vec::new(),
         }
     }
 }
