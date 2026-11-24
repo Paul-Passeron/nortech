@@ -4,5 +4,5 @@ pub use block::*;
 
 mod block;
 pub mod meshing;
-pub mod messages;
 pub mod player;
+pub mod protocol;

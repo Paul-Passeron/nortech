@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use glam::Vec3;
 use nortech_core::player::PlayerId;
 
+pub mod protocol;
 pub mod world_gen;
 
 pub struct PlayerState {
@@ -34,5 +35,11 @@ impl Server {
 
     pub fn player_state(&self, player: PlayerId) -> &PlayerState {
         &self.players[&player]
+    }
+}
+
+impl Default for Server {
+    fn default() -> Self {
+        Self::new()
     }
 }

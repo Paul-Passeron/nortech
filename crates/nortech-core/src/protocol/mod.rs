@@ -1,6 +1,8 @@
 use crate::{BlockId, BlockPos, Chunk, ChunkPos, player::PlayerId};
 use glam::Vec3;
 
+pub mod transport;
+
 pub struct HelloMsg {
     pub name: String,
 }
@@ -49,6 +51,7 @@ pub enum ClientMsg {
     PlayerMove(PlayerMoveMsg),
     BreakBlock(BreakBlockMsg),
     PlaceBlock(PlaceBlockMsg),
+    Bye,
 }
 
 pub struct WelcomeMsg {
@@ -79,6 +82,24 @@ pub enum ServerMsg {
 
 impl From<WelcomeMsg> for ServerMsg {
     fn from(value: WelcomeMsg) -> Self {
-        ServerMsg::Welcome(value)
+        Self::Welcome(value)
+    }
+}
+
+impl From<ChunkDataMsg> for ServerMsg {
+    fn from(value: ChunkDataMsg) -> Self {
+        Self::ChunkData(value)
+    }
+}
+
+impl From<ChunkUnloadMsg> for ServerMsg {
+    fn from(value: ChunkUnloadMsg) -> Self {
+        Self::ChunkUnload(value)
+    }
+}
+
+impl From<BlockChangedMsg> for ServerMsg {
+    fn from(value: BlockChangedMsg) -> Self {
+        Self::BlockChanged(value)
     }
 }
