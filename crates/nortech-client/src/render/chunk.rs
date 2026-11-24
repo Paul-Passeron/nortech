@@ -5,7 +5,7 @@ use bevy::{
 use nortech_core::{ChunkPos, meshing::build_chunk_mesh};
 
 use crate::{
-    render::mesh::{ChunkMaterial, mesh_data_to_bevy},
+    render::mesh::{ChunkMaterial, chunk_material, mesh_data_to_bevy},
     sets::ClientSet,
     world::WorldRes,
 };
@@ -54,7 +54,7 @@ impl ChunkRenderPlugin {
                 settings.sampler = ImageSampler::nearest();
             })
             .load("textures/blocks/atlas.png");
-        let handle = materials.add(ChunkMaterial { array_texture });
+        let handle = materials.add(chunk_material(array_texture));
         commands.insert_resource(ChunkMaterialHandle(handle));
     }
 

@@ -1,16 +1,10 @@
 use bevy::{
     asset::RenderAssetUsages,
-    material::{
-        descriptor::RenderPipelineDescriptor,
-        specialize::SpecializedMeshPipelineError,
-    },
-    mesh::{
-        Indices, MeshVertexAttribute, MeshVertexBufferLayoutRef,
-        VertexAttributeValues,
-    },
-    pbr::{MaterialPipeline, MaterialPipelineKey},
+    mesh::{Indices, VertexAttributeValues},
+    pbr::{ExtendedMaterial, MaterialExtension},
     prelude::*,
     render::render_resource::AsBindGroup,
+    shader::ShaderRef,
 };
 use nortech_core::meshing::MeshData;
 
@@ -51,15 +45,15 @@ fn get_mesh_data_indices(mesh_data: &MeshData) -> Indices {
     )
 }
 
-fn get_mesh_data_texture_ids(mesh_data: &MeshData) -> VertexAttributeValues {
-    VertexAttributeValues::Uint32(mesh_data.texture_ids.clone())
+fn get_mesh_data_texture_layers(mesh_data: &MeshData) -> VertexAttributeValues {
+    VertexAttributeValues::Float32x2(
+        mesh_data
+            .texture_ids
+            .iter()
+            .map(|&id| [id.saturating_sub(1) as f32, 0.0])
+            .collect(),
+    )
 }
-
-pub const ATTRIBUTE_TEXTURE_ID: MeshVertexAttribute = MeshVertexAttribute::new(
-    "TextureId",
-    988_540_917,
-    bevy::mesh::VertexFormat::Uint32,
-);
 
 pub fn mesh_data_to_bevy(mesh_data: &MeshData) -> Mesh {
     let mut mesh = Mesh::new(
@@ -78,8 +72,8 @@ pub fn mesh_data_to_bevy(mesh_data: &MeshData) -> Mesh {
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, get_mesh_data_uvs(mesh_data));
     mesh.insert_indices(get_mesh_data_indices(mesh_data));
     mesh.insert_attribute(
-        ATTRIBUTE_TEXTURE_ID,
-        get_mesh_data_texture_ids(mesh_data),
+        Mesh::ATTRIBUTE_UV_1,
+        get_mesh_data_texture_layers(mesh_data),
     );
 
     mesh
@@ -87,42 +81,28 @@ pub fn mesh_data_to_bevy(mesh_data: &MeshData) -> Mesh {
 
 const SHADER_ASSET_PATH: &str = "shaders/chunk.wesl";
 
+pub type ChunkMaterial = ExtendedMaterial<StandardMaterial, ChunkExtension>;
+
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
-pub struct ChunkMaterial {
-    #[texture(0, dimension = "2d_array")]
-    #[sampler(1)]
+pub struct ChunkExtension {
+    #[texture(100, dimension = "2d_array")]
+    #[sampler(101)]
     pub array_texture: Handle<Image>,
 }
 
-impl Material for ChunkMaterial {
-    fn vertex_shader() -> bevy::shader::ShaderRef {
+impl MaterialExtension for ChunkExtension {
+    fn fragment_shader() -> ShaderRef {
         SHADER_ASSET_PATH.into()
     }
+}
 
-    fn fragment_shader() -> bevy::shader::ShaderRef {
-        SHADER_ASSET_PATH.into()
-    }
-
-    fn specialize(
-        _pipeline: &MaterialPipeline,
-        descriptor: &mut RenderPipelineDescriptor,
-        layout: &MeshVertexBufferLayoutRef,
-        _key: MaterialPipelineKey<Self>,
-    ) -> Result<(), SpecializedMeshPipelineError> {
-        let vertex_layout = layout.0.get_layout(&[
-            Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
-            Mesh::ATTRIBUTE_NORMAL.at_shader_location(1),
-            Mesh::ATTRIBUTE_UV_0.at_shader_location(2),
-            ATTRIBUTE_TEXTURE_ID.at_shader_location(3),
-        ])?;
-        descriptor.vertex.buffers = vec![vertex_layout];
-        Ok(())
-    }
-
-    fn enable_prepass() -> bool {
-        false
-    }
-    fn enable_shadows() -> bool {
-        false
+pub fn chunk_material(array_texture: Handle<Image>) -> ChunkMaterial {
+    ExtendedMaterial {
+        base: StandardMaterial {
+            perceptual_roughness: 1.0,
+            reflectance: 0.0,
+            ..default()
+        },
+        extension: ChunkExtension { array_texture },
     }
 }
