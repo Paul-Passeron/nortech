@@ -1,6 +1,10 @@
 use bevy::prelude::*;
 
-use crate::Welcomed;
+use crate::{
+    Welcomed,
+    player::movement::{update_look, update_position},
+    sets::ClientSet,
+};
 use movement::{CameraSensitivity, FlyCamera};
 
 pub mod movement;
@@ -37,6 +41,10 @@ impl PlayerPlugin {
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, Self::spawn_player)
+            .add_systems(
+                Update,
+                (update_look, update_position).in_set(ClientSet::Input),
+            )
             .add_observer(Self::get_welcomed);
     }
 }

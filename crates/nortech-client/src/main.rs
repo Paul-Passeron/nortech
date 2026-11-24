@@ -7,13 +7,7 @@ use bevy::{
 use nortech_core::player::PlayerId;
 
 use crate::{
-    net::NetPlugin,
-    player::{
-        PlayerPlugin,
-        movement::{update_look, update_position},
-    },
-    render::{chunk::ChunkRenderPlugin, mesh::ChunkMaterial},
-    sets::{ClientSet, ClientSetsPlugin},
+    net::NetPlugin, player::PlayerPlugin, render::chunk::ChunkRenderPlugin, sets::ClientSetsPlugin,
     world::WorldRes,
 };
 
@@ -36,7 +30,6 @@ fn main() {
         .insert_resource(ClearColor(Color::srgb(0.4, 0.7, 1.0)))
         .add_plugins((
             DefaultPlugins,
-            MaterialPlugin::<ChunkMaterial>::default(),
             FpsOverlayPlugin::default(),
             ClientSetsPlugin,
             NetPlugin,
@@ -44,10 +37,6 @@ fn main() {
             ChunkRenderPlugin,
         ))
         .add_systems(Startup, cursor_grab)
-        .add_systems(
-            Update,
-            (update_look, update_position).in_set(ClientSet::Input),
-        )
         .run();
 }
 

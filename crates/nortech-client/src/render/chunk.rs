@@ -90,7 +90,8 @@ impl ChunkRenderPlugin {
 
 impl Plugin for ChunkRenderPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, Self::setup_chunk_material)
+        app.add_plugins(MaterialPlugin::<ChunkMaterial>::default())
+            .add_systems(Startup, Self::setup_chunk_material)
             .add_systems(Update, Self::update_chunk_meshes.in_set(ClientSet::Render));
     }
 }
