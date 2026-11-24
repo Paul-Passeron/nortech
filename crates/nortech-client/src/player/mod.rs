@@ -1,9 +1,9 @@
 use bevy::prelude::*;
 
-use crate::{
-    Welcomed,
-    movement::{CameraSensitivity, FlyCamera},
-};
+use crate::Welcomed;
+use movement::{CameraSensitivity, FlyCamera};
+
+pub mod movement;
 
 pub struct PlayerPlugin;
 
