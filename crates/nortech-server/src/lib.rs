@@ -51,7 +51,10 @@ pub struct Server {
     clients: BTreeMap<ClientId, ClientState>,
     players: BTreeMap<PlayerId, PlayerState>,
     outbox: Vec<(Target, ServerMsg)>,
+
+    // Config
     player_chunk_load_radius: u32,
+    chunks_per_tick: u32,
 }
 
 impl Server {
@@ -63,6 +66,7 @@ impl Server {
             players: BTreeMap::new(),
             outbox: Vec::new(),
             player_chunk_load_radius: 8,
+            chunks_per_tick: 8,
         }
     }
 
@@ -109,8 +113,12 @@ impl Server {
         self.outbox.push((target, msg.into()));
     }
 
-    pub fn get_generated_chunks_around_player(&mut self, player: PlayerId) -> Vec<ChunkPos> {
-        let position = self.player_state(player).pos.as_ivec3();
+    pub fn get_generated_chunks_around_player(
+        &mut self,
+        player: PlayerId,
+        load: bool,
+    ) -> Vec<ChunkPos> {
+        let position = self.player_state(player).pos.floor().as_ivec3();
         let position = BlockPos::new(position.x, position.y, position.z);
         let center = position.chunk();
 
@@ -153,22 +161,25 @@ impl Server {
         }
 
         candidates.sort_by_key(|&chunk| squared_distance_to_player(chunk));
-        candidates
+        let it = candidates
             .into_iter()
-            .take(self.player_chunk_load_radius as usize)
-            .inspect(|p| {
-                if !self.world.load_chunk(*p) {
-                    let c = self.generator.generate_chunk(*p);
-                    self.world.add_chunk_unchecked(*p, c);
+            .take(self.player_chunk_load_radius as usize);
+        if load {
+            for p in it.clone() {
+                if !self.world.load_chunk(p) {
+                    let c = self.generator.generate_chunk(p);
+                    self.world.add_chunk_unchecked(p, c);
                 }
-            })
-            .collect()
+            }
+        };
+        it.collect()
     }
 
     pub fn send_chunks_around_player(&mut self, player: PlayerId) {
         let client = self.client_of_player(player);
-        let chunks = self.get_generated_chunks_around_player(player);
+        let chunks = self.get_generated_chunks_around_player(player, true);
         let player_chunks = self.client_state(client).sent_chunks.clone();
+        let mut count = 0;
         for pos in chunks {
             if player_chunks.contains(&pos) {
                 continue;
@@ -176,18 +187,21 @@ impl Server {
             let Some(chunk) = self.world.store().get(pos) else {
                 continue;
             };
-            self.send(
-                Target::Client(client),
-                ChunkDataMsg {
-                    pos,
-                    chunk: chunk.clone(),
-                },
-            );
-            self.clients
-                .get_mut(&client)
-                .unwrap()
-                .sent_chunks
-                .insert(pos);
+            if count < self.chunks_per_tick {
+                count += 1;
+                self.send(
+                    Target::Client(client),
+                    ChunkDataMsg {
+                        pos,
+                        chunk: chunk.clone(),
+                    },
+                );
+                self.clients
+                    .get_mut(&client)
+                    .unwrap()
+                    .sent_chunks
+                    .insert(pos);
+            }
         }
     }
 
@@ -195,7 +209,6 @@ impl Server {
         let player_id = self.add_player(client, hello.name);
         let cs = self.clients.get_mut(&client).unwrap();
         cs.phase = ClientPhase::Playing(player_id);
-        self.send_chunks_around_player(player_id);
     }
 
     pub fn handle_player_move(&mut self, client: ClientId, player_move: PlayerMoveMsg) {
@@ -208,8 +221,6 @@ impl Server {
         state.pos = player_move.pos;
         state.pitch = player_move.pitch;
         state.yaw = player_move.yaw;
-
-        self.send_chunks_around_player(id);
     }
 
     pub fn change_block(&mut self, pos: BlockPos, block: BlockId) {
@@ -277,6 +288,45 @@ impl Server {
             ClientPhase::Connecting => self.handle_connecting(client, msg),
             ClientPhase::Playing(_) => self.handle_playing(client, msg),
             ClientPhase::Disconnected => (),
+        }
+    }
+
+    fn players(&self) -> Vec<PlayerId> {
+        self.clients
+            .keys()
+            .copied()
+            .filter_map(|client| self.player_of_client(client))
+            .collect()
+    }
+
+    fn drain_outbox(&mut self) {
+        todo!()
+    }
+
+    pub fn tick(&mut self) {
+        self.load_and_unload_chunks_around_players();
+        self.drain_outbox();
+    }
+
+    fn load_and_unload_chunks_around_players(&mut self) {
+        let mut wanted = HashSet::new();
+        for player in self.players() {
+            for c in self.get_generated_chunks_around_player(player, false) {
+                wanted.insert(c);
+            }
+        }
+        let loaded_chunks: HashSet<_> = self.world.chunks().map(|(p, _)| p).collect();
+        for chunk in loaded_chunks.difference(&wanted) {
+            self.world.unload_chunk(*chunk);
+        }
+        for chunk in wanted {
+            if !self.world.load_chunk(chunk) {
+                let generated = self.generator.generate_chunk(chunk);
+                self.world.add_chunk_unchecked(chunk, generated);
+            }
+        }
+        for player in self.players() {
+            self.send_chunks_around_player(player);
         }
     }
 }
