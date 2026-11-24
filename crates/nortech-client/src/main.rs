@@ -7,8 +7,11 @@ use bevy::{
 use nortech_core::player::PlayerId;
 
 use crate::{
-    net::NetPlugin, player::PlayerPlugin, render::chunk::ChunkRenderPlugin,
-    sets::ClientSetsPlugin, world::WorldRes,
+    net::NetPlugin,
+    player::PlayerPlugin,
+    render::{chunk::ChunkRenderPlugin, crosshair::CrosshairPlugin},
+    sets::ClientSetsPlugin,
+    world::WorldRes,
 };
 
 mod loading;
@@ -35,6 +38,7 @@ fn main() {
             NetPlugin,
             PlayerPlugin,
             ChunkRenderPlugin,
+            CrosshairPlugin,
         ))
         .add_systems(Startup, cursor_grab)
         .run();
