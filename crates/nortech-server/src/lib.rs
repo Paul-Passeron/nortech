@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use glam::Vec3;
 use nortech_core::{
-    BlockId, BlockPos, ChunkPos, World,
+    BlockId, BlockPos, CHUNK_SIZE, ChunkPos, World,
     player::PlayerId,
     protocol::{
         BlockChangedMsg, BreakBlockMsg, ChunkDataMsg, ClientMsg, HelloMsg, PlaceBlockMsg,
@@ -50,6 +50,7 @@ pub struct Server {
     clients: BTreeMap<ClientId, ClientState>,
     players: BTreeMap<PlayerId, PlayerState>,
     outbox: Vec<(Target, ServerMsg)>,
+    player_chunk_load_radius: u32,
 }
 
 impl Server {
@@ -60,6 +61,7 @@ impl Server {
             clients: BTreeMap::new(),
             players: BTreeMap::new(),
             outbox: Vec::new(),
+            player_chunk_load_radius: 8,
         }
     }
 
@@ -96,10 +98,60 @@ impl Server {
         self.outbox.push((target, msg.into()));
     }
 
-    pub const fn get_generated_chunks_around_player(&mut self, player: PlayerId) -> Vec<ChunkPos> {
-        let _ = player;
-        // TODO: Lookup the generated chunks around the player or generate them
-        vec![]
+    pub fn get_generated_chunks_around_player(&mut self, player: PlayerId) -> Vec<ChunkPos> {
+        let position = self.player_state(player).pos.as_ivec3();
+        let position = BlockPos::new(position.x, position.y, position.z);
+        let center = position.chunk();
+
+        let mut cube_radius: i32 = 0;
+        while usize::try_from(2 * cube_radius + 1).unwrap().pow(3)
+            < self.player_chunk_load_radius as usize
+        {
+            cube_radius += 1;
+        }
+        let search_radius = 3.0_f32.sqrt().mul_add(cube_radius as f32 + 0.5, 0.5).ceil() as i32;
+
+        let player = [
+            2 * i64::from(position.x()) + 1,
+            2 * i64::from(position.y()) + 1,
+            2 * i64::from(position.z()) + 1,
+        ];
+        let squared_distance_to_player = |chunk: ChunkPos| {
+            let origin = chunk.origin();
+            let chunk_center = [
+                2 * i64::from(origin.x()) + i64::from(CHUNK_SIZE),
+                2 * i64::from(origin.y()) + i64::from(CHUNK_SIZE),
+                2 * i64::from(origin.z()) + i64::from(CHUNK_SIZE),
+            ];
+            (0..3)
+                .map(|i| (chunk_center[i] - player[i]).pow(2))
+                .sum::<i64>()
+        };
+
+        let mut candidates = Vec::new();
+        for dx in -search_radius..=search_radius {
+            for dy in -search_radius..=search_radius {
+                for dz in -search_radius..=search_radius {
+                    candidates.push(ChunkPos::new(
+                        center.x() + dx,
+                        center.y() + dy,
+                        center.z() + dz,
+                    ));
+                }
+            }
+        }
+
+        candidates.sort_by_key(|&chunk| squared_distance_to_player(chunk));
+        candidates
+            .into_iter()
+            .take(self.player_chunk_load_radius as usize)
+            .inspect(|p| {
+                if !self.world.load_chunk(*p) {
+                    let c = self.generator.generate_chunk(*p);
+                    self.world.add_chunk_unchecked(*p, c);
+                }
+            })
+            .collect()
     }
 
     pub fn send_chunks_around_player(&mut self, player: PlayerId) {
