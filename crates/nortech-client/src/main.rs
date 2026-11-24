@@ -22,6 +22,7 @@ pub mod world;
 fn main() {
     App::new()
         .insert_resource(world::get_default_world_res())
+        .insert_resource(ClearColor(Color::srgb(0.4, 0.7, 1.0)))
         .add_plugins((
             DefaultPlugins,
             MaterialPlugin::<ChunkMaterial>::default(),
