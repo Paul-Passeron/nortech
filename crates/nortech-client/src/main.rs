@@ -1,11 +1,22 @@
+use std::thread::JoinHandle;
+
 use bevy::{
     dev_tools::fps_overlay::FpsOverlayPlugin,
     image::{ImageArrayLayout, ImageLoaderSettings, ImageSampler},
+    platform::cell::SyncCell,
     prelude::*,
     window::{CursorGrabMode, CursorOptions},
 };
 
-use nortech_core::{ChunkPos, meshing::build_chunk_mesh};
+use nortech_core::{
+    ChunkPos,
+    meshing::build_chunk_mesh,
+    protocol::{
+        ClientMsg, HelloMsg, ServerMsg,
+        transport::{ChannelConnection, Connection, Disconnected, channel_pair},
+    },
+};
+use nortech_server::{Server, run_server, world_gen::noise_gen::NoiseGen};
 
 use crate::{
     loading::load_and_unload_chunks_around_player,
@@ -31,11 +42,53 @@ fn main() {
         .add_systems(Startup, cursor_grab)
         .add_systems(
             Startup,
-            (setup_chunk_material, spawn_player, spawn_world).chain(),
+            (
+                start_server,
+                setup_chunk_material,
+                spawn_player,
+                spawn_world,
+            )
+                .chain(),
         )
+        .add_systems(Update, drain_server_messages)
         .add_systems(Update, (update_look, update_position))
         .add_systems(Update, load_and_unload_chunks_around_player)
         .run();
+}
+
+#[derive(Resource)]
+struct ClientConnectionRes(SyncCell<ChannelConnection<ClientMsg, ServerMsg>>);
+
+#[allow(unused)]
+#[derive(Resource)]
+struct IntegratedServer(Option<JoinHandle<Server>>);
+
+fn start_server(mut commands: Commands) {
+    let (for_client, for_server) = channel_pair();
+    let (clients_tx, clients_rx) =
+        std::sync::mpsc::channel::<Box<dyn Connection<ServerMsg, ClientMsg>>>();
+    clients_tx.send(Box::new(for_server)).unwrap();
+    let handle =
+        std::thread::spawn(move || run_server(Server::new(NoiseGen::new(0xdead_beef)), clients_rx));
+    drop(clients_tx);
+    commands.insert_resource(ClientConnectionRes(SyncCell::new(for_client)));
+    commands.insert_resource(IntegratedServer(Some(handle)));
+}
+
+fn drain_server_messages(mut conn: ResMut<ClientConnectionRes>) {
+    let conn = conn.0.get();
+    loop {
+        match conn.try_recv() {
+            Ok(Some(msg)) => {
+                println!("TODO: handle server msg {msg:?} !")
+            }
+            Ok(None) => break,
+            Err(Disconnected) => {
+                eprintln!("Server disconnected !");
+                break;
+            }
+        }
+    }
 }
 
 fn cursor_grab(mut cursor_options: Single<&mut CursorOptions>) {
@@ -76,7 +129,7 @@ const PLAYER_SPAWN_EYE_DIRECTION: Vec3 = Vec3::new(1.0, 0.0, 0.0);
 #[require(CameraSensitivity, Transform)]
 pub struct Player;
 
-fn spawn_player(mut commands: Commands) {
+fn spawn_player(mut commands: Commands, mut connection: ResMut<ClientConnectionRes>) {
     commands.spawn((
         Player,
         Visibility::default(),
@@ -86,6 +139,16 @@ fn spawn_player(mut commands: Commands) {
         ),
         children![FlyCamera],
     ));
+    connection
+        .0
+        .get()
+        .send(
+            HelloMsg {
+                name: "PaulPPP".into(),
+            }
+            .into(),
+        )
+        .unwrap();
 }
 
 #[derive(Resource)]
