@@ -19,7 +19,6 @@ use nortech_core::{
 use nortech_server::{Server, run_server, world_gen::noise_gen::NoiseGen};
 
 use crate::{
-    loading::load_and_unload_chunks_around_player,
     meshing::{ChunkMaterial, mesh_data_to_bevy},
     movement::{CameraSensitivity, FlyCamera, update_look, update_position},
     world::WorldRes,
@@ -32,7 +31,7 @@ mod world;
 
 fn main() {
     App::new()
-        .insert_resource(world::get_default_world_res())
+        .insert_resource(WorldRes::default())
         .insert_resource(ClearColor(Color::srgb(0.4, 0.7, 1.0)))
         .add_plugins((
             DefaultPlugins,
@@ -52,7 +51,6 @@ fn main() {
         )
         .add_systems(Update, drain_server_messages)
         .add_systems(Update, (update_look, update_position))
-        .add_systems(Update, load_and_unload_chunks_around_player)
         .run();
 }
 
