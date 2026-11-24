@@ -38,6 +38,7 @@ pub struct PlayerState {
     pub pitch: f32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Target {
     Client(ClientId),
     All,
@@ -63,6 +64,16 @@ impl Server {
             outbox: Vec::new(),
             player_chunk_load_radius: 8,
         }
+    }
+
+    pub fn register_client(&mut self) -> ClientId {
+        let state = ClientState {
+            phase: ClientPhase::Connecting,
+            sent_chunks: HashSet::new(),
+        };
+        let client_id = ClientId(self.clients.len() as u32);
+        self.clients.insert(client_id, state);
+        client_id
     }
 
     pub fn player_state(&self, player: PlayerId) -> &PlayerState {
@@ -283,4 +294,28 @@ impl Default for Server {
     fn default() -> Self {
         Self::new(NoiseGen::new(0xdead_beef))
     }
+}
+
+#[cfg(test)]
+mod test {
+    use std::assert_matches;
+
+    use super::*;
+
+    #[test]
+    fn hello_from_client() {
+        let mut s = Server::default();
+        let c = s.register_client();
+        s.handle(
+            ClientId(0),
+            HelloMsg {
+                name: "John Doe".into(),
+            }
+            .into(),
+        );
+        assert_matches!(s.player_of_client(c), Some(PlayerId(_)));
+        assert!(!s.outbox.is_empty());
+    }
+
+    // TODO: Add more tests, too lazy for now
 }
