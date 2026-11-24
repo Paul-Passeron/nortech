@@ -352,12 +352,7 @@ impl Server {
     }
 
     fn send_to_client(&mut self, msg: ServerMsg, client_id: ClientId) {
-        let result = self
-            .connections
-            .get_mut(&client_id)
-            .unwrap()
-            .as_mut()
-            .send(msg);
+        let result = self.connections.get_mut(&client_id).unwrap().send(msg);
         match result {
             Ok(()) => (),
             Err(_) => {
@@ -374,7 +369,15 @@ impl Server {
     }
 
     fn handle_messages(&mut self) {
-        todo!()
+        let mut incoming = vec![];
+        for (client, connection) in &mut self.connections {
+            while let Ok(Some(msg)) = connection.try_recv() {
+                incoming.push((*client, msg));
+            }
+        }
+        for (client, msg) in incoming {
+            self.handle(client, msg);
+        }
     }
 
     pub fn tick(&mut self) {
