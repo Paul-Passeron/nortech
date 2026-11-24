@@ -1,13 +1,9 @@
 use std::collections::HashMap;
 
 use glam::Vec3;
+use nortech_core::player::PlayerId;
 
-pub mod connection;
-pub mod messages;
 pub mod world_gen;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct PlayerId(u32);
 
 pub struct PlayerState {
     pub name: String,

@@ -1,13 +1,5 @@
+use crate::{BlockId, BlockPos, Chunk, ChunkPos, player::PlayerId};
 use glam::Vec3;
-use nortech_core::{BlockId, BlockPos};
-
-use crate::{PlayerId, PlayerState, Server};
-
-pub trait ClientMessageKind {
-    type Response;
-
-    fn handle(self, server: &mut Server) -> Self::Response;
-}
 
 pub struct HelloMsg {
     pub name: String,
@@ -20,7 +12,7 @@ pub struct PlayerMoveMsg {
 }
 
 pub struct BreakBlockMsg {
-    pub pos: BlockId,
+    pub pos: BlockPos,
 }
 
 pub struct PlaceBlockMsg {
@@ -59,39 +51,34 @@ pub enum ClientMsg {
     PlaceBlock(PlaceBlockMsg),
 }
 
-impl ClientMessageKind for HelloMsg {
-    type Response = WelcomeMsg;
-
-    fn handle(self, server: &mut Server) -> WelcomeMsg {
-        let spawn = Vec3::ZERO;
-        let state = PlayerState {
-            name: self.name,
-            pos: spawn,
-            yaw: 0f32,
-            pitch: 0f32,
-        };
-        let player_id = server.add_player(state);
-        WelcomeMsg { player_id, spawn }
-    }
-}
-
 pub struct WelcomeMsg {
     pub player_id: PlayerId,
     pub spawn: Vec3,
 }
 
+pub struct ChunkDataMsg {
+    pub pos: ChunkPos,
+    pub chunk: Chunk,
+}
+
+pub struct ChunkUnloadMsg {
+    pub pos: ChunkPos,
+}
+
+pub struct BlockChangedMsg {
+    pub pos: BlockPos,
+    pub block: BlockId,
+}
+
 pub enum ServerMsg {
     Welcome(WelcomeMsg),
+    ChunkData(ChunkDataMsg),
+    ChunkUnload(ChunkUnloadMsg),
+    BlockChanged(BlockChangedMsg),
 }
 
 impl From<WelcomeMsg> for ServerMsg {
     fn from(value: WelcomeMsg) -> Self {
         ServerMsg::Welcome(value)
-    }
-}
-
-impl Server {
-    pub fn apply<Msg: ClientMessageKind>(&mut self, msg: Msg) -> Msg::Response {
-        msg.handle(self)
     }
 }
