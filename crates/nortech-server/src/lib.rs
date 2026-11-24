@@ -96,9 +96,9 @@ impl Server {
         self.outbox.push((target, msg.into()));
     }
 
-    pub fn get_generated_chunks_around_player(&mut self, player: PlayerId) -> Vec<ChunkPos> {
+    pub const fn get_generated_chunks_around_player(&mut self, player: PlayerId) -> Vec<ChunkPos> {
         let _ = player;
-        // TODO: Lookup the generated chunks around the player or generate thems
+        // TODO: Lookup the generated chunks around the player or generate them
         vec![]
     }
 
@@ -183,9 +183,8 @@ impl Server {
     }
 
     pub fn handle_connecting(&mut self, client: ClientId, msg: ClientMsg) {
-        match msg {
-            ClientMsg::Hello(hello_msg) => self.handle_hello(client, hello_msg),
-            _ => (),
+        if let ClientMsg::Hello(hello_msg) = msg {
+            self.handle_hello(client, hello_msg);
         }
     }
 
@@ -193,13 +192,13 @@ impl Server {
         match msg {
             ClientMsg::Hello(_) => (),
             ClientMsg::PlayerMove(player_move_msg) => {
-                self.handle_player_move(client, player_move_msg)
+                self.handle_player_move(client, player_move_msg);
             }
             ClientMsg::BreakBlock(break_block_msg) => {
-                self.handle_break_block(client, break_block_msg)
+                self.handle_break_block(client, break_block_msg);
             }
             ClientMsg::PlaceBlock(place_block_msg) => {
-                self.handle_place_block(client, place_block_msg)
+                self.handle_place_block(client, place_block_msg);
             }
             ClientMsg::Bye => self.handle_bye(client),
         }
@@ -215,16 +214,16 @@ impl Server {
 }
 
 impl ClientPhase {
-    pub fn player(self) -> Option<PlayerId> {
+    pub const fn player(self) -> Option<PlayerId> {
         match self {
-            ClientPhase::Disconnected | ClientPhase::Connecting => None,
-            ClientPhase::Playing(player_id) => Some(player_id),
+            Self::Disconnected | Self::Connecting => None,
+            Self::Playing(player_id) => Some(player_id),
         }
     }
 }
 
 impl Default for Server {
     fn default() -> Self {
-        Self::new(NoiseGen::new(0xdeadbeef))
+        Self::new(NoiseGen::new(0xdead_beef))
     }
 }
