@@ -35,7 +35,7 @@ impl PlayerPlugin {
                 Self::SPAWN_EYE_POSITION + Self::SPAWN_EYE_DIRECTION,
                 Vec3::Y,
             ),
-            children![FlyCamera],
+            FlyCamera,
         ));
     }
 
