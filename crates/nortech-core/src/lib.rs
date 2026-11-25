@@ -2,6 +2,7 @@
 
 pub use block::*;
 
+pub mod aabb;
 mod block;
 pub mod meshing;
 pub mod player;
