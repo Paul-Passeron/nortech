@@ -1,4 +1,4 @@
-use glam::vec3;
+use glam::{Vec3, vec3};
 
 use crate::aabb::Aabb;
 
@@ -16,3 +16,10 @@ pub const PLAYER_AABB: Aabb = Aabb::new(
     vec3(PLAYER_WIDTH / 2.0, PLAYER_HEIGHT, PLAYER_WIDTH / 2.0),
 );
 
+pub fn player_feet_from_eye_position(eye: Vec3) -> Vec3 {
+    vec3(eye.x, eye.y - PLAYER_EYE_HEIGHT, eye.z)
+}
+
+pub fn player_aabb_from_eye_position(eye: Vec3) -> Aabb {
+    PLAYER_AABB + player_feet_from_eye_position(eye)
+}
