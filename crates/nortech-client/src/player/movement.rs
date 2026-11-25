@@ -16,6 +16,14 @@ pub struct FlyCamera;
 #[derive(Debug, Component, Deref, DerefMut)]
 pub struct CameraSensitivity(Vec2);
 
+#[derive(Component, Default, PartialEq, Eq, Clone, Copy)]
+#[allow(unused)]
+pub enum MovementMode {
+    #[default]
+    Fly,
+    Walk,
+}
+
 impl CameraSensitivity {
     #[allow(unused, reason = "Used by the default implementation")]
     const DEFAULT_X_SENSITIVITY: f32 = 0.003;
@@ -101,16 +109,25 @@ pub fn fly(dt: f32, keys: &ButtonInput<KeyCode>) -> Vec3 {
 pub fn update_position(
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
-    mut player: Single<&mut Transform, With<Player>>,
+    mut player: Single<(&mut Transform, &MovementMode), With<Player>>,
     mut conn: ResMut<ClientConnectionRes>,
 ) {
-    let dt = time.delta_secs();
-    let mvt = wasd(dt, &keys, player.rotation) + fly(dt, &keys);
-    player.translation += mvt;
-    let (yaw, pitch, _) = player.rotation.to_euler(EulerRot::YXZ);
-
-    conn.0
-        .get()
-        .send(PlayerMoveMsg { pos: player.translation, yaw, pitch }.into())
-        .unwrap();
+    match player.1 {
+        MovementMode::Fly => {
+            let dt = time.delta_secs();
+            let mvt = wasd(dt, &keys, player.0.rotation) + fly(dt, &keys);
+            player.0.translation += mvt;
+            let (yaw, pitch, _) = player.0.rotation.to_euler(EulerRot::YXZ);
+            conn.0
+                .get()
+                .send(
+                    PlayerMoveMsg { pos: player.0.translation, yaw, pitch }
+                        .into(),
+                )
+                .unwrap();
+        }
+        MovementMode::Walk => {
+            eprintln!("TODO: Walk mode")
+        }
+    }
 }

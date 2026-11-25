@@ -5,7 +5,7 @@ use nortech_core::player::PLAYER_EYE_HEIGHT;
 use crate::{
     Welcomed,
     player::{
-        movement::{update_look, update_position},
+        movement::{MovementMode, update_look, update_position},
         place_blocks::PlaceBreakBlocksPlugin,
         targetted_block::TargetedBlockPlugin,
     },
@@ -19,7 +19,7 @@ pub mod targetted_block;
 pub struct PlayerPlugin;
 
 #[derive(Debug, Component)]
-#[require(CameraSensitivity, Transform)]
+#[require(CameraSensitivity, Transform, MovementMode)]
 pub struct Player;
 
 impl PlayerPlugin {
