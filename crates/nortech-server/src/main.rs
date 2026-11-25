@@ -1,6 +1,7 @@
+use std::sync::mpsc;
+
 use nortech_core::protocol::{ClientMsg, ServerMsg, transport::Connection};
 use nortech_server::{Server, run_server, world_gen::noise_gen::NoiseGen};
-use std::sync::mpsc;
 
 fn main() {
     let seed = std::env::args()

@@ -1,7 +1,8 @@
 use std::fmt;
 
-use crate::{BlockId, BlockPos, Chunk, ChunkPos, player::PlayerId};
 use glam::Vec3;
+
+use crate::{BlockId, BlockPos, Chunk, ChunkPos, player::PlayerId};
 
 pub mod transport;
 
