@@ -3,7 +3,6 @@ use bevy::{
     prelude::*,
     window::{CursorGrabMode, CursorOptions},
 };
-
 use nortech_core::player::PlayerId;
 
 use crate::{

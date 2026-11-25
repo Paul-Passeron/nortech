@@ -1,4 +1,5 @@
 use bevy::prelude::*;
+use movement::{CameraSensitivity, FlyCamera};
 use nortech_core::player::PLAYER_EYE_HEIGHT;
 
 use crate::{
@@ -6,7 +7,6 @@ use crate::{
     player::movement::{update_look, update_position},
     sets::ClientSet,
 };
-use movement::{CameraSensitivity, FlyCamera};
 
 pub mod movement;
 

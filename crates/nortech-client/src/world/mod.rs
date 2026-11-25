@@ -1,5 +1,4 @@
 use bevy::prelude as b;
-
 use nortech_core::{ChunkPos, World};
 
 #[cfg(test)]
