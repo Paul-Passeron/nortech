@@ -6,12 +6,14 @@ use crate::{
     Welcomed,
     player::{
         movement::{update_look, update_position},
+        place_blocks::PlaceBreakBlocksPlugin,
         targetted_block::TargetedBlockPlugin,
     },
     sets::ClientSet,
 };
 
 pub mod movement;
+pub mod place_blocks;
 pub mod targetted_block;
 
 pub struct PlayerPlugin;
@@ -47,7 +49,7 @@ impl PlayerPlugin {
 
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(TargetedBlockPlugin)
+        app.add_plugins((TargetedBlockPlugin, PlaceBreakBlocksPlugin))
             .add_systems(Startup, Self::spawn_player)
             .add_systems(
                 Update,

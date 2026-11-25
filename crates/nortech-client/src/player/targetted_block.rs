@@ -1,12 +1,12 @@
 use bevy::prelude::*;
-use nortech_core::{BlockId, BlockPos};
+use nortech_core::{BlockId, BlockPos, face::BlockFace};
 
 use crate::{player::Player, world::WorldRes};
 
 pub struct TargetedBlockPlugin;
 
 #[derive(Resource, Default)]
-pub struct TargetedBlock(pub Option<BlockPos>);
+pub struct TargetedBlock(pub Option<(BlockPos, BlockFace)>);
 
 #[derive(Default, Reflect, GizmoConfigGroup)]
 struct BlockGizmos;
@@ -17,17 +17,17 @@ impl TargetedBlockPlugin {
     pub fn raycast(
         player: Single<&Transform, With<Player>>,
         world: Res<WorldRes>,
-    ) -> Option<BlockPos> {
+    ) -> Option<(BlockPos, BlockFace)> {
         let ray = player.forward().as_vec3();
-        let found = world.raycast(player.translation, ray)?;
+        let (found, face) = world.raycast(player.translation, ray)?;
         let as_vec3 = found.as_vec3();
         if player.translation.distance(as_vec3) > Self::MAX_REACH {
             return None;
         }
-        Some(found)
+        Some((found, face))
     }
 
-    fn update_targeted_block(
+    pub fn update_targeted_block(
         player: Single<&Transform, With<Player>>,
         world: Res<WorldRes>,
         mut target: ResMut<TargetedBlock>,
@@ -39,7 +39,7 @@ impl TargetedBlockPlugin {
         target: Res<TargetedBlock>,
         mut gizmos: Gizmos<BlockGizmos>,
     ) {
-        let Some(block) = target.0 else { return };
+        let Some((block, _face)) = target.0 else { return };
         let center = block.as_vec3() + Vec3::splat(0.5);
         gizmos.cube(Transform::from_translation(center), Color::BLACK);
     }
@@ -55,7 +55,11 @@ impl TargetedBlockPlugin {
 impl WorldRes {
     const MAX_RAYCAST_DISTANCE: f32 = 256.0;
 
-    pub fn raycast(&self, pos: Vec3, dir: Vec3) -> Option<BlockPos> {
+    pub fn raycast(
+        &self,
+        pos: Vec3,
+        dir: Vec3,
+    ) -> Option<(BlockPos, BlockFace)> {
         let dir = dir.try_normalize()?;
 
         let mut block = pos.floor().as_ivec3();
@@ -69,18 +73,26 @@ impl WorldRes {
             }
         }
 
+        // Face of the current block the ray came in through. The starting
+        // block wasn't entered through any face, so pick the one facing back
+        // at the ray along its main axis.
+        let main_axis = dir.abs().max_position();
+        let mut entered = BlockFace::from_axis(main_axis, dir[main_axis] < 0.0);
+
         loop {
             let block_pos = BlockPos::new(block.x, block.y, block.z);
             if self.world.get_block(block_pos)? != BlockId::AIR {
-                return Some(block_pos);
+                return Some((block_pos, entered));
             }
 
+            // Cross the nearest boundary, into the next block.
             let axis = t_max.min_position();
             if t_max[axis] > Self::MAX_RAYCAST_DISTANCE {
                 return None;
             }
             t_max[axis] += t_delta[axis];
             block[axis] += step[axis];
+            entered = BlockFace::from_axis(axis, step[axis] < 0);
         }
     }
 }
@@ -123,21 +135,21 @@ mod test {
     fn hits_block_straight_ahead() {
         let w = world_with_block();
         let hit = w.raycast(Vec3::new(0.5, 5.5, 5.5), Vec3::X);
-        assert_eq!(hit, Some(BlockPos::new(5, 5, 5)));
+        assert_eq!(hit.map(|x| x.0), Some(BlockPos::new(5, 5, 5)));
     }
 
     #[test]
     fn hits_block_diagonally() {
         let w = world_with_block();
         let hit = w.raycast(Vec3::new(1.5, 1.5, 1.5), Vec3::ONE);
-        assert_eq!(hit, Some(BlockPos::new(5, 5, 5)));
+        assert_eq!(hit.map(|x| x.0), Some(BlockPos::new(5, 5, 5)));
     }
 
     #[test]
     fn hits_block_going_negative() {
         let w = world_with_block();
         let hit = w.raycast(Vec3::new(5.5, 12.3, 5.5), Vec3::NEG_Y);
-        assert_eq!(hit, Some(BlockPos::new(5, 5, 5)));
+        assert_eq!(hit.map(|x| x.0), Some(BlockPos::new(5, 5, 5)));
     }
 
     #[test]
@@ -152,6 +164,31 @@ mod test {
         // Passes just above the block's top face.
         let hit = w.raycast(Vec3::new(0.5, 6.01, 5.5), Vec3::X);
         assert_eq!(hit, None);
+    }
+
+    #[test]
+    fn reports_the_face_the_ray_entered_through() {
+        let w = world_with_block();
+        let cases = [
+            (Vec3::new(0.5, 5.5, 5.5), Vec3::X, BlockFace::West),
+            (Vec3::new(9.5, 5.5, 5.5), Vec3::NEG_X, BlockFace::East),
+            (Vec3::new(5.5, 12.3, 5.5), Vec3::NEG_Y, BlockFace::Top),
+            (Vec3::new(5.5, 0.5, 5.5), Vec3::Y, BlockFace::Bottom),
+            (Vec3::new(5.5, 5.5, 0.5), Vec3::Z, BlockFace::North),
+            (Vec3::new(5.5, 5.5, 9.5), Vec3::NEG_Z, BlockFace::South),
+        ];
+        for (pos, dir, face) in cases {
+            let hit = w.raycast(pos, dir);
+            assert_eq!(hit, Some((BlockPos::new(5, 5, 5), face)), "{dir}");
+        }
+    }
+
+    #[test]
+    fn placing_on_the_hit_face_lands_where_the_ray_came_from() {
+        let w = world_with_block();
+        let (block, face) =
+            w.raycast(Vec3::new(5.5, 12.3, 5.5), Vec3::NEG_Y).unwrap();
+        assert_eq!(block + face, BlockPos::new(5, 6, 5));
     }
 
     #[test]
