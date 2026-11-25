@@ -70,6 +70,7 @@ pub struct Server {
     next_player_id: u32,
 
     // Config
+    max_player_reach: f32,
     player_chunk_load_count: u32,
     chunks_per_tick: u32,
 }
@@ -87,6 +88,9 @@ impl Server {
             next_player_id: 0,
             player_chunk_load_count: 1024,
             chunks_per_tick: 256,
+            // Slightly higher than in the client as the server
+            // calculates from the center of the block.
+            max_player_reach: 6.0,
         }
     }
 
@@ -283,6 +287,16 @@ impl Server {
             // Can't break a block in an unloaded chunk !
             return;
         }
+        let Some(player) = self.player_of_client(client) else {
+            // Clients that have no players cannot place blocks
+            return;
+        };
+        let player_pos = self.player_state(player).pos;
+        let block_center = break_block.pos.as_vec3() + Vec3::splat(0.5);
+        if player_pos.distance(block_center) > self.max_player_reach {
+            // The player couldn't reach the block
+            return;
+        }
         // TODO: How to handle who can break which block with what: tools +
         // permissions, etc...
 
@@ -294,7 +308,6 @@ impl Server {
         client: ClientId,
         place_block: PlaceBlockMsg,
     ) {
-        let _ = client;
         if place_block.block == BlockId::AIR {
             // Can't place AIR anyway, use break block instead
             return;
@@ -302,6 +315,21 @@ impl Server {
         let chunk_pos = place_block.pos.chunk();
         if !self.world.is_loaded(chunk_pos) {
             // Can't break a block in an unloaded chunk !
+            return;
+        }
+        let Some(player) = self.player_of_client(client) else {
+            // Clients that have no players cannot place blocks
+            return;
+        };
+        let player_pos = self.player_state(player).pos;
+        let block_center = place_block.pos.as_vec3() + Vec3::splat(0.5);
+        if player_pos.distance(block_center) > self.max_player_reach {
+            // The player couldn't reach the block
+            return;
+        }
+
+        if self.world.get_block_or_air(place_block.pos) != BlockId::AIR {
+            // Can't replace a block by another one
             return;
         }
         self.change_block(place_block.pos, place_block.block);
