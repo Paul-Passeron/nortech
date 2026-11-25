@@ -5,6 +5,8 @@ use glam::{IVec3, UVec3, Vec3, vec3};
 #[cfg(test)]
 mod test;
 
+pub mod face;
+
 /// Size of a chunk in blocks. A chunk is a cube, so
 /// the number of blocks within a chunk is `CHUNK_SIZE^3`
 pub const CHUNK_SIZE: i32 = 16;

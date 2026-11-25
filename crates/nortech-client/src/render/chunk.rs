@@ -69,6 +69,11 @@ impl ChunkRenderPlugin {
             return;
         }
         let to_mesh = std::mem::take(&mut world.chunks_to_mesh);
+        for chunk in query {
+            if to_mesh.contains(&chunk.1.0) {
+                commands.entity(chunk.0).despawn();
+            }
+        }
         for chunk_pos in to_mesh {
             Self::setup_chunk_scene(
                 chunk_pos,
