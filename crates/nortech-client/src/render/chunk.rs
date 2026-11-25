@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use bevy::{
     image::{ImageArrayLayout, ImageLoaderSettings, ImageSampler},
     prelude::*,
@@ -58,6 +60,17 @@ impl ChunkRenderPlugin {
         commands.insert_resource(ChunkMaterialHandle(handle));
     }
 
+    fn neighbouring_chunks(chunk: ChunkPos) -> [ChunkPos; 6] {
+        [
+            ChunkPos::new(chunk.x() + 1, chunk.y(), chunk.z()),
+            ChunkPos::new(chunk.x() - 1, chunk.y(), chunk.z()),
+            ChunkPos::new(chunk.x(), chunk.y() + 1, chunk.z()),
+            ChunkPos::new(chunk.x(), chunk.y() - 1, chunk.z()),
+            ChunkPos::new(chunk.x(), chunk.y(), chunk.z() + 1),
+            ChunkPos::new(chunk.x(), chunk.y(), chunk.z() - 1),
+        ]
+    }
+
     fn update_chunk_meshes(
         mut commands: Commands,
         mut meshes: ResMut<Assets<Mesh>>,
@@ -69,12 +82,26 @@ impl ChunkRenderPlugin {
             return;
         }
         let to_mesh = std::mem::take(&mut world.chunks_to_mesh);
+        let mut to_mesh_and_neighbours = HashSet::new();
+        for pos in to_mesh {
+            to_mesh_and_neighbours.insert(pos);
+            for neighbour in Self::neighbouring_chunks(pos) {
+                if !world.world.is_loaded(neighbour) {
+                    continue;
+                }
+                to_mesh_and_neighbours.insert(neighbour);
+            }
+        }
+
         for chunk in query {
-            if to_mesh.contains(&chunk.1.0) {
+            if !world.world.is_loaded(chunk.1.0)
+                || to_mesh_and_neighbours.contains(&chunk.1.0)
+            {
                 commands.entity(chunk.0).despawn();
             }
         }
-        for chunk_pos in to_mesh {
+
+        for chunk_pos in to_mesh_and_neighbours {
             Self::setup_chunk_scene(
                 chunk_pos,
                 &world.world,
@@ -82,11 +109,6 @@ impl ChunkRenderPlugin {
                 &mut meshes,
                 chunk_material.0.clone(),
             );
-        }
-        for chunk in query {
-            if !world.world.is_loaded(chunk.1.0) {
-                commands.entity(chunk.0).despawn();
-            }
         }
     }
 }
