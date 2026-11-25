@@ -41,6 +41,15 @@ impl Default for CameraSensitivity {
     }
 }
 
+impl MovementMode {
+    pub fn toggle(&self) -> Self {
+        match self {
+            Self::Fly => Self::Walk,
+            Self::Walk => Self::Fly,
+        }
+    }
+}
+
 pub fn fly_projection() -> Projection {
     Projection::from(PerspectiveProjection {
         fov: 70.0_f32.to_radians(),
@@ -106,28 +115,36 @@ pub fn fly(dt: f32, keys: &ButtonInput<KeyCode>) -> Vec3 {
     dir * dt * PLAYER_FLY_SPEED
 }
 
+pub fn change_movement_mode(
+    mut player: Single<&mut MovementMode, With<Player>>,
+    keys: Res<ButtonInput<KeyCode>>,
+) {
+    if keys.just_pressed(KeyCode::KeyF) {
+        *player.as_mut() = player.toggle();
+    }
+}
+
 pub fn update_position(
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
     mut player: Single<(&mut Transform, &MovementMode), With<Player>>,
     mut conn: ResMut<ClientConnectionRes>,
 ) {
-    match player.1 {
+    let dt = time.delta_secs();
+    let mvt = match player.1 {
         MovementMode::Fly => {
-            let dt = time.delta_secs();
             let mvt = wasd(dt, &keys, player.0.rotation) + fly(dt, &keys);
-            player.0.translation += mvt;
-            let (yaw, pitch, _) = player.0.rotation.to_euler(EulerRot::YXZ);
-            conn.0
-                .get()
-                .send(
-                    PlayerMoveMsg { pos: player.0.translation, yaw, pitch }
-                        .into(),
-                )
-                .unwrap();
+            mvt
         }
         MovementMode::Walk => {
-            eprintln!("TODO: Walk mode")
+            eprintln!("TODO: Walk mode");
+            Vec3::ZERO
         }
-    }
+    };
+    player.0.translation += mvt;
+    let (yaw, pitch, _) = player.0.rotation.to_euler(EulerRot::YXZ);
+    conn.0
+        .get()
+        .send(PlayerMoveMsg { pos: player.0.translation, yaw, pitch }.into())
+        .unwrap();
 }
