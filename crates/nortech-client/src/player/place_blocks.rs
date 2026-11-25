@@ -15,11 +15,14 @@ impl PlaceBreakBlocksPlugin {
         targeted_block: Res<TargetedBlock>,
         mut connection: ResMut<ClientConnectionRes>,
     ) {
-        let Some((pos, face)) = targeted_block.0 else { return };
+        let Some(info) = targeted_block.0 else { return };
         if buttons.just_pressed(MouseButton::Left) {
-            let _ = connection.0.get().send(BreakBlockMsg { pos }.into());
+            let _ = connection
+                .0
+                .get()
+                .send(BreakBlockMsg { pos: info.block }.into());
         } else if buttons.just_pressed(MouseButton::Right) {
-            let pos_of_block_to_place = pos.facing(face);
+            let pos_of_block_to_place = info.block.facing(info.face);
             let _ = connection.0.get().send(
                 PlaceBlockMsg {
                     pos: pos_of_block_to_place,

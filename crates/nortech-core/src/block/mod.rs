@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
 pub use location::*;
 
 mod location;
+pub mod raycast;
 
 #[cfg(test)]
 mod test;
