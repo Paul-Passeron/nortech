@@ -2,6 +2,9 @@ use glam::{BVec3, Vec3, vec3};
 
 use crate::{BlockId, BlockPos, World, aabb::Aabb};
 
+#[cfg(test)]
+mod test;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PlayerId(pub u32);
 
