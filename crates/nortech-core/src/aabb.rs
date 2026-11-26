@@ -22,6 +22,10 @@ impl Aabb {
 
         true
     }
+
+    pub fn center(self) -> Vec3 {
+        self.min.midpoint(self.max)
+    }
 }
 
 impl std::ops::Add<Vec3> for Aabb {

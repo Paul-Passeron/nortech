@@ -22,6 +22,12 @@ impl BlockId {
     pub fn get_texture_id(&self) -> u32 {
         u32::from(self.0)
     }
+
+    /// Whether entities collide with this block. Only air isn't solid for now;
+    /// this becomes data-driven with the block registry (M8).
+    pub const fn is_solid(self) -> bool {
+        self.0 != Self::AIR.0
+    }
 }
 
 const CHUNK_BLOCK_COUNT: u32 = (CHUNK_SIZE * CHUNK_SIZE * CHUNK_SIZE) as u32;
