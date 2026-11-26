@@ -27,6 +27,11 @@ pub enum MovementMode {
     Walk,
 }
 
+#[derive(Component, Default, Clone, Copy)]
+pub struct Velocity(pub Vec3);
+
+pub const GRAVITY_VEC: Vec3 = vec3(0.0, -14.0, 0.0);
+
 impl CameraSensitivity {
     #[allow(unused, reason = "Used by the default implementation")]
     const DEFAULT_X_SENSITIVITY: f32 = 0.003;
@@ -119,18 +124,22 @@ pub fn fly(dt: f32, keys: &ButtonInput<KeyCode>) -> Vec3 {
 }
 
 pub fn change_movement_mode(
-    mut player: Single<&mut MovementMode, With<Player>>,
+    mut player: Single<(&mut MovementMode, &mut Velocity), With<Player>>,
     keys: Res<ButtonInput<KeyCode>>,
 ) {
     if keys.just_pressed(KeyCode::KeyF) {
-        *player.as_mut() = player.toggle();
+        player.1.0 = Vec3::ZERO;
+        *player.0.as_mut() = player.0.toggle();
     }
 }
 
 pub fn update_position(
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
-    mut player: Single<(&mut Transform, &MovementMode), With<Player>>,
+    mut player: Single<
+        (&mut Transform, &MovementMode, &mut Velocity),
+        With<Player>,
+    >,
     mut conn: ResMut<ClientConnectionRes>,
     world: Res<WorldRes>,
 ) {
@@ -138,23 +147,23 @@ pub fn update_position(
     let mvt = wasd(dt, &keys, player.0.rotation)
         + match player.1 {
             MovementMode::Fly => fly(dt, &keys),
-            MovementMode::Walk => Vec3::ZERO,
+            MovementMode::Walk => {
+                player.2.0 += GRAVITY_VEC * dt;
+                player.2.0 * dt
+            }
         };
     let (yaw, pitch, _) = player.0.rotation.to_euler(EulerRot::YXZ);
     let player_aabb = player_aabb_from_eye_position(player.0.translation);
-    let (_next_aabb, hit) = move_and_collide(&world.world, player_aabb, mvt);
-    if !hit.all() {
-        let actual_mvt = Vec3::new(
-            if !hit.x { mvt.x } else { 0.0 },
-            if !hit.y { mvt.y } else { 0.0 },
-            if !hit.z { mvt.z } else { 0.0 },
-        );
-        player.0.translation += actual_mvt;
-        conn.0
-            .get()
-            .send(
-                PlayerMoveMsg { pos: player.0.translation, yaw, pitch }.into(),
-            )
-            .unwrap();
-    }
+    let (next_aabb, hit) = move_and_collide(&world.world, player_aabb, mvt);
+    player.2.0.x = if hit.x { 0.0 } else { player.2.0.x };
+    player.2.0.y = if hit.y { 0.0 } else { player.2.0.y };
+    player.2.0.z = if hit.z { 0.0 } else { player.2.0.z };
+
+    let actual_mvt = next_aabb.center() - player_aabb.center();
+
+    player.0.translation += actual_mvt;
+    conn.0
+        .get()
+        .send(PlayerMoveMsg { pos: player.0.translation, yaw, pitch }.into())
+        .unwrap();
 }
