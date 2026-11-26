@@ -1,9 +1,12 @@
 use std::f32::consts::FRAC_PI_2;
 
 use bevy::{input::mouse::AccumulatedMouseMotion, prelude::*};
-use nortech_core::protocol::{PlayerMoveMsg, transport::Connection};
+use nortech_core::{
+    player::{move_and_collide, player_aabb_from_eye_position},
+    protocol::{PlayerMoveMsg, transport::Connection},
+};
 
-use crate::{net::ClientConnectionRes, player::Player};
+use crate::{net::ClientConnectionRes, player::Player, world::WorldRes};
 
 pub const PLAYER_SPEED: f32 = 6.0;
 pub const PLAYER_FLY_SPEED: f32 = 6.0;
@@ -129,22 +132,29 @@ pub fn update_position(
     keys: Res<ButtonInput<KeyCode>>,
     mut player: Single<(&mut Transform, &MovementMode), With<Player>>,
     mut conn: ResMut<ClientConnectionRes>,
+    world: Res<WorldRes>,
 ) {
     let dt = time.delta_secs();
-    let mvt = match player.1 {
-        MovementMode::Fly => {
-            let mvt = wasd(dt, &keys, player.0.rotation) + fly(dt, &keys);
-            mvt
-        }
-        MovementMode::Walk => {
-            eprintln!("TODO: Walk mode");
-            Vec3::ZERO
-        }
-    };
-    player.0.translation += mvt;
+    let mvt = wasd(dt, &keys, player.0.rotation)
+        + match player.1 {
+            MovementMode::Fly => fly(dt, &keys),
+            MovementMode::Walk => Vec3::ZERO,
+        };
     let (yaw, pitch, _) = player.0.rotation.to_euler(EulerRot::YXZ);
-    conn.0
-        .get()
-        .send(PlayerMoveMsg { pos: player.0.translation, yaw, pitch }.into())
-        .unwrap();
+    let player_aabb = player_aabb_from_eye_position(player.0.translation);
+    let (_next_aabb, hit) = move_and_collide(&world.world, player_aabb, mvt);
+    if !hit.all() {
+        let actual_mvt = Vec3::new(
+            if !hit.x { mvt.x } else { 0.0 },
+            if !hit.y { mvt.y } else { 0.0 },
+            if !hit.z { mvt.z } else { 0.0 },
+        );
+        player.0.translation += actual_mvt;
+        conn.0
+            .get()
+            .send(
+                PlayerMoveMsg { pos: player.0.translation, yaw, pitch }.into(),
+            )
+            .unwrap();
+    }
 }
