@@ -27,10 +27,25 @@ pub enum MovementMode {
     Walk,
 }
 
-#[derive(Component, Default, Clone, Copy)]
+#[derive(Component, Clone, Copy)]
 pub struct Velocity(pub Vec3);
 
+impl Default for Velocity {
+    fn default() -> Self {
+        Self(Vec3::ZERO)
+    }
+}
+
 pub const GRAVITY_VEC: Vec3 = vec3(0.0, -14.0, 0.0);
+
+#[derive(Component, Clone, Copy)]
+pub struct Grounded(pub bool);
+
+impl Default for Grounded {
+    fn default() -> Self {
+        Self(false)
+    }
+}
 
 impl CameraSensitivity {
     #[allow(unused, reason = "Used by the default implementation")]
@@ -137,7 +152,7 @@ pub fn update_position(
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
     mut player: Single<
-        (&mut Transform, &MovementMode, &mut Velocity),
+        (&mut Transform, &MovementMode, &mut Velocity, &mut Grounded),
         With<Player>,
     >,
     mut conn: ResMut<ClientConnectionRes>,
@@ -160,6 +175,12 @@ pub fn update_position(
     player.2.0.z = if hit.z { 0.0 } else { player.2.0.z };
 
     let actual_mvt = next_aabb.center() - player_aabb.center();
+
+    if hit.y {
+        player.3.0 = mvt.y < 0.0;
+    } else {
+        player.3.0 = false;
+    }
 
     player.0.translation += actual_mvt;
     conn.0
