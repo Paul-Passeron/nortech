@@ -9,6 +9,7 @@ use nortech_core::{
 use crate::{net::ClientConnectionRes, player::Player, world::WorldRes};
 
 pub const PLAYER_SPEED: f32 = 6.0;
+pub const JUMP_SPEED: f32 = 10.0;
 pub const PLAYER_FLY_SPEED: f32 = 6.0;
 pub const PITCH_LIMIT: f32 = FRAC_PI_2 - 0.01;
 
@@ -138,6 +139,14 @@ pub fn fly(dt: f32, keys: &ButtonInput<KeyCode>) -> Vec3 {
     dir * dt * PLAYER_FLY_SPEED
 }
 
+pub fn jump(keys: &ButtonInput<KeyCode>) -> Vec3 {
+    if keys.just_pressed(KeyCode::Space) {
+        Vec3::Y * JUMP_SPEED
+    } else {
+        Vec3::ZERO
+    }
+}
+
 pub fn change_movement_mode(
     mut player: Single<(&mut MovementMode, &mut Velocity), With<Player>>,
     keys: Res<ButtonInput<KeyCode>>,
@@ -163,7 +172,8 @@ pub fn update_position(
         + match player.1 {
             MovementMode::Fly => fly(dt, &keys),
             MovementMode::Walk => {
-                player.2.0 += GRAVITY_VEC * dt;
+                let jumped = if player.3.0 { jump(&keys) } else { Vec3::ZERO };
+                player.2.0 += GRAVITY_VEC * dt + jumped;
                 player.2.0 * dt
             }
         };
