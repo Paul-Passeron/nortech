@@ -5,6 +5,7 @@ use glam::Vec3;
 use crate::{BlockId, BlockPos, Chunk, ChunkPos, player::PlayerId};
 
 pub mod channel;
+pub mod network;
 pub mod transport;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
