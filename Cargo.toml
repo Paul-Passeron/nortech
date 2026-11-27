@@ -14,6 +14,7 @@ nortech-core = { path = "crates/nortech-core" }
 nortech-server = { path = "crates/nortech-server" }
 glam = "0.33"
 serde = { version = "1.0.229", features = ["derive"] }
+serde_arrays = "0.2.0"
 bincode = "=1.0.0"
 
 [profile.dev]

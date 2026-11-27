@@ -1,6 +1,7 @@
 use std::ops::{Add, Mul, Sub};
 
 use glam::{IVec3, UVec3, Vec3, vec3};
+use serde::{Deserialize, Serialize};
 
 #[cfg(test)]
 mod test;
@@ -16,11 +17,11 @@ const IVEC3_CHUNK_SIZE: IVec3 = IVec3::new(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE);
 const MID_CHUNK: i32 = (CHUNK_SIZE - 1) / 2;
 
 /// Position of a block in the world
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct BlockPos(IVec3);
 
 /// Position of a chunk in the world, with a granularity of `CHUNK_SIZE`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ChunkPos(IVec3);
 
 /// Position of a block **within** a chunk. Its components are

@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 pub use location::*;
+use serde::{Deserialize, Serialize};
 
 mod location;
 pub mod raycast;
@@ -10,7 +11,7 @@ mod test;
 
 /// Represents a block. The inner u16 field changes with the kind of block
 /// it represents.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct BlockId(u16);
 
 impl BlockId {
@@ -37,6 +38,28 @@ const CHUNK_BLOCK_COUNT: u32 = (CHUNK_SIZE * CHUNK_SIZE * CHUNK_SIZE) as u32;
 #[derive(Clone)]
 pub struct Chunk {
     blocks: Box<[BlockId; CHUNK_BLOCK_COUNT as usize]>,
+}
+
+impl Serialize for Chunk {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        self.blocks.as_slice().serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for Chunk {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const N: usize = CHUNK_BLOCK_COUNT as usize;
+        // TODO: try to deserialize into the Boxed array directly
+        let arr =
+            serde_arrays::deserialize::<'de, D, BlockId, N>(deserializer)?;
+        Ok(Chunk { blocks: Box::new(arr) })
+    }
 }
 
 /// Every chunk that has been generated so far, whether it is loaded or not.
