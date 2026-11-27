@@ -6,7 +6,7 @@ use crate::{
     Welcomed,
     player::{
         movement::{
-            Grounded, MovementMode, Velocity, change_movement_mode,
+            BodyStateComponent, MovementMode, change_movement_mode,
             update_look, update_position,
         },
         place_blocks::PlaceBreakBlocksPlugin,
@@ -22,7 +22,7 @@ pub mod targetted_block;
 pub struct PlayerPlugin;
 
 #[derive(Debug, Component)]
-#[require(CameraSensitivity, Transform, MovementMode, Velocity, Grounded)]
+#[require(CameraSensitivity, Transform, MovementMode, BodyStateComponent)]
 pub struct Player;
 
 impl PlayerPlugin {

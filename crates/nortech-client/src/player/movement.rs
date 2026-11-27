@@ -2,14 +2,15 @@ use std::f32::consts::FRAC_PI_2;
 
 use bevy::{input::mouse::AccumulatedMouseMotion, prelude::*};
 use nortech_core::{
-    player::{move_and_collide, player_aabb_from_eye_position},
+    player::{
+        BodyState, PlayerInput, WorldInputs, player_aabb_from_eye_position,
+    },
     protocol::{PlayerMoveMsg, transport::Connection},
 };
 
 use crate::{net::ClientConnectionRes, player::Player, world::WorldRes};
 
 pub const PLAYER_SPEED: f32 = 6.0;
-pub const JUMP_SPEED: f32 = 10.0;
 pub const PLAYER_FLY_SPEED: f32 = 6.0;
 pub const PITCH_LIMIT: f32 = FRAC_PI_2 - 0.01;
 
@@ -28,25 +29,10 @@ pub enum MovementMode {
     Walk,
 }
 
-#[derive(Component, Clone, Copy)]
-pub struct Velocity(pub Vec3);
-
-impl Default for Velocity {
-    fn default() -> Self {
-        Self(Vec3::ZERO)
-    }
-}
+#[derive(Debug, Default, Deref, DerefMut, Clone, Component)]
+pub struct BodyStateComponent(pub BodyState);
 
 pub const GRAVITY_VEC: Vec3 = vec3(0.0, -14.0, 0.0);
-
-#[derive(Component, Clone, Copy)]
-pub struct Grounded(pub bool);
-
-impl Default for Grounded {
-    fn default() -> Self {
-        Self(false)
-    }
-}
 
 impl CameraSensitivity {
     #[allow(unused, reason = "Used by the default implementation")]
@@ -139,20 +125,19 @@ pub fn fly(dt: f32, keys: &ButtonInput<KeyCode>) -> Vec3 {
     dir * dt * PLAYER_FLY_SPEED
 }
 
-pub fn jump(keys: &ButtonInput<KeyCode>) -> Vec3 {
-    if keys.just_pressed(KeyCode::Space) {
-        Vec3::Y * JUMP_SPEED
-    } else {
-        Vec3::ZERO
-    }
+pub fn jump(keys: &ButtonInput<KeyCode>) -> bool {
+    keys.just_pressed(KeyCode::Space)
 }
 
 pub fn change_movement_mode(
-    mut player: Single<(&mut MovementMode, &mut Velocity), With<Player>>,
+    mut player: Single<
+        (&mut MovementMode, &mut BodyStateComponent),
+        With<Player>,
+    >,
     keys: Res<ButtonInput<KeyCode>>,
 ) {
     if keys.just_pressed(KeyCode::KeyF) {
-        player.1.0 = Vec3::ZERO;
+        player.1.velocity = Vec3::ZERO;
         *player.0.as_mut() = player.0.toggle();
     }
 }
@@ -161,7 +146,7 @@ pub fn update_position(
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
     mut player: Single<
-        (&mut Transform, &MovementMode, &mut Velocity, &mut Grounded),
+        (&mut Transform, &MovementMode, &mut BodyStateComponent),
         With<Player>,
     >,
     mut conn: ResMut<ClientConnectionRes>,
@@ -172,27 +157,19 @@ pub fn update_position(
         + match player.1 {
             MovementMode::Fly => fly(dt, &keys),
             MovementMode::Walk => {
-                let jumped = if player.3.0 { jump(&keys) } else { Vec3::ZERO };
-                player.2.0 += GRAVITY_VEC * dt + jumped;
-                player.2.0 * dt
+                player.2.0.velocity += GRAVITY_VEC * dt;
+                player.2.0.velocity * dt
             }
         };
-    let (yaw, pitch, _) = player.0.rotation.to_euler(EulerRot::YXZ);
     let player_aabb = player_aabb_from_eye_position(player.0.translation);
-    let (next_aabb, hit) = move_and_collide(&world.world, player_aabb, mvt);
-    player.2.0.x = if hit.x { 0.0 } else { player.2.0.x };
-    player.2.0.y = if hit.y { 0.0 } else { player.2.0.y };
-    player.2.0.z = if hit.z { 0.0 } else { player.2.0.z };
-
-    let actual_mvt = next_aabb.center() - player_aabb.center();
-
-    if hit.y {
-        player.3.0 = mvt.y < 0.0;
-    } else {
-        player.3.0 = false;
-    }
-
+    let jump = jump(&keys);
+    let actual_mvt = player.2.step(
+        player_aabb,
+        WorldInputs::new(&world.world, dt),
+        PlayerInput::new(mvt, jump),
+    );
     player.0.translation += actual_mvt;
+    let (yaw, pitch, _) = player.0.rotation.to_euler(EulerRot::YXZ);
     conn.0
         .get()
         .send(PlayerMoveMsg { pos: player.0.translation, yaw, pitch }.into())
