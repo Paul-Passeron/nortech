@@ -13,7 +13,8 @@ license = "GPL-3.0-or-later"
 nortech-core = { path = "crates/nortech-core" }
 nortech-server = { path = "crates/nortech-server" }
 glam = "0.33"
-
+serde = { version = "1.0.229", features = ["derive"] }
+bincode = "=1.0.0"
 
 [profile.dev]
 opt-level = 1

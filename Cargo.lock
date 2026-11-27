@@ -1993,6 +1993,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "bincode"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bda13183df33055cbb84b847becce220d392df502ebe7a4a78d7021771ed94d0"
+dependencies = [
+ "byteorder",
+ "serde",
+]
+
+[[package]]
 name = "bit-set"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3835,7 +3845,9 @@ dependencies = [
 name = "nortech-core"
 version = "0.1.0"
 dependencies = [
+ "bincode",
  "glam",
+ "serde",
 ]
 
 [[package]]
