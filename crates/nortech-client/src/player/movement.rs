@@ -50,7 +50,7 @@ impl Default for CameraSensitivity {
 }
 
 impl MovementMode {
-    pub fn toggle(&self) -> Self {
+    pub const fn toggle(self) -> Self {
         match self {
             Self::Fly => Self::Walk,
             Self::Walk => Self::Fly,

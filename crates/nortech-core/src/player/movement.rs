@@ -22,7 +22,7 @@ pub struct WorldInputs<'a> {
 }
 
 impl<'a> WorldInputs<'a> {
-    pub fn new(world: &'a World, dt: f32, apply_gravity: bool) -> Self {
+    pub const fn new(world: &'a World, dt: f32, apply_gravity: bool) -> Self {
         let dt = if dt.is_finite() { dt.min(MAX_DT) } else { 0.0 };
         Self { world, dt, apply_gravity }
     }
@@ -35,12 +35,12 @@ pub struct PlayerInput {
 }
 
 impl PlayerInput {
-    pub fn new(wish_move: Vec3, jump: bool) -> Self {
+    pub const fn new(wish_move: Vec3, jump: bool) -> Self {
         Self { wish_move, jump }
     }
 }
 
-fn masked(v: Vec3, mask: BVec3) -> Vec3 {
+const fn masked(v: Vec3, mask: BVec3) -> Vec3 {
     vec3(
         if mask.x { v.x } else { 0.0 },
         if mask.y { v.y } else { 0.0 },
@@ -49,7 +49,7 @@ fn masked(v: Vec3, mask: BVec3) -> Vec3 {
 }
 
 impl BodyState {
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self { velocity: Vec3::ZERO, grounded: false }
     }
 
@@ -61,7 +61,7 @@ impl BodyState {
     ) -> Vec3 {
         let mvt = (p_in.wish_move + self.velocity) * w_in.dt;
 
-        let (next_aabb, hit) = move_and_collide(&w_in.world, player, mvt);
+        let (next_aabb, hit) = move_and_collide(w_in.world, player, mvt);
 
         self.velocity = masked(self.velocity, !hit);
 
