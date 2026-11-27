@@ -4,6 +4,7 @@ use crate::{World, aabb::Aabb, player::move_and_collide};
 
 pub const MAX_DT: f32 = 0.05;
 pub const JUMP_SPEED: f32 = 10.0;
+pub const GRAVITY_VEC: Vec3 = vec3(0.0, -14.0, 0.0);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct BodyState {
@@ -16,16 +17,19 @@ pub struct WorldInputs<'a> {
 
     #[allow(unused)]
     dt: f32,
+
+    apply_gravity: bool,
 }
 
 impl<'a> WorldInputs<'a> {
-    pub fn new(world: &'a World, dt: f32) -> Self {
+    pub fn new(world: &'a World, dt: f32, apply_gravity: bool) -> Self {
         let dt = if dt.is_finite() { dt.min(MAX_DT) } else { 0.0 };
-        Self { world, dt }
+        Self { world, dt, apply_gravity }
     }
 }
 
 pub struct PlayerInput {
+    // In block speed, not time-adjusted
     pub wish_move: Vec3,
     pub jump: bool,
 }
@@ -55,14 +59,19 @@ impl BodyState {
         w_in: WorldInputs<'_>,
         p_in: PlayerInput,
     ) -> Vec3 {
-        let (next_aabb, hit) =
-            move_and_collide(&w_in.world, player, p_in.wish_move);
+        let mvt = (p_in.wish_move + self.velocity) * w_in.dt;
+
+        let (next_aabb, hit) = move_and_collide(&w_in.world, player, mvt);
 
         self.velocity = masked(self.velocity, !hit);
 
         let validated_movement = next_aabb.min - player.min;
 
-        self.grounded = hit.y && p_in.wish_move.y < 0.0;
+        self.grounded = hit.y && (self.grounded || mvt.y < 0.0);
+
+        if w_in.apply_gravity {
+            self.velocity += GRAVITY_VEC * w_in.dt;
+        }
 
         if self.grounded && p_in.jump {
             self.velocity += Vec3::Y * JUMP_SPEED;

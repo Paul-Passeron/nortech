@@ -32,8 +32,6 @@ pub enum MovementMode {
 #[derive(Debug, Default, Deref, DerefMut, Clone, Component)]
 pub struct BodyStateComponent(pub BodyState);
 
-pub const GRAVITY_VEC: Vec3 = vec3(0.0, -14.0, 0.0);
-
 impl CameraSensitivity {
     #[allow(unused, reason = "Used by the default implementation")]
     const DEFAULT_X_SENSITIVITY: f32 = 0.003;
@@ -88,11 +86,7 @@ pub fn update_look(
     }
 }
 
-pub fn wasd(
-    dt: f32,
-    keys: &Res<ButtonInput<KeyCode>>,
-    facing_rotation: Quat,
-) -> Vec3 {
+pub fn wasd(keys: &Res<ButtonInput<KeyCode>>, facing_rotation: Quat) -> Vec3 {
     let mut dir = Vec3::ZERO;
     if keys.pressed(KeyCode::KeyW) {
         dir -= Vec3::Z;
@@ -111,10 +105,10 @@ pub fn wasd(
     }
     let t = Transform::from_rotation(facing_rotation);
     let actual_dir = t.transform_point(dir).with_y(0.0).normalize();
-    actual_dir * dt * PLAYER_SPEED
+    actual_dir * PLAYER_SPEED
 }
 
-pub fn fly(dt: f32, keys: &ButtonInput<KeyCode>) -> Vec3 {
+pub fn fly(keys: &ButtonInput<KeyCode>) -> Vec3 {
     let mut dir = Vec3::ZERO;
     if keys.pressed(KeyCode::Space) {
         dir += Vec3::Y;
@@ -122,7 +116,7 @@ pub fn fly(dt: f32, keys: &ButtonInput<KeyCode>) -> Vec3 {
     if keys.pressed(KeyCode::ShiftLeft) {
         dir -= Vec3::Y;
     }
-    dir * dt * PLAYER_FLY_SPEED
+    dir * PLAYER_FLY_SPEED
 }
 
 pub fn jump(keys: &ButtonInput<KeyCode>) -> bool {
@@ -153,19 +147,16 @@ pub fn update_position(
     world: Res<WorldRes>,
 ) {
     let dt = time.delta_secs();
-    let mvt = wasd(dt, &keys, player.0.rotation)
-        + match player.1 {
-            MovementMode::Fly => fly(dt, &keys),
-            MovementMode::Walk => {
-                player.2.0.velocity += GRAVITY_VEC * dt;
-                player.2.0.velocity * dt
-            }
-        };
+    let (mode_mvt, gravity) = match player.1 {
+        MovementMode::Fly => (fly(&keys), false),
+        MovementMode::Walk => (Vec3::ZERO, true),
+    };
+    let mvt = wasd(&keys, player.0.rotation) + mode_mvt;
     let player_aabb = player_aabb_from_eye_position(player.0.translation);
     let jump = jump(&keys);
     let actual_mvt = player.2.step(
         player_aabb,
-        WorldInputs::new(&world.world, dt),
+        WorldInputs::new(&world.world, dt, gravity),
         PlayerInput::new(mvt, jump),
     );
     player.0.translation += actual_mvt;
