@@ -5,7 +5,10 @@ use nortech_core::player::PLAYER_EYE_HEIGHT;
 use crate::{
     Welcomed,
     player::{
-        movement::{update_look, update_position},
+        movement::{
+            BodyStateComponent, MovementMode, change_movement_mode,
+            update_look, update_position,
+        },
         place_blocks::PlaceBreakBlocksPlugin,
         targetted_block::TargetedBlockPlugin,
     },
@@ -19,7 +22,7 @@ pub mod targetted_block;
 pub struct PlayerPlugin;
 
 #[derive(Debug, Component)]
-#[require(CameraSensitivity, Transform)]
+#[require(CameraSensitivity, Transform, MovementMode, BodyStateComponent)]
 pub struct Player;
 
 impl PlayerPlugin {
@@ -35,7 +38,7 @@ impl PlayerPlugin {
                 Self::SPAWN_EYE_POSITION + Self::SPAWN_EYE_DIRECTION,
                 Vec3::Y,
             ),
-            children![FlyCamera],
+            FlyCamera,
         ));
     }
 
@@ -51,9 +54,12 @@ impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins((TargetedBlockPlugin, PlaceBreakBlocksPlugin))
             .add_systems(Startup, Self::spawn_player)
+            .add_systems(Update, update_look.in_set(ClientSet::Input))
             .add_systems(
                 Update,
-                (update_look, update_position).in_set(ClientSet::Input),
+                (change_movement_mode, update_position)
+                    .chain()
+                    .in_set(ClientSet::Input),
             )
             .add_observer(Self::get_welcomed);
     }

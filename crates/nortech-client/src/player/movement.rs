@@ -1,9 +1,14 @@
 use std::f32::consts::FRAC_PI_2;
 
 use bevy::{input::mouse::AccumulatedMouseMotion, prelude::*};
-use nortech_core::protocol::{PlayerMoveMsg, transport::Connection};
+use nortech_core::{
+    player::{
+        BodyState, PlayerInput, WorldInputs, player_aabb_from_eye_position,
+    },
+    protocol::{PlayerMoveMsg, transport::Connection},
+};
 
-use crate::{net::ClientConnectionRes, player::Player};
+use crate::{net::ClientConnectionRes, player::Player, world::WorldRes};
 
 pub const PLAYER_SPEED: f32 = 6.0;
 pub const PLAYER_FLY_SPEED: f32 = 6.0;
@@ -15,6 +20,17 @@ pub struct FlyCamera;
 
 #[derive(Debug, Component, Deref, DerefMut)]
 pub struct CameraSensitivity(Vec2);
+
+#[derive(Component, Default, PartialEq, Eq, Clone, Copy)]
+#[allow(unused)]
+pub enum MovementMode {
+    #[default]
+    Fly,
+    Walk,
+}
+
+#[derive(Debug, Default, Deref, DerefMut, Clone, Component)]
+pub struct BodyStateComponent(pub BodyState);
 
 impl CameraSensitivity {
     #[allow(unused, reason = "Used by the default implementation")]
@@ -30,6 +46,15 @@ impl Default for CameraSensitivity {
             Self::DEFAULT_X_SENSITIVITY,
             Self::DEFAULT_Y_SENSITIVITY,
         ))
+    }
+}
+
+impl MovementMode {
+    pub fn toggle(&self) -> Self {
+        match self {
+            Self::Fly => Self::Walk,
+            Self::Walk => Self::Fly,
+        }
     }
 }
 
@@ -61,11 +86,7 @@ pub fn update_look(
     }
 }
 
-pub fn wasd(
-    dt: f32,
-    keys: &Res<ButtonInput<KeyCode>>,
-    facing_rotation: Quat,
-) -> Vec3 {
+pub fn wasd(keys: &Res<ButtonInput<KeyCode>>, facing_rotation: Quat) -> Vec3 {
     let mut dir = Vec3::ZERO;
     if keys.pressed(KeyCode::KeyW) {
         dir -= Vec3::Z;
@@ -84,10 +105,10 @@ pub fn wasd(
     }
     let t = Transform::from_rotation(facing_rotation);
     let actual_dir = t.transform_point(dir).with_y(0.0).normalize();
-    actual_dir * dt * PLAYER_SPEED
+    actual_dir * PLAYER_SPEED
 }
 
-pub fn fly(dt: f32, keys: &ButtonInput<KeyCode>) -> Vec3 {
+pub fn fly(keys: &ButtonInput<KeyCode>) -> Vec3 {
     let mut dir = Vec3::ZERO;
     if keys.pressed(KeyCode::Space) {
         dir += Vec3::Y;
@@ -95,22 +116,53 @@ pub fn fly(dt: f32, keys: &ButtonInput<KeyCode>) -> Vec3 {
     if keys.pressed(KeyCode::ShiftLeft) {
         dir -= Vec3::Y;
     }
-    dir * dt * PLAYER_FLY_SPEED
+    dir * PLAYER_FLY_SPEED
+}
+
+pub fn jump(keys: &ButtonInput<KeyCode>) -> bool {
+    keys.just_pressed(KeyCode::Space)
+}
+
+pub fn change_movement_mode(
+    mut player: Single<
+        (&mut MovementMode, &mut BodyStateComponent),
+        With<Player>,
+    >,
+    keys: Res<ButtonInput<KeyCode>>,
+) {
+    if keys.just_pressed(KeyCode::KeyF) {
+        player.1.velocity = Vec3::ZERO;
+        *player.0.as_mut() = player.0.toggle();
+    }
 }
 
 pub fn update_position(
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
-    mut player: Single<&mut Transform, With<Player>>,
+    mut player: Single<
+        (&mut Transform, &MovementMode, &mut BodyStateComponent),
+        With<Player>,
+    >,
     mut conn: ResMut<ClientConnectionRes>,
+    world: Res<WorldRes>,
 ) {
     let dt = time.delta_secs();
-    let mvt = wasd(dt, &keys, player.rotation) + fly(dt, &keys);
-    player.translation += mvt;
-    let (yaw, pitch, _) = player.rotation.to_euler(EulerRot::YXZ);
-
+    let (mode_mvt, gravity) = match player.1 {
+        MovementMode::Fly => (fly(&keys), false),
+        MovementMode::Walk => (Vec3::ZERO, true),
+    };
+    let mvt = wasd(&keys, player.0.rotation) + mode_mvt;
+    let player_aabb = player_aabb_from_eye_position(player.0.translation);
+    let jump = jump(&keys);
+    let actual_mvt = player.2.step(
+        player_aabb,
+        WorldInputs::new(&world.world, dt, gravity),
+        PlayerInput::new(mvt, jump),
+    );
+    player.0.translation += actual_mvt;
+    let (yaw, pitch, _) = player.0.rotation.to_euler(EulerRot::YXZ);
     conn.0
         .get()
-        .send(PlayerMoveMsg { pos: player.translation, yaw, pitch }.into())
+        .send(PlayerMoveMsg { pos: player.0.translation, yaw, pitch }.into())
         .unwrap();
 }
