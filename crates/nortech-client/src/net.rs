@@ -3,7 +3,8 @@ use std::thread::JoinHandle;
 use bevy::{platform::cell::SyncCell, prelude::*};
 use nortech_core::protocol::{
     ClientMsg, HelloMsg, ServerMsg,
-    transport::{ChannelConnection, Connection, Disconnected, channel_pair},
+    channel::{ChannelConnection, channel_pair},
+    transport::{Connection, Disconnected},
 };
 use nortech_server::{Server, run_server, world_gen::noise_gen::NoiseGen};
 
