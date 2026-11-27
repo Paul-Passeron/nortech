@@ -60,7 +60,7 @@ impl ChunkRenderPlugin {
         commands.insert_resource(ChunkMaterialHandle(handle));
     }
 
-    fn neighbouring_chunks(chunk: ChunkPos) -> [ChunkPos; 6] {
+    const fn neighbouring_chunks(chunk: ChunkPos) -> [ChunkPos; 6] {
         [
             ChunkPos::new(chunk.x() + 1, chunk.y(), chunk.z()),
             ChunkPos::new(chunk.x() - 1, chunk.y(), chunk.z()),
