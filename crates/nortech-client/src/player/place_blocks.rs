@@ -7,7 +7,8 @@ use nortech_core::{
 use super::targetted_block::TargetedBlockPlugin;
 use crate::{
     logging::Logger, net::ClientConnectionRes,
-    player::targetted_block::TargetedBlock, world::WorldRes,
+    player::targetted_block::TargetedBlock, registry::BlockRegistryRes,
+    world::WorldRes,
 };
 
 pub struct PlaceBreakBlocksPlugin;
@@ -19,12 +20,13 @@ impl PlaceBreakBlocksPlugin {
         connection: ResMut<ClientConnectionRes>,
         world: ResMut<WorldRes>,
         logger: Res<Logger>,
+        registry: Res<BlockRegistryRes>,
     ) {
         let Some(info) = targeted_block.0 else { return };
         if buttons.just_pressed(MouseButton::Left) {
             break_block(connection, world, logger, info);
         } else if buttons.just_pressed(MouseButton::Right) {
-            place_block(connection, world, logger, info);
+            place_block(connection, world, registry, logger, info);
         }
     }
 }
@@ -45,13 +47,14 @@ fn break_block(
 fn place_block(
     mut connection: ResMut<ClientConnectionRes>,
     mut world: ResMut<WorldRes>,
-    logger: Res<'_, Logger>,
+    registry: Res<BlockRegistryRes>,
+    logger: Res<Logger>,
     info: nortech_core::raycast::RaycastHitInfo,
 ) {
     let pos_of_block_to_place = info.block.facing(info.face);
+    let stone = registry.get_id("stone").unwrap();
 
-    let msg =
-        PlaceBlockMsg { pos: pos_of_block_to_place, block: BlockId::STONE };
+    let msg = PlaceBlockMsg { pos: pos_of_block_to_place, block: stone };
 
     // Client-side prediction: Place the block, and update later
     // if the server isn't okay with it

@@ -3,6 +3,8 @@ use std::collections::{HashMap, HashSet};
 pub use location::*;
 use serde::{Deserialize, Serialize};
 
+use crate::registry::BlockRegistry;
+
 mod location;
 pub mod raycast;
 
@@ -12,22 +14,15 @@ mod test;
 /// Represents a block. The inner u16 field changes with the kind of block
 /// it represents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct BlockId(u16);
+pub struct BlockId(pub(crate) u16);
 
 impl BlockId {
     pub const AIR: Self = Self(0);
-    pub const DIRT: Self = Self(1);
-    pub const STONE: Self = Self(2);
-    pub const GRASS: Self = Self(3);
 
-    pub fn get_texture_id(&self) -> u32 {
-        u32::from(self.0)
-    }
-
-    /// Whether entities collide with this block. Only air isn't solid for now;
-    /// this becomes data-driven with the block registry (M8).
-    pub const fn is_solid(self) -> bool {
-        self.0 != Self::AIR.0
+    /// Whether entities collide with this block, according to `registry`.
+    /// Blocks unknown to the registry are not solid.
+    pub fn is_solid(self, registry: &BlockRegistry) -> bool {
+        registry.get_from_id(self).is_some_and(|def| def.solid)
     }
 }
 

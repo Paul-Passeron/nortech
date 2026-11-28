@@ -4,13 +4,14 @@ use bevy::{
     window::{CursorGrabMode, CursorOptions},
 };
 use clap::Parser;
-use nortech_core::player::PlayerId;
+use nortech_core::{player::PlayerId, registry::BlockRegistry};
 
 use crate::{
     cli::CliArgs,
     logging::{LoggingLevel, LoggingPlugin},
     net::NetPlugin,
     player::PlayerPlugin,
+    registry::RegistryPlugin,
     render::{
         chunk::ChunkRenderPlugin, crosshair::CrosshairPlugin,
         lighting::LightingPlugin,
@@ -24,6 +25,7 @@ mod loading;
 mod logging;
 mod net;
 mod player;
+mod registry;
 mod render;
 mod sets;
 mod world;
@@ -32,6 +34,7 @@ mod world;
 pub struct Welcomed {
     pub player_id: PlayerId,
     pub spawn: Vec3,
+    pub registry: BlockRegistry,
 }
 
 fn main() {
@@ -63,6 +66,7 @@ fn main() {
             CrosshairPlugin,
             LightingPlugin,
             LoggingPlugin { level: logging_level },
+            RegistryPlugin,
         ))
         .add_systems(Startup, cursor_grab)
         .run();

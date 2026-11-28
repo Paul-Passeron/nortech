@@ -9,3 +9,4 @@ mod block;
 pub mod meshing;
 pub mod player;
 pub mod protocol;
+pub mod registry;

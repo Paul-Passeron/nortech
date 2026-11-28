@@ -47,11 +47,7 @@ fn get_mesh_data_indices(mesh_data: &MeshData) -> Indices {
 
 fn get_mesh_data_texture_layers(mesh_data: &MeshData) -> VertexAttributeValues {
     VertexAttributeValues::Float32x2(
-        mesh_data
-            .texture_ids
-            .iter()
-            .map(|&id| [id.saturating_sub(1) as f32, 0.0])
-            .collect(),
+        mesh_data.texture_ids.iter().map(|&id| [id as f32, 0.0]).collect(),
     )
 }
 

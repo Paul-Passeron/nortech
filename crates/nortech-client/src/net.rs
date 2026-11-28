@@ -99,6 +99,7 @@ impl NetPlugin {
                             commands.trigger(Welcomed {
                                 player_id: welcome_msg.player_id,
                                 spawn: welcome_msg.spawn,
+                                registry: welcome_msg.registry,
                             });
                         }
                         ServerMsg::ChunkData(chunk_data_msg) => {

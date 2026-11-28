@@ -3,7 +3,10 @@ use std::fmt;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-use crate::{BlockId, BlockPos, Chunk, ChunkPos, player::PlayerId};
+use crate::{
+    BlockId, BlockPos, Chunk, ChunkPos, player::PlayerId,
+    registry::BlockRegistry,
+};
 
 pub mod channel;
 pub mod network;
@@ -86,10 +89,11 @@ impl fmt::Debug for ClientMsg {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WelcomeMsg {
     pub player_id: PlayerId,
     pub spawn: Vec3,
+    pub registry: BlockRegistry,
 }
 
 #[derive(Clone, Serialize, Deserialize)]

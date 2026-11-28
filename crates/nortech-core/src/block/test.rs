@@ -1,4 +1,6 @@
-use crate::{BlockId, BlockPos, Chunk, LocalPos, World};
+use crate::{
+    BlockId, BlockPos, Chunk, LocalPos, World, registry::BlockRegistry,
+};
 
 #[track_caller]
 fn try_set_then_get(w: &mut World, pos: BlockPos, block: BlockId) {
@@ -8,11 +10,14 @@ fn try_set_then_get(w: &mut World, pos: BlockPos, block: BlockId) {
 
 #[test]
 fn set_then_get_returns_the_same_block() {
+    let registry = BlockRegistry::default();
+    let dirt = registry.get_id("dirt").unwrap();
+    let stone = registry.get_id("stone").unwrap();
     let mut w = World::empty();
-    try_set_then_get(&mut w, BlockPos::new(0, 0, 0), BlockId::DIRT);
-    try_set_then_get(&mut w, BlockPos::new(100, 30, 40), BlockId::STONE);
-    try_set_then_get(&mut w, BlockPos::new(-1, 0, 0), BlockId::DIRT);
-    try_set_then_get(&mut w, BlockPos::new(-10, -2, -4), BlockId::STONE);
+    try_set_then_get(&mut w, BlockPos::new(0, 0, 0), dirt);
+    try_set_then_get(&mut w, BlockPos::new(100, 30, 40), stone);
+    try_set_then_get(&mut w, BlockPos::new(-1, 0, 0), dirt);
+    try_set_then_get(&mut w, BlockPos::new(-10, -2, -4), stone);
 }
 
 fn try_get_then_set_then_get_then_set(
@@ -28,25 +33,29 @@ fn try_get_then_set_then_get_then_set(
 
 #[test]
 fn set_creates_chunks() {
+    let registry = BlockRegistry::default();
+    let dirt = registry.get_id("dirt").unwrap();
+    let stone = registry.get_id("stone").unwrap();
+
     try_get_then_set_then_get_then_set(
         &mut World::empty(),
         BlockPos::new(0, 0, 0),
-        BlockId::DIRT,
+        dirt,
     );
     try_get_then_set_then_get_then_set(
         &mut World::empty(),
         BlockPos::new(100, 30, 40),
-        BlockId::STONE,
+        stone,
     );
     try_get_then_set_then_get_then_set(
         &mut World::empty(),
         BlockPos::new(-1, 0, 0),
-        BlockId::DIRT,
+        dirt,
     );
     try_get_then_set_then_get_then_set(
         &mut World::empty(),
         BlockPos::new(-10, -2, -4),
-        BlockId::STONE,
+        stone,
     );
 }
 
@@ -70,17 +79,21 @@ fn blocks_in_unloaded_chunks_are_air() {
 
 #[test]
 fn unloaded_chunks_keep_their_blocks() {
+    let registry = BlockRegistry::default();
+    let dirt = registry.get_id("dirt").unwrap();
+    let stone = registry.get_id("stone").unwrap();
+
     let mut w = World::empty();
     let pos = BlockPos::new(3, 4, 5);
-    let chunk_pos = w.set_block(pos, BlockId::STONE).unwrap();
+    let chunk_pos = w.set_block(pos, stone).unwrap();
 
     assert!(w.unload_chunk(chunk_pos));
     assert!(!w.is_loaded(chunk_pos));
     assert_eq!(w.chunks().count(), 0);
-    assert_eq!(w.get_block(pos), Some(BlockId::STONE));
+    assert_eq!(w.get_block(pos), Some(stone));
 
-    assert_eq!(w.set_block(BlockPos::new(0, 0, 0), BlockId::DIRT), None);
-    assert_eq!(w.get_block(pos), Some(BlockId::STONE));
+    assert_eq!(w.set_block(BlockPos::new(0, 0, 0), dirt), None);
+    assert_eq!(w.get_block(pos), Some(stone));
 
     assert!(w.load_chunk(chunk_pos));
     assert_eq!(w.chunks().count(), 1);
@@ -97,9 +110,12 @@ fn only_generated_chunks_can_be_loaded() {
 
 #[test]
 fn removed_chunks_leave_store_and_loaded_set() {
+    let registry = BlockRegistry::default();
+    let dirt = registry.get_id("dirt").unwrap();
+
     let mut w = World::empty();
     let pos = BlockPos::new(0, 0, 0);
-    let chunk_pos = w.set_block(pos, BlockId::DIRT).unwrap();
+    let chunk_pos = w.set_block(pos, dirt).unwrap();
 
     assert!(w.remove_chunk(chunk_pos).is_some());
     assert!(!w.is_loaded(chunk_pos));
@@ -110,7 +126,12 @@ fn removed_chunks_leave_store_and_loaded_set() {
 
 #[test]
 fn chunk_serde_roundtrip() {
-    let pattern = [BlockId::AIR, BlockId::DIRT, BlockId::STONE, BlockId::GRASS];
+    let registry = BlockRegistry::default();
+    let dirt = registry.get_id("dirt").unwrap();
+    let stone = registry.get_id("stone").unwrap();
+    let grass = registry.get_id("grass").unwrap();
+
+    let pattern = [BlockId::AIR, dirt, stone, grass];
     let chunk =
         Chunk::from_function(|pos| pattern[pos.index() % pattern.len()]);
 
@@ -124,6 +145,9 @@ fn chunk_serde_roundtrip() {
 
 #[test]
 fn chunk_deserialize_rejects_wrong_block_count() {
-    let bytes = bincode::serialize(&vec![BlockId::DIRT; 3]).unwrap();
+    let registry = BlockRegistry::default();
+    let dirt = registry.get_id("dirt").unwrap();
+
+    let bytes = bincode::serialize(&vec![dirt; 3]).unwrap();
     assert!(bincode::deserialize::<Chunk>(&bytes).is_err());
 }

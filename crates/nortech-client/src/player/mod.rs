@@ -12,6 +12,7 @@ use crate::{
         place_blocks::PlaceBreakBlocksPlugin,
         targetted_block::TargetedBlockPlugin,
     },
+    registry::BlockRegistryRes,
     sets::ClientSet,
 };
 
@@ -43,9 +44,11 @@ impl PlayerPlugin {
     }
 
     fn get_welcomed(
-        welcome: On<Welcomed>,
+        mut welcome: On<Welcomed>,
         mut player: Single<&mut Transform, With<Player>>,
+        mut registry: ResMut<BlockRegistryRes>,
     ) {
+        std::mem::swap(&mut registry.0, &mut welcome.registry);
         player.translation = welcome.spawn;
     }
 }

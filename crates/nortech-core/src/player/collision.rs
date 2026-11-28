@@ -1,9 +1,10 @@
 use glam::{BVec3, Vec3, vec3};
 
 use crate::{
-    BlockId, BlockPos, World,
+    BlockPos, World,
     aabb::Aabb,
     player::{PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_WIDTH},
+    registry::BlockRegistry,
 };
 
 pub const PLAYER_AABB: Aabb = Aabb::new(
@@ -58,12 +59,13 @@ fn swept_blocks(aabb: Aabb, axis: usize, distance: f32) -> BlockRect {
     }
 }
 
-fn is_solid(world: &World, pos: BlockPos) -> bool {
-    world.get_block(pos).is_none_or(BlockId::is_solid)
+fn is_solid(world: &World, pos: BlockPos, registry: &BlockRegistry) -> bool {
+    world.get_block(pos).is_none_or(|block| block.is_solid(registry))
 }
 
 pub fn move_and_collide(
     world: &World,
+    registry: &BlockRegistry,
     aabb: Aabb,
     delta: Vec3,
 ) -> (Aabb, BVec3) {
@@ -77,7 +79,7 @@ pub fn move_and_collide(
 
         let solid = swept_blocks(next, axis, distance)
             .iter()
-            .filter(|&pos| is_solid(world, pos))
+            .filter(|&pos| is_solid(world, pos, registry))
             .map(|pos| axis_of(pos, axis));
         // The first solid block in the way along the movement.
         let blocker = if distance > 0.0 { solid.min() } else { solid.max() };

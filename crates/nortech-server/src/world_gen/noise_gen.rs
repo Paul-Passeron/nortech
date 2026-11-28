@@ -1,5 +1,7 @@
 use noise::{NoiseFn, Perlin};
-use nortech_core::{BlockId, CHUNK_SIZE, Chunk, ChunkPos, LocalPos};
+use nortech_core::{
+    BlockId, CHUNK_SIZE, Chunk, ChunkPos, LocalPos, registry::BlockRegistry,
+};
 
 use crate::world_gen::WorldGen;
 
@@ -59,7 +61,11 @@ impl WorldGen for NoiseGen {
         BASE_HEIGHT + height.round() as i32
     }
 
-    fn generate_chunk(&mut self, pos: ChunkPos) -> Chunk {
+    fn generate_chunk(
+        &mut self,
+        pos: ChunkPos,
+        registry: &BlockRegistry,
+    ) -> Chunk {
         let origin = pos.origin();
 
         let mut heights = [0; COLUMN_COUNT];
@@ -70,6 +76,10 @@ impl WorldGen for NoiseGen {
             }
         }
 
+        let stone_id = registry.get_id("stone").unwrap();
+        let dirt_id = registry.get_id("dirt").unwrap();
+        let grass_id = registry.get_id("grass").unwrap();
+
         let chunk_bottom = origin.y();
         let chunk_top = origin.y() + CHUNK_SIZE - 1;
         let lowest_surface = *heights.iter().min().unwrap();
@@ -79,7 +89,7 @@ impl WorldGen for NoiseGen {
             return Chunk::empty();
         }
         if chunk_top <= lowest_surface - DIRT_DEPTH {
-            return Chunk::from_function(|_| BlockId::STONE);
+            return Chunk::from_function(|_| stone_id);
         }
 
         Chunk::from_function(|local: LocalPos| {
@@ -89,9 +99,9 @@ impl WorldGen for NoiseGen {
                 BlockId::AIR
             } else if y > surface - DIRT_DEPTH {
                 let grass = self.grass((pos + local).x(), (pos + local).z());
-                if grass { BlockId::GRASS } else { BlockId::DIRT }
+                if grass { grass_id } else { dirt_id }
             } else {
-                BlockId::STONE
+                stone_id
             }
         })
     }
@@ -104,17 +114,19 @@ mod test {
     #[test]
     fn same_seed_same_chunk() {
         let pos = ChunkPos::new(3, 0, -2);
-        let a = NoiseGen::new(42).generate_chunk(pos);
-        let b = NoiseGen::new(42).generate_chunk(pos);
+        let r = BlockRegistry::default();
+        let a = NoiseGen::new(42).generate_chunk(pos, &r);
+        let b = NoiseGen::new(42).generate_chunk(pos, &r);
         assert!(LocalPos::all().all(|p| a.get(p) == b.get(p)));
     }
 
     #[test]
     fn columns_are_air_above_dirt_above_stone() {
         let mut generator = NoiseGen::new(7);
+        let r = BlockRegistry::default();
         for chunk_y in -3..=3 {
             let pos = ChunkPos::new(1, chunk_y, 1);
-            let chunk = generator.generate_chunk(pos);
+            let chunk = generator.generate_chunk(pos, &r);
             for p in LocalPos::all() {
                 let surface =
                     generator.surface_height((pos + p).x(), (pos + p).z());
@@ -122,9 +134,9 @@ mod test {
                 let expected = if y > surface {
                     vec![BlockId::AIR]
                 } else if y > surface - DIRT_DEPTH {
-                    vec![BlockId::DIRT, BlockId::GRASS]
+                    vec![r.get_id("dirt").unwrap(), r.get_id("grass").unwrap()]
                 } else {
-                    vec![BlockId::STONE]
+                    vec![r.get_id("stone").unwrap()]
                 };
                 assert!(expected.contains(&chunk.get(p)));
             }
