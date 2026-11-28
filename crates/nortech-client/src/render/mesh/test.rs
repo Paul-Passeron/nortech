@@ -1,6 +1,7 @@
 use bevy::mesh::MeshCompressionArgs;
 use nortech_core::{
     BlockId, Chunk, ChunkPos, LocalPos, World, meshing::build_chunk_mesh,
+    registry::BlockRegistry,
 };
 
 use super::*;
@@ -31,10 +32,12 @@ fn empty_chunk_has_no_triangles() {
 
 #[test]
 fn single_block_has_12_triangles() {
+    let registry = BlockRegistry::default();
+    let dirt = registry.get_id("dirt").unwrap();
+
     let p = LocalPos::new(7, 7, 7);
-    let c = Chunk::from_function(|pos| {
-        if p == pos { BlockId::DIRT } else { BlockId::AIR }
-    });
+    let c =
+        Chunk::from_function(|pos| if p == pos { dirt } else { BlockId::AIR });
     let mut w = World::empty();
     let pos = ChunkPos::new(0, 0, 0);
     w.add_chunk_unchecked(pos, c);
@@ -50,6 +53,9 @@ fn single_block_has_12_triangles() {
 
 #[test]
 fn two_contiguous_blocks_have_20_triangles() {
+    let registry = BlockRegistry::default();
+    let dirt = registry.get_id("dirt").unwrap();
+
     let poses = [
         LocalPos::new(8, 7, 7),
         LocalPos::new(6, 7, 7),
@@ -61,7 +67,7 @@ fn two_contiguous_blocks_have_20_triangles() {
     let p1 = LocalPos::new(7, 7, 7);
     for p2 in poses {
         let c = Chunk::from_function(|pos| {
-            if p1 == pos || p2 == pos { BlockId::DIRT } else { BlockId::AIR }
+            if p1 == pos || p2 == pos { dirt } else { BlockId::AIR }
         });
         let mut w = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
@@ -75,10 +81,13 @@ fn two_contiguous_blocks_have_20_triangles() {
 
 #[test]
 fn two_non_contiguous_blocks_have_24_triangles() {
+    let registry = BlockRegistry::default();
+    let dirt = registry.get_id("dirt").unwrap();
+
     let p1 = LocalPos::new(7, 7, 7);
     let p2 = LocalPos::new(7, 9, 7);
     let c = Chunk::from_function(|pos| {
-        if p1 == pos || p2 == pos { BlockId::DIRT } else { BlockId::AIR }
+        if p1 == pos || p2 == pos { dirt } else { BlockId::AIR }
     });
     let mut w = World::empty();
     let pos = ChunkPos::new(0, 0, 0);
@@ -95,13 +104,19 @@ fn two_non_contiguous_blocks_have_24_triangles() {
 
 #[test]
 fn edges_have_all_their_triangles() {
+    let registry = BlockRegistry::default();
+    let dirt = registry.get_id("dirt").unwrap();
+
     for pos in LocalPos::all() {
         if pos.x() != 0 && pos.y() != 0 && pos.z() != 0 {
             continue;
         }
-        let chunk = Chunk::from_function(|p| {
-            if p == pos { BlockId::DIRT } else { BlockId::AIR }
-        });
+        let chunk =
+            Chunk::from_function(
+                |p| {
+                    if p == pos { dirt } else { BlockId::AIR }
+                },
+            );
         let mut w = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
         w.add_chunk_unchecked(pos, chunk);

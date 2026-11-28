@@ -11,6 +11,7 @@ use crate::{
     logging::{LoggingLevel, LoggingPlugin},
     net::NetPlugin,
     player::PlayerPlugin,
+    registry::RegistryPlugin,
     render::{
         chunk::ChunkRenderPlugin, crosshair::CrosshairPlugin,
         lighting::LightingPlugin,
@@ -24,6 +25,7 @@ mod loading;
 mod logging;
 mod net;
 mod player;
+mod registry;
 mod render;
 mod sets;
 mod world;
@@ -63,6 +65,7 @@ fn main() {
             CrosshairPlugin,
             LightingPlugin,
             LoggingPlugin { level: logging_level },
+            RegistryPlugin,
         ))
         .add_systems(Startup, cursor_grab)
         .run();

@@ -146,7 +146,7 @@ pub fn build_chunk_mesh(world: &World, chunk_pos: ChunkPos) -> MeshData {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Chunk;
+    use crate::{Chunk, registry::BlockRegistry};
 
     #[test]
     fn empty_chunk_has_no_faces() {
@@ -159,10 +159,16 @@ mod tests {
 
     #[test]
     fn single_block_has_12_faces() {
+        let registry = BlockRegistry::default();
+        let dirt = registry.get_id("dirt").unwrap();
+
         let p = LocalPos::new(7, 7, 7);
-        let c = Chunk::from_function(|pos| {
-            if p == pos { BlockId::DIRT } else { BlockId::AIR }
-        });
+        let c =
+            Chunk::from_function(
+                |pos| {
+                    if p == pos { dirt } else { BlockId::AIR }
+                },
+            );
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
         world.add_chunk_unchecked(pos, c);
@@ -172,10 +178,13 @@ mod tests {
 
     #[test]
     fn two_contiguous_blocks_have_20_faces() {
+        let registry = BlockRegistry::default();
+        let dirt = registry.get_id("dirt").unwrap();
+
         let p1 = LocalPos::new(7, 7, 7);
         let p2 = LocalPos::new(7, 8, 7);
         let c = Chunk::from_function(|pos| {
-            if p1 == pos || p2 == pos { BlockId::DIRT } else { BlockId::AIR }
+            if p1 == pos || p2 == pos { dirt } else { BlockId::AIR }
         });
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
@@ -186,10 +195,13 @@ mod tests {
 
     #[test]
     fn two_non_contiguous_blocks_have_24_faces() {
+        let registry = BlockRegistry::default();
+        let dirt = registry.get_id("dirt").unwrap();
+
         let p1 = LocalPos::new(7, 7, 7);
         let p2 = LocalPos::new(7, 9, 7);
         let c = Chunk::from_function(|pos| {
-            if p1 == pos || p2 == pos { BlockId::DIRT } else { BlockId::AIR }
+            if p1 == pos || p2 == pos { dirt } else { BlockId::AIR }
         });
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
@@ -200,12 +212,15 @@ mod tests {
 
     #[test]
     fn edges_have_faces() {
+        let registry = BlockRegistry::default();
+        let dirt = registry.get_id("dirt").unwrap();
+
         for pos in LocalPos::all() {
             if pos.x() != 0 && pos.y() != 0 && pos.z() != 0 {
                 continue;
             }
             let chunk = Chunk::from_function(|p| {
-                if p == pos { BlockId::DIRT } else { BlockId::AIR }
+                if p == pos { dirt } else { BlockId::AIR }
             });
             let mut world = World::empty();
             let pos = ChunkPos::new(0, 0, 0);
@@ -216,10 +231,16 @@ mod tests {
     }
 
     fn single_block_mesh() -> MeshData {
+        let registry = BlockRegistry::default();
+        let dirt = registry.get_id("dirt").unwrap();
+
         let p = LocalPos::new(7, 7, 7);
-        let chunk = Chunk::from_function(|pos| {
-            if pos == p { BlockId::DIRT } else { BlockId::AIR }
-        });
+        let chunk =
+            Chunk::from_function(
+                |pos| {
+                    if pos == p { dirt } else { BlockId::AIR }
+                },
+            );
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
         world.add_chunk_unchecked(pos, chunk);

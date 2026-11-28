@@ -16,9 +16,6 @@ pub struct BlockId(pub(crate) u16);
 
 impl BlockId {
     pub const AIR: Self = Self(0);
-    pub const DIRT: Self = Self(1);
-    pub const STONE: Self = Self(2);
-    pub const GRASS: Self = Self(3);
 
     pub fn get_texture_id(&self) -> u32 {
         u32::from(self.0)

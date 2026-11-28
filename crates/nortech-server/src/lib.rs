@@ -15,6 +15,7 @@ use nortech_core::{
         WelcomeMsg,
         transport::{Connection, Disconnected},
     },
+    registry::BlockRegistry,
 };
 
 use crate::world_gen::{WorldGen, noise_gen::NoiseGen};
@@ -57,6 +58,8 @@ pub struct Server {
     world: World,
     generator: Box<dyn WorldGen>,
 
+    registry: BlockRegistry,
+
     // Clients
     clients: BTreeMap<ClientId, ClientState>,
     connections: BTreeMap<ClientId, Box<dyn Connection<ServerMsg, ClientMsg>>>,
@@ -80,6 +83,10 @@ impl Server {
         Self {
             world: World::empty(),
             generator: Box::new(generator),
+
+            // TODO: get that from an asset file maybe ?
+            registry: BlockRegistry::default(),
+
             clients: BTreeMap::new(),
             next_client_id: 0,
             connections: BTreeMap::new(),
@@ -202,7 +209,7 @@ impl Server {
         if load {
             for p in it.clone() {
                 if !self.world.load_chunk(p) {
-                    let c = self.generator.generate_chunk(p);
+                    let c = self.generator.generate_chunk(p, &self.registry);
                     self.world.add_chunk_unchecked(p, c);
                 }
             }
@@ -492,7 +499,8 @@ impl Server {
         }
         for chunk in wanted {
             if !self.world.load_chunk(chunk) {
-                let generated = self.generator.generate_chunk(chunk);
+                let generated =
+                    self.generator.generate_chunk(chunk, &self.registry);
                 self.world.add_chunk_unchecked(chunk, generated);
             }
         }

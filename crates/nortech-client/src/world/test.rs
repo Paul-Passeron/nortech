@@ -1,28 +1,33 @@
-use nortech_core::{BlockId, CHUNK_SIZE, Chunk, ChunkPos};
+use nortech_core::{
+    BlockId, CHUNK_SIZE, Chunk, ChunkPos, registry::BlockRegistry,
+};
 
 use super::*;
 
-const fn get_chunk(
+fn get_chunk(
     pos: nortech_core::LocalPos,
     flip_x: bool,
     flip_z: bool,
+    registry: &BlockRegistry,
 ) -> BlockId {
+    let stone = registry.get_id("stone").unwrap();
+    let dirt = registry.get_id("dirt").unwrap();
     let x = if flip_x { CHUNK_SIZE as u32 - pos.x() } else { pos.x() };
     let y = pos.y();
     let z = if flip_z { CHUNK_SIZE as u32 - pos.z() } else { pos.z() };
     if x > 6 {
         if y < 6 {
-            BlockId::STONE
+            stone
         } else if x >= y {
-            if x % 2 == 0 { BlockId::STONE } else { BlockId::DIRT }
+            if x % 2 == 0 { stone } else { dirt }
         } else {
             BlockId::AIR
         }
     } else {
         if y < 6 {
-            BlockId::STONE
+            stone
         } else if y < 7 {
-            if (x + z) % 2 == 0 { BlockId::STONE } else { BlockId::DIRT }
+            if (x + z) % 2 == 0 { stone } else { dirt }
         } else {
             BlockId::AIR
         }
@@ -30,6 +35,7 @@ const fn get_chunk(
 }
 
 pub fn get_default_world() -> World {
+    let registry = BlockRegistry::default();
     let mut w = World::empty();
 
     let chunk_poses = [
@@ -43,7 +49,7 @@ pub fn get_default_world() -> World {
         (
             cp,
             Chunk::from_function(|pos| {
-                get_chunk(pos, cp.z() % 2 == 1, cp.x() % 2 == 0)
+                get_chunk(pos, cp.z() % 2 == 1, cp.x() % 2 == 0, &registry)
             }),
         )
     });

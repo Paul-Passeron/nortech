@@ -1,9 +1,14 @@
 use glam::{BVec3, Vec3, vec3};
 
 use super::*;
-use crate::{BlockId, Chunk, ChunkPos, World, aabb::Aabb};
+use crate::{
+    BlockId, Chunk, ChunkPos, World, aabb::Aabb, registry::BlockRegistry,
+};
 
 fn world(solid: impl Fn(i32, i32, i32) -> bool) -> World {
+    let registry = BlockRegistry::default();
+    let stone = registry.get_id("stone").unwrap();
+
     let mut world = World::empty();
     for cx in -2..2 {
         for cy in -2..2 {
@@ -12,7 +17,7 @@ fn world(solid: impl Fn(i32, i32, i32) -> bool) -> World {
                 let chunk = Chunk::from_function(|local| {
                     let p = chunk_pos + local;
                     if solid(p.x(), p.y(), p.z()) {
-                        BlockId::STONE
+                        stone
                     } else {
                         BlockId::AIR
                     }

@@ -78,6 +78,7 @@ impl Plugin for TargetedBlockPlugin {
 mod test {
     use nortech_core::{
         BlockId, BlockPos, Chunk, ChunkPos, World, face::BlockFace,
+        registry::BlockRegistry,
     };
 
     use super::*;
@@ -85,12 +86,14 @@ mod test {
 
     /// One loaded chunk at the origin with a single stone block at `(5, 5, 5)`.
     fn world_with_block() -> WorldRes {
+        let registry = BlockRegistry::default();
+        let stone = registry.get_id("stone").unwrap();
         let target = BlockPos::new(5, 5, 5).local();
         let mut world = World::empty();
         world.add_chunk_unchecked(
             ChunkPos::new(0, 0, 0),
             Chunk::from_function(|p| {
-                if p == target { BlockId::STONE } else { BlockId::AIR }
+                if p == target { stone } else { BlockId::AIR }
             }),
         );
         WorldRes { world, chunks_to_mesh: Vec::new() }
