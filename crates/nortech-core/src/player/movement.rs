@@ -1,6 +1,9 @@
 use glam::{BVec3, Vec2, Vec3, Vec3Swizzles, vec3};
 
-use crate::{TICK_PER_SECOND, World, aabb::Aabb, player::move_and_collide};
+use crate::{
+    TICK_PER_SECOND, World, aabb::Aabb, player::move_and_collide,
+    registry::BlockRegistry,
+};
 
 pub const MAX_DT: f32 = 0.05;
 pub const JUMP_SPEED_PER_TICK: f32 = 0.42;
@@ -31,6 +34,7 @@ impl BodyState {
 
 pub struct WorldInputs<'a> {
     world: &'a World,
+    registry: &'a BlockRegistry,
 
     #[allow(unused)]
     dt: f32,
@@ -39,9 +43,14 @@ pub struct WorldInputs<'a> {
 }
 
 impl<'a> WorldInputs<'a> {
-    pub const fn new(world: &'a World, dt: f32, apply_gravity: bool) -> Self {
+    pub const fn new(
+        world: &'a World,
+        registry: &'a BlockRegistry,
+        dt: f32,
+        apply_gravity: bool,
+    ) -> Self {
         let dt = if dt.is_finite() { dt.min(MAX_DT) } else { 0.0 };
-        Self { world, dt, apply_gravity }
+        Self { world, registry, dt, apply_gravity }
     }
 }
 
@@ -87,7 +96,8 @@ impl BodyState {
         let mvt =
             (self.velocity() + p_in.wish_move.with_xz(Vec2::ZERO)) * w_in.dt;
 
-        let (next_aabb, hit) = move_and_collide(w_in.world, player, mvt);
+        let (next_aabb, hit) =
+            move_and_collide(w_in.world, w_in.registry, player, mvt);
 
         let velocity = masked(self.velocity(), !hit);
         self.velocity_xz = velocity.xz();

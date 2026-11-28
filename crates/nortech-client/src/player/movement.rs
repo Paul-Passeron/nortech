@@ -9,7 +9,8 @@ use nortech_core::{
 };
 
 use crate::{
-    logging::Logger, net::ClientConnectionRes, player::Player, world::WorldRes,
+    logging::Logger, net::ClientConnectionRes, player::Player,
+    registry::BlockRegistryRes, world::WorldRes,
 };
 
 pub const PLAYER_SPEED: f32 = 6.0;
@@ -148,6 +149,7 @@ pub fn update_position(
     mut conn: ResMut<ClientConnectionRes>,
     world: Res<WorldRes>,
     logger: Res<Logger>,
+    registry: Res<BlockRegistryRes>,
 ) {
     let dt = time.delta_secs();
     let (mode_mvt, gravity) = match player.1 {
@@ -159,7 +161,7 @@ pub fn update_position(
     let jump = jump(&keys);
     let actual_mvt = player.2.step(
         player_aabb,
-        WorldInputs::new(&world.world, dt, gravity),
+        WorldInputs::new(&world.world, registry.as_ref(), dt, gravity),
         PlayerInput::new(mvt, jump),
     );
     player.0.translation += actual_mvt;
