@@ -1,10 +1,18 @@
 use glam::{BVec3, Vec3, vec3};
 
-use crate::{World, aabb::Aabb, player::move_and_collide};
+use crate::{TICK_PER_SECOND, World, aabb::Aabb, player::move_and_collide};
 
 pub const MAX_DT: f32 = 0.05;
-pub const JUMP_SPEED: f32 = 10.0;
-pub const GRAVITY_VEC: Vec3 = vec3(0.0, -14.0, 0.0);
+pub const JUMP_SPEED_PER_TICK: f32 = 0.42;
+pub const JUMP_SPEED: f32 = JUMP_SPEED_PER_TICK * TICK_PER_SECOND as f32;
+pub const GRAVITY_IN_BLOCKS_PER_TICK_SQUARED: f32 = -0.08;
+pub const GRAVITY_VEC: Vec3 = vec3(
+    0.0,
+    GRAVITY_IN_BLOCKS_PER_TICK_SQUARED
+        * TICK_PER_SECOND as f32
+        * TICK_PER_SECOND as f32,
+    0.0,
+);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct BodyState {
