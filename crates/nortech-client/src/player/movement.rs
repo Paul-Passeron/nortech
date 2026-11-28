@@ -131,7 +131,7 @@ pub fn change_movement_mode(
     keys: Res<ButtonInput<KeyCode>>,
 ) {
     if keys.just_pressed(KeyCode::KeyF) {
-        player.1.velocity = Vec3::ZERO;
+        *player.1 = BodyStateComponent::default();
         *player.0.as_mut() = player.0.toggle();
     }
 }

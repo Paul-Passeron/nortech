@@ -7,7 +7,7 @@ use std::{
 
 use glam::Vec3;
 use nortech_core::{
-    BlockId, BlockPos, CHUNK_SIZE, ChunkPos, World,
+    BlockId, BlockPos, CHUNK_SIZE, ChunkPos, TICK_PER_SECOND, World,
     player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{
         BlockChangedMsg, BreakBlockMsg, ChunkDataMsg, ChunkUnloadMsg,
@@ -488,7 +488,6 @@ impl Default for Server {
     }
 }
 
-pub const TICK_PER_SECOND: u32 = 20;
 pub const TICK: Duration = Duration::from_millis(1000 / TICK_PER_SECOND as u64);
 const MAX_BEHIND: Duration = Duration::from_millis(250);
 
