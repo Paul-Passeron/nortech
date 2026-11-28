@@ -3904,6 +3904,7 @@ dependencies = [
  "glam",
  "noise",
  "nortech-core",
+ "ron",
 ]
 
 [[package]]

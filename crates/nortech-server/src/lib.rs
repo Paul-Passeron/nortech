@@ -1,5 +1,6 @@
 use std::{
     collections::{BTreeMap, HashSet},
+    path::PathBuf,
     sync::mpsc::Receiver,
     thread,
     time::{Duration, Instant},
@@ -18,8 +19,12 @@ use nortech_core::{
     registry::BlockRegistry,
 };
 
-use crate::world_gen::{WorldGen, noise_gen::NoiseGen};
+use crate::{
+    registry::registry_from_ron_file,
+    world_gen::{WorldGen, noise_gen::NoiseGen},
+};
 
+pub mod registry;
 pub mod world_gen;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -85,7 +90,11 @@ impl Server {
             generator: Box::new(generator),
 
             // TODO: get that from an asset file maybe ?
-            registry: BlockRegistry::default(),
+            registry: registry_from_ron_file(&PathBuf::from(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/assets/block_registry.ron"
+            )))
+            .unwrap(),
 
             clients: BTreeMap::new(),
             next_client_id: 0,

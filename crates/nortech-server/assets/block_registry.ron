@@ -1,0 +1,5 @@
+[
+    (name: "dirt", texture: Some(0)),
+    (name: "stone", texture: Some(1)),
+    (name: "grass", texture: Some(2)),
+]
