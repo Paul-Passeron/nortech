@@ -164,6 +164,6 @@ pub fn update_position(
     );
     player.0.translation += actual_mvt;
     let (yaw, pitch, _) = player.0.rotation.to_euler(EulerRot::YXZ);
-    conn.send(PlayerMoveMsg { pos: player.0.translation, yaw, pitch }, logger)
-        .unwrap();
+    let _ = conn
+        .send(PlayerMoveMsg { pos: player.0.translation, yaw, pitch }, logger);
 }
