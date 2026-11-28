@@ -55,7 +55,8 @@ pub fn build_chunk_mesh(
     for pos in LocalPos::all() {
         let block_pos = chunk_pos + pos;
         let block = world.get_block_or_air(block_pos);
-        let Some(texture_id) = registry.get_from_id(block).unwrap().texture
+        let Some(texture_id) =
+            registry.get_from_id(block).and_then(|def| def.texture)
         else {
             continue;
         };
@@ -159,6 +160,18 @@ mod tests {
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
         world.add_chunk_unchecked(pos, Chunk::empty());
+        let mesh = build_chunk_mesh(&world, &registry, pos);
+        assert_eq!(mesh.indices.len(), 0);
+    }
+
+    #[test]
+    fn unknown_block_is_not_rendered() {
+        let dirt = BlockRegistry::default().get_id("dirt").unwrap();
+        let registry = BlockRegistry::new();
+
+        let mut world = World::empty();
+        let pos = ChunkPos::new(0, 0, 0);
+        world.add_chunk_unchecked(pos, Chunk::from_function(|_| dirt));
         let mesh = build_chunk_mesh(&world, &registry, pos);
         assert_eq!(mesh.indices.len(), 0);
     }
