@@ -5,7 +5,7 @@ use nortech_core::{
     player::{
         BodyState, PlayerInput, WorldInputs, player_aabb_from_eye_position,
     },
-    protocol::{PlayerMoveMsg, transport::Connection},
+    protocol::PlayerMoveMsg,
 };
 
 use crate::{net::ClientConnectionRes, player::Player, world::WorldRes};

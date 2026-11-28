@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use nortech_core::{
     BlockId,
-    protocol::{BreakBlockMsg, PlaceBlockMsg, transport::Connection},
+    protocol::{BreakBlockMsg, PlaceBlockMsg},
 };
 
 use super::targetted_block::TargetedBlockPlugin;

@@ -30,6 +30,8 @@ pub struct Welcomed {
 }
 
 fn main() {
+    let server_addr = std::env::args().nth(1);
+
     App::new()
         .insert_resource(WorldRes::default())
         .insert_resource(ClearColor(Color::srgb(0.4, 0.7, 1.0)))
@@ -37,7 +39,7 @@ fn main() {
             DefaultPlugins,
             FpsOverlayPlugin::default(),
             ClientSetsPlugin,
-            NetPlugin,
+            NetPlugin { server_addr },
             PlayerPlugin,
             ChunkRenderPlugin,
             CrosshairPlugin,

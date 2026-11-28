@@ -1,43 +1,64 @@
-use std::thread::JoinHandle;
+use std::{net::TcpStream, thread::JoinHandle};
 
 use bevy::{platform::cell::SyncCell, prelude::*};
 use nortech_core::protocol::{
     ClientMsg, HelloMsg, ServerMsg,
-    channel::{ChannelConnection, channel_pair},
+    channel::channel_pair,
+    network::NetworkConnection,
     transport::{Connection, Disconnected},
 };
 use nortech_server::{Server, run_server, world_gen::noise_gen::NoiseGen};
 
 use crate::{Welcomed, sets::ClientSet, world::WorldRes};
 
-pub struct NetPlugin;
+pub struct NetPlugin {
+    pub server_addr: Option<String>,
+}
 
 #[derive(Resource)]
-pub struct ClientConnectionRes(
-    pub SyncCell<ChannelConnection<ClientMsg, ServerMsg>>,
-);
+struct ServerAddr(Option<String>);
+
+type BoxedConnection = Box<dyn Connection<ClientMsg, ServerMsg>>;
+
+#[derive(Resource)]
+pub struct ClientConnectionRes(pub SyncCell<BoxedConnection>);
 
 #[allow(unused)]
 #[derive(Resource)]
 pub struct IntegratedServer(Option<JoinHandle<Server>>);
 
 impl NetPlugin {
-    fn start_server(mut commands: Commands) {
-        let (mut for_client, for_server) = channel_pair();
+    fn connect(mut commands: Commands, addr: Res<ServerAddr>) {
+        let (mut conn, integrated): (BoxedConnection, _) =
+            if let Some(addr) = &addr.0 {
+                let stream = TcpStream::connect(addr).unwrap_or_else(|err| {
+                    panic!("could not connect to server at {addr}: {err}")
+                });
+                eprintln!("[client] connected to {addr}");
+                (Box::new(NetworkConnection::new(stream)), None)
+            } else {
+                let (for_client, handle) = Self::start_integrated_server();
+                (Box::new(for_client), Some(handle))
+            };
+        conn.send(HelloMsg { name: "PaulPPP".into() }.into())
+            .expect("server just accepted the connection");
+        commands.insert_resource(ClientConnectionRes(SyncCell::new(conn)));
+        commands.insert_resource(IntegratedServer(integrated));
+    }
+
+    fn start_integrated_server()
+    -> (impl Connection<ClientMsg, ServerMsg> + 'static, JoinHandle<Server>)
+    {
+        let (for_client, for_server) = channel_pair();
         let (clients_tx, clients_rx) = std::sync::mpsc::channel::<
             Box<dyn Connection<ServerMsg, ClientMsg>>,
         >();
         clients_tx.send(Box::new(for_server)).unwrap();
-        for_client
-            .send(HelloMsg { name: "PaulPPP".into() }.into())
-            .expect("integrated server just started");
         let handle = std::thread::spawn(move || {
             run_server(Server::new(NoiseGen::new(0xdead_beef)), clients_rx)
         });
         drop(clients_tx);
-        commands
-            .insert_resource(ClientConnectionRes(SyncCell::new(for_client)));
-        commands.insert_resource(IntegratedServer(Some(handle)));
+        (for_client, handle)
     }
 
     fn drain_server_messages(
@@ -86,7 +107,8 @@ impl NetPlugin {
 
 impl Plugin for NetPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, Self::start_server);
+        app.insert_resource(ServerAddr(self.server_addr.clone()));
+        app.add_systems(Startup, Self::connect);
         app.add_systems(
             Update,
             Self::drain_server_messages.in_set(ClientSet::Receive),
