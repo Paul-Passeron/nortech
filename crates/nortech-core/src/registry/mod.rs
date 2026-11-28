@@ -1,5 +1,7 @@
 use std::{collections::HashMap, hash::Hash};
 
+use crate::BlockId;
+
 // TOOD: When the game gets there, add more fields, like the hardness of
 // the block, or if it drops or not, ...
 #[derive(Debug, Clone, Hash, PartialEq, Eq)]
@@ -60,5 +62,30 @@ impl<T: RegistryObject> Registry<T> {
 impl<T: RegistryObject> Default for Registry<T> {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[derive(Default)]
+pub struct BlockRegistry(Registry<BlockDef>);
+
+impl BlockRegistry {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn insert(&mut self, value: BlockDef) -> Result<BlockId, BlockDef> {
+        Ok(BlockId(self.0.insert(value)? as u16))
+    }
+
+    pub fn get(&self, name: &str) -> Option<&BlockDef> {
+        self.0.get(name)
+    }
+
+    pub fn get_from_id(&self, id: BlockId) -> Option<&BlockDef> {
+        self.0.get_from_id(id.0 as u32)
+    }
+
+    pub fn get_id(&self, name: &str) -> Option<BlockId> {
+        Some(BlockId(self.0.get_id(name)? as u16))
     }
 }
