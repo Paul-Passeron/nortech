@@ -1,19 +1,27 @@
-use std::{collections::HashMap, hash::Hash};
+use std::{collections::HashMap, fmt, hash::Hash};
 
 use serde::{Deserialize, Serialize};
 
 use crate::BlockId;
+
+fn default_solid() -> bool {
+    true
+}
 
 // TOOD: When the game gets there, add more fields, like the hardness of
 // the block, or if it drops or not, ...
 #[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BlockDef {
     pub name: String,
+
+    #[serde(default = "default_solid")]
     pub solid: bool,
 
     // TODO: Maybe have the texture be a path to the actual texture, the atlas
     // being stitched dynamically and resolved that way
     /// `None` for blocks that are never rendered, like air.
+
+    #[serde(default)]
     pub texture: Option<u32>,
 }
 
@@ -72,7 +80,34 @@ impl<T: RegistryObject> Default for Registry<T> {
 /// Block registry. Air is always registered first, so its id is
 /// `BlockId::AIR`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "Vec<BlockDef>", into = "Vec<BlockDef>")]
 pub struct BlockRegistry(Registry<BlockDef>);
+
+pub struct DuplicateName;
+
+impl fmt::Display for DuplicateName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Duplicate name")
+    }
+}
+
+impl TryFrom<Vec<BlockDef>> for BlockRegistry {
+    type Error = DuplicateName;
+
+    fn try_from(value: Vec<BlockDef>) -> Result<Self, Self::Error> {
+        let mut this = Self::new();
+        for def in value {
+            this.insert(def).map_err(|_| DuplicateName)?;
+        }
+        Ok(this)
+    }
+}
+
+impl Into<Vec<BlockDef>> for BlockRegistry {
+    fn into(self) -> Vec<BlockDef> {
+        self.0.items
+    }
+}
 
 impl BlockRegistry {
     /// Returns a registry containing only air.
