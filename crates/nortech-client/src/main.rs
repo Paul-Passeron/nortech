@@ -6,6 +6,7 @@ use bevy::{
 use nortech_core::player::PlayerId;
 
 use crate::{
+    logging::{LoggingLevel, LoggingPlugin},
     net::NetPlugin,
     player::PlayerPlugin,
     render::{
@@ -17,6 +18,7 @@ use crate::{
 };
 
 mod loading;
+mod logging;
 mod net;
 mod player;
 mod render;
@@ -31,6 +33,16 @@ pub struct Welcomed {
 
 fn main() {
     let server_addr = std::env::args().nth(1);
+    let logging_level = match std::env::args().nth(2) {
+        Some(s) if s == "info" => LoggingLevel::Info,
+        Some(s) if s == "warn" => LoggingLevel::Warn,
+        Some(s) if s == "error" => LoggingLevel::Error,
+        Some(s) => {
+            eprintln!("Invalid logging level `{s}`. Aborting...");
+            return;
+        }
+        None => LoggingLevel::default(),
+    };
 
     App::new()
         .insert_resource(WorldRes::default())
@@ -44,6 +56,7 @@ fn main() {
             ChunkRenderPlugin,
             CrosshairPlugin,
             LightingPlugin,
+            LoggingPlugin { level: logging_level },
         ))
         .add_systems(Startup, cursor_grab)
         .run();
