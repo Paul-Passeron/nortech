@@ -6,8 +6,20 @@ mod movement;
 
 pub use collision::*;
 pub use movement::*;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+)]
 pub struct PlayerId(pub u32);
 
 pub const PLAYER_HEIGHT: f32 = 1.8;

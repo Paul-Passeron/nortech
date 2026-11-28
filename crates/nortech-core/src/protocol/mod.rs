@@ -1,29 +1,32 @@
 use std::fmt;
 
 use glam::Vec3;
+use serde::{Deserialize, Serialize};
 
 use crate::{BlockId, BlockPos, Chunk, ChunkPos, player::PlayerId};
 
+pub mod channel;
+pub mod network;
 pub mod transport;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HelloMsg {
     pub name: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Copy)]
+#[derive(Debug, Clone, PartialEq, Copy, Serialize, Deserialize)]
 pub struct PlayerMoveMsg {
     pub pos: Vec3,
     pub yaw: f32,
     pub pitch: f32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BreakBlockMsg {
     pub pos: BlockPos,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlaceBlockMsg {
     pub pos: BlockPos,
     pub block: BlockId,
@@ -62,7 +65,7 @@ impl From<ByeMsg> for ClientMsg {
     }
 }
 
-#[derive(Clone, PartialEq)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub enum ClientMsg {
     Hello(HelloMsg),
     PlayerMove(PlayerMoveMsg),
@@ -83,13 +86,13 @@ impl fmt::Debug for ClientMsg {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct WelcomeMsg {
     pub player_id: PlayerId,
     pub spawn: Vec3,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct ChunkDataMsg {
     pub pos: ChunkPos,
     pub chunk: Chunk,
@@ -105,18 +108,18 @@ impl fmt::Debug for ChunkDataMsg {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChunkUnloadMsg {
     pub pos: ChunkPos,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BlockChangedMsg {
     pub pos: BlockPos,
     pub block: BlockId,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub enum ServerMsg {
     Welcome(WelcomeMsg),
     ChunkData(ChunkDataMsg),

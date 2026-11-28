@@ -496,28 +496,23 @@ pub fn run_server(
     mut server: Server,
     new_clients: Receiver<Box<dyn Connection<ServerMsg, ClientMsg>>>,
 ) -> Server {
-    let mut accepting = true;
     let mut next_tick = Instant::now();
     let mut tick: u64 = 0;
     loop {
         let start = Instant::now();
-        while accepting {
+        loop {
             match new_clients.try_recv() {
                 Ok(conn) => {
                     let id = server.register_boxed_client(conn);
                     eprintln!("[server] client {id:?} connected");
                 }
                 Err(TryRecvError::Empty) => break,
-                Err(TryRecvError::Disconnected) => accepting = false,
+                Err(TryRecvError::Disconnected) => (),
             }
         }
 
         server.tick();
         tick += 1;
-
-        if !accepting && server.client_count() == 0 {
-            eprintln!("[server] no one here, stopping after {tick} ticks");
-        }
 
         let took = start.elapsed();
         if took > TICK {

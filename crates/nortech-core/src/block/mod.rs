@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 pub use location::*;
+use serde::{Deserialize, Serialize};
 
 mod location;
 pub mod raycast;
@@ -10,7 +11,7 @@ mod test;
 
 /// Represents a block. The inner u16 field changes with the kind of block
 /// it represents.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct BlockId(u16);
 
 impl BlockId {
@@ -37,6 +38,35 @@ const CHUNK_BLOCK_COUNT: u32 = (CHUNK_SIZE * CHUNK_SIZE * CHUNK_SIZE) as u32;
 #[derive(Clone)]
 pub struct Chunk {
     blocks: Box<[BlockId; CHUNK_BLOCK_COUNT as usize]>,
+}
+
+// Serialized as a plain sequence of `BlockId`s. Deserialization goes through
+// a `Vec` so the (large) block array is built on the heap, like
+// `Chunk::empty`, rather than on the stack.
+impl Serialize for Chunk {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.collect_seq(self.blocks.iter())
+    }
+}
+
+impl<'de> Deserialize<'de> for Chunk {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let blocks = Vec::<BlockId>::deserialize(deserializer)?;
+        let len = blocks.len();
+        let blocks = blocks.into_boxed_slice().into_array().map_err(|_| {
+            serde::de::Error::invalid_length(
+                len,
+                &"exactly CHUNK_BLOCK_COUNT blocks",
+            )
+        })?;
+        Ok(Self { blocks })
+    }
 }
 
 /// Every chunk that has been generated so far, whether it is loaded or not.

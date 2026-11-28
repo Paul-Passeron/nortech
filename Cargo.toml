@@ -12,8 +12,10 @@ license = "GPL-3.0-or-later"
 [workspace.dependencies]
 nortech-core = { path = "crates/nortech-core" }
 nortech-server = { path = "crates/nortech-server" }
-glam = "0.33"
-
+glam = { version = "0.33", features = ["serde"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_arrays = "0.2.0"
+bincode = "=1.0.0"
 
 [profile.dev]
 opt-level = 1
