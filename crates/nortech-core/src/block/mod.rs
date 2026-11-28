@@ -23,17 +23,10 @@ impl BlockId {
         u32::from(self.0)
     }
 
-    /// Whether entities collide with this block. Only air isn't solid for now;
-    /// this becomes data-driven with the block registry (M8).
+    /// Whether entities collide with this block, according to `registry`.
+    /// Blocks unknown to the registry are not solid.
     pub fn is_solid(self, registry: &BlockRegistry) -> bool {
-        if self.0 == Self::AIR.0 {
-            return false;
-        }
-        let Some(def) = registry.get_from_id(self) else {
-            return false;
-        };
-
-        def.solid
+        registry.get_from_id(self).is_some_and(|def| def.solid)
     }
 }
 

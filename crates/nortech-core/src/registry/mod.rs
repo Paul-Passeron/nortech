@@ -11,7 +11,8 @@ pub struct BlockDef {
 
     // TODO: Maybe have the texture be a path to the actual texture, the atlas
     // being stitched dynamically and resolved that way
-    pub texture: u32,
+    /// `None` for blocks that are never rendered, like air.
+    pub texture: Option<u32>,
 }
 
 pub trait RegistryObject {
@@ -65,15 +66,23 @@ impl<T: RegistryObject> Default for Registry<T> {
     }
 }
 
+/// Block registry. Air is always registered first, so its id is
+/// `BlockId::AIR`.
 pub struct BlockRegistry(Registry<BlockDef>);
 
 impl BlockRegistry {
-    pub fn empty() -> Self {
-        Self(Registry::new())
+    /// Returns a registry containing only air.
+    pub fn new() -> Self {
+        let mut this = Self(Registry::new());
+        let air = BlockDef { name: "air".into(), solid: false, texture: None };
+        let id = this.insert(air).unwrap();
+        debug_assert_eq!(id, BlockId::AIR);
+        this
     }
 
     pub fn insert(&mut self, value: BlockDef) -> Result<BlockId, BlockDef> {
-        Ok(BlockId(self.0.insert(value)? as u16 + 1))
+        let id = self.0.insert(value)?;
+        Ok(BlockId(u16::try_from(id).expect("too many blocks registered")))
     }
 
     pub fn get(&self, name: &str) -> Option<&BlockDef> {
@@ -81,21 +90,22 @@ impl BlockRegistry {
     }
 
     pub fn get_from_id(&self, id: BlockId) -> Option<&BlockDef> {
-        self.0.get_from_id((id.0 - 1) as u32)
+        self.0.get_from_id(u32::from(id.0))
     }
 
     pub fn get_id(&self, name: &str) -> Option<BlockId> {
-        Some(BlockId((self.0.get_id(name)? + 1) as u16))
+        // Every stored id fits in a u16, as `insert` checks it.
+        self.0.get_id(name).map(|id| BlockId(id as u16))
     }
 }
 
 fn regular_block(name: impl Into<String>, texture: u32) -> BlockDef {
-    BlockDef { name: name.into(), solid: true, texture }
+    BlockDef { name: name.into(), solid: true, texture: Some(texture) }
 }
 
 impl Default for BlockRegistry {
     fn default() -> Self {
-        let mut this = Self::empty();
+        let mut this = Self::new();
         this.insert(regular_block("dirt", 0)).unwrap();
         this.insert(regular_block("stone", 1)).unwrap();
         this.insert(regular_block("grass", 2)).unwrap();
