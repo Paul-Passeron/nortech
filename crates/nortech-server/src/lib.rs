@@ -281,7 +281,10 @@ impl Server {
         client: ClientId,
         break_block: BreakBlockMsg,
     ) -> bool {
-        let _ = client;
+        if std::env::var("DISALLOW_PLACE_BREAK").is_ok() {
+            return false;
+        }
+
         let chunk_pos = break_block.pos.chunk();
         if !self.world.is_loaded(chunk_pos) {
             // Can't break a block in an unloaded chunk !
@@ -322,6 +325,10 @@ impl Server {
         client: ClientId,
         place_block: PlaceBlockMsg,
     ) -> bool {
+        if std::env::var("DISALLOW_PLACE_BREAK").is_ok() {
+            return false;
+        }
+
         if place_block.block == BlockId::AIR {
             // Can't place AIR anyway, use break block instead
             return false;
