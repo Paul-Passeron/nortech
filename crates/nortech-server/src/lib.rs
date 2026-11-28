@@ -499,14 +499,9 @@ pub fn run_server(
     let mut tick: u64 = 0;
     loop {
         let start = Instant::now();
-        loop {
-            match new_clients.try_recv() {
-                Ok(conn) => {
-                    let id = server.register_boxed_client(conn);
-                    eprintln!("[server] client {id:?} connected");
-                }
-                Err(_) => break,
-            }
+        while let Ok(conn) = new_clients.try_recv() {
+            let id = server.register_boxed_client(conn);
+            eprintln!("[server] client {id:?} connected");
         }
 
         server.tick();

@@ -5,7 +5,10 @@ use nortech_core::{
 };
 
 use super::targetted_block::TargetedBlockPlugin;
-use crate::{net::ClientConnectionRes, player::targetted_block::TargetedBlock};
+use crate::{
+    logging::Logger, net::ClientConnectionRes,
+    player::targetted_block::TargetedBlock,
+};
 
 pub struct PlaceBreakBlocksPlugin;
 
@@ -14,21 +17,19 @@ impl PlaceBreakBlocksPlugin {
         buttons: Res<ButtonInput<MouseButton>>,
         targeted_block: Res<TargetedBlock>,
         mut connection: ResMut<ClientConnectionRes>,
+        logger: Res<Logger>,
     ) {
         let Some(info) = targeted_block.0 else { return };
         if buttons.just_pressed(MouseButton::Left) {
-            let _ = connection
-                .0
-                .get()
-                .send(BreakBlockMsg { pos: info.block }.into());
+            let _ = connection.send(BreakBlockMsg { pos: info.block }, logger);
         } else if buttons.just_pressed(MouseButton::Right) {
             let pos_of_block_to_place = info.block.facing(info.face);
-            let _ = connection.0.get().send(
+            let _ = connection.send(
                 PlaceBlockMsg {
                     pos: pos_of_block_to_place,
                     block: BlockId::STONE,
-                }
-                .into(),
+                },
+                logger,
             );
         }
     }

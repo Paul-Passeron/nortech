@@ -18,7 +18,7 @@ pub struct NetworkConnection<Out, In> {
     _phantom: PhantomData<(Out, In)>,
 }
 
-impl<'de, Out: Send + Sync, In: Send + Sync> NetworkConnection<Out, In> {
+impl<Out: Send + Sync, In: Send + Sync> NetworkConnection<Out, In> {
     pub fn new(stream: TcpStream) -> Self {
         stream.set_nonblocking(true).unwrap();
         stream.set_nodelay(true).unwrap();

@@ -8,7 +8,9 @@ use nortech_core::{
     protocol::PlayerMoveMsg,
 };
 
-use crate::{net::ClientConnectionRes, player::Player, world::WorldRes};
+use crate::{
+    logging::Logger, net::ClientConnectionRes, player::Player, world::WorldRes,
+};
 
 pub const PLAYER_SPEED: f32 = 6.0;
 pub const PLAYER_FLY_SPEED: f32 = 6.0;
@@ -145,6 +147,7 @@ pub fn update_position(
     >,
     mut conn: ResMut<ClientConnectionRes>,
     world: Res<WorldRes>,
+    logger: Res<Logger>,
 ) {
     let dt = time.delta_secs();
     let (mode_mvt, gravity) = match player.1 {
@@ -161,8 +164,6 @@ pub fn update_position(
     );
     player.0.translation += actual_mvt;
     let (yaw, pitch, _) = player.0.rotation.to_euler(EulerRot::YXZ);
-    conn.0
-        .get()
-        .send(PlayerMoveMsg { pos: player.0.translation, yaw, pitch }.into())
+    conn.send(PlayerMoveMsg { pos: player.0.translation, yaw, pitch }, logger)
         .unwrap();
 }
