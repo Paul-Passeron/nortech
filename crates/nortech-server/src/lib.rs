@@ -276,31 +276,78 @@ impl Server {
         self.send(Target::HasChunk(chunk_pos), BlockChangedMsg { pos, block });
     }
 
-    pub fn handle_break_block(
+    pub fn handle_break_block_impl(
         &mut self,
         client: ClientId,
         break_block: BreakBlockMsg,
-    ) {
+    ) -> bool {
         let _ = client;
         let chunk_pos = break_block.pos.chunk();
         if !self.world.is_loaded(chunk_pos) {
             // Can't break a block in an unloaded chunk !
-            return;
+            return false;
         }
         let Some(player) = self.player_of_client(client) else {
             // Clients that have no players cannot place blocks
-            return;
+            return false;
         };
         let player_pos = self.player_state(player).pos;
         let block_center = break_block.pos.as_vec3() + Vec3::splat(0.5);
         if player_pos.distance(block_center) > self.max_player_reach {
             // The player couldn't reach the block
-            return;
+            return false;
         }
         // TODO: How to handle who can break which block with what: tools +
         // permissions, etc...
 
-        self.change_block(break_block.pos, BlockId::AIR);
+        true
+    }
+
+    pub fn handle_break_block(
+        &mut self,
+        client: ClientId,
+        break_block: BreakBlockMsg,
+    ) {
+        let broken = self.handle_break_block_impl(client, break_block);
+        let new_block = if broken {
+            BlockId::AIR
+        } else {
+            self.world.get_block_or_air(break_block.pos)
+        };
+        self.change_block(break_block.pos, new_block);
+    }
+
+    pub fn handle_place_block_impl(
+        &mut self,
+        client: ClientId,
+        place_block: PlaceBlockMsg,
+    ) -> bool {
+        if place_block.block == BlockId::AIR {
+            // Can't place AIR anyway, use break block instead
+            return false;
+        }
+        let chunk_pos = place_block.pos.chunk();
+        if !self.world.is_loaded(chunk_pos) {
+            // Can't break a block in an unloaded chunk !
+            return false;
+        }
+        let Some(player) = self.player_of_client(client) else {
+            // Clients that have no players cannot place blocks
+            return false;
+        };
+        let player_pos = self.player_state(player).pos;
+        let block_center = place_block.pos.as_vec3() + Vec3::splat(0.5);
+        if player_pos.distance(block_center) > self.max_player_reach {
+            // The player couldn't reach the block
+            return false;
+        }
+
+        if self.world.get_block_or_air(place_block.pos) != BlockId::AIR {
+            // Can't replace a block by another one
+            return false;
+        }
+
+        true
     }
 
     pub fn handle_place_block(
@@ -308,31 +355,13 @@ impl Server {
         client: ClientId,
         place_block: PlaceBlockMsg,
     ) {
-        if place_block.block == BlockId::AIR {
-            // Can't place AIR anyway, use break block instead
-            return;
-        }
-        let chunk_pos = place_block.pos.chunk();
-        if !self.world.is_loaded(chunk_pos) {
-            // Can't break a block in an unloaded chunk !
-            return;
-        }
-        let Some(player) = self.player_of_client(client) else {
-            // Clients that have no players cannot place blocks
-            return;
+        let placed = self.handle_place_block_impl(client, place_block);
+        let new_block = if placed {
+            place_block.block
+        } else {
+            self.world.get_block_or_air(place_block.pos)
         };
-        let player_pos = self.player_state(player).pos;
-        let block_center = place_block.pos.as_vec3() + Vec3::splat(0.5);
-        if player_pos.distance(block_center) > self.max_player_reach {
-            // The player couldn't reach the block
-            return;
-        }
-
-        if self.world.get_block_or_air(place_block.pos) != BlockId::AIR {
-            // Can't replace a block by another one
-            return;
-        }
-        self.change_block(place_block.pos, place_block.block);
+        self.change_block(place_block.pos, new_block);
     }
 
     pub fn handle_bye(&mut self, client: ClientId) {
