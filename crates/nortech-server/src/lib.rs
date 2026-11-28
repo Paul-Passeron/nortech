@@ -1,6 +1,6 @@
 use std::{
     collections::{BTreeMap, HashSet},
-    sync::mpsc::{Receiver, TryRecvError},
+    sync::mpsc::Receiver,
     thread,
     time::{Duration, Instant},
 };
@@ -505,8 +505,7 @@ pub fn run_server(
                     let id = server.register_boxed_client(conn);
                     eprintln!("[server] client {id:?} connected");
                 }
-                Err(TryRecvError::Empty) => break,
-                Err(TryRecvError::Disconnected) => (),
+                Err(_) => break,
             }
         }
 
