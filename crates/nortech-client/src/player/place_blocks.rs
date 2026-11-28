@@ -7,7 +7,7 @@ use nortech_core::{
 use super::targetted_block::TargetedBlockPlugin;
 use crate::{
     logging::Logger, net::ClientConnectionRes,
-    player::targetted_block::TargetedBlock,
+    player::targetted_block::TargetedBlock, world::WorldRes,
 };
 
 pub struct PlaceBreakBlocksPlugin;
@@ -16,23 +16,48 @@ impl PlaceBreakBlocksPlugin {
     fn break_and_place_blocks(
         buttons: Res<ButtonInput<MouseButton>>,
         targeted_block: Res<TargetedBlock>,
-        mut connection: ResMut<ClientConnectionRes>,
+        connection: ResMut<ClientConnectionRes>,
+        world: ResMut<WorldRes>,
         logger: Res<Logger>,
     ) {
         let Some(info) = targeted_block.0 else { return };
         if buttons.just_pressed(MouseButton::Left) {
-            let _ = connection.send(BreakBlockMsg { pos: info.block }, logger);
+            break_block(connection, world, logger, info);
         } else if buttons.just_pressed(MouseButton::Right) {
-            let pos_of_block_to_place = info.block.facing(info.face);
-            let _ = connection.send(
-                PlaceBlockMsg {
-                    pos: pos_of_block_to_place,
-                    block: BlockId::STONE,
-                },
-                logger,
-            );
+            place_block(connection, world, logger, info);
         }
     }
+}
+
+fn break_block(
+    mut connection: ResMut<ClientConnectionRes>,
+    mut world: ResMut<WorldRes>,
+    logger: Res<Logger>,
+    info: nortech_core::raycast::RaycastHitInfo,
+) {
+    // Client-side prediction: Break the block, and update later if the
+    // server isn't okay with it
+    world.world.set_block(info.block, BlockId::AIR);
+
+    let _ = connection.send(BreakBlockMsg { pos: info.block }, logger);
+}
+
+fn place_block(
+    mut connection: ResMut<ClientConnectionRes>,
+    mut world: ResMut<WorldRes>,
+    logger: Res<'_, Logger>,
+    info: nortech_core::raycast::RaycastHitInfo,
+) {
+    let pos_of_block_to_place = info.block.facing(info.face);
+
+    let msg =
+        PlaceBlockMsg { pos: pos_of_block_to_place, block: BlockId::STONE };
+
+    // Client-side prediction: Place the block, and update later
+    // if the server isn't okay with it
+    world.world.set_block(msg.pos, msg.block);
+
+    let _ = connection.send(msg, logger);
 }
 
 impl Plugin for PlaceBreakBlocksPlugin {
