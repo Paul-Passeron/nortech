@@ -65,16 +65,15 @@ impl<T: RegistryObject> Default for Registry<T> {
     }
 }
 
-#[derive(Default)]
 pub struct BlockRegistry(Registry<BlockDef>);
 
 impl BlockRegistry {
-    pub fn new() -> Self {
-        Self::default()
+    pub fn empty() -> Self {
+        Self(Registry::new())
     }
 
     pub fn insert(&mut self, value: BlockDef) -> Result<BlockId, BlockDef> {
-        Ok(BlockId(self.0.insert(value)? as u16))
+        Ok(BlockId(self.0.insert(value)? as u16 + 1))
     }
 
     pub fn get(&self, name: &str) -> Option<&BlockDef> {
@@ -82,10 +81,35 @@ impl BlockRegistry {
     }
 
     pub fn get_from_id(&self, id: BlockId) -> Option<&BlockDef> {
-        self.0.get_from_id(id.0 as u32)
+        self.0.get_from_id((id.0 - 1) as u32)
     }
 
     pub fn get_id(&self, name: &str) -> Option<BlockId> {
-        Some(BlockId(self.0.get_id(name)? as u16))
+        Some(BlockId((self.0.get_id(name)? + 1) as u16))
+    }
+}
+
+impl Default for BlockRegistry {
+    fn default() -> Self {
+        let mut this = Self::empty();
+        this.insert(BlockDef {
+            name: "dirt".to_owned(),
+            solid: true,
+            texture: 0,
+        })
+        .unwrap();
+        this.insert(BlockDef {
+            name: "stone".to_owned(),
+            solid: true,
+            texture: 1,
+        })
+        .unwrap();
+        this.insert(BlockDef {
+            name: "grass".to_owned(),
+            solid: true,
+            texture: 2,
+        })
+        .unwrap();
+        this
     }
 }
