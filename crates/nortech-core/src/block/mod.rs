@@ -19,10 +19,6 @@ pub struct BlockId(pub(crate) u16);
 impl BlockId {
     pub const AIR: Self = Self(0);
 
-    pub fn get_texture_id(&self) -> u32 {
-        u32::from(self.0)
-    }
-
     /// Whether entities collide with this block, according to `registry`.
     /// Blocks unknown to the registry are not solid.
     pub fn is_solid(self, registry: &BlockRegistry) -> bool {

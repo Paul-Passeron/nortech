@@ -258,7 +258,10 @@ impl Server {
         let cs = self.clients.get_mut(&client).unwrap();
         cs.phase = ClientPhase::Playing(player_id);
         let spawn = self.player_state(player_id).pos;
-        self.send(Target::Client(client), WelcomeMsg { player_id, spawn });
+        self.send(
+            Target::Client(client),
+            WelcomeMsg { player_id, spawn, registry: self.registry.clone() },
+        );
     }
 
     pub fn handle_player_move(

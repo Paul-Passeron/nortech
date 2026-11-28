@@ -7,6 +7,7 @@ use bevy::{
 use nortech_core::{ChunkPos, meshing::build_chunk_mesh};
 
 use crate::{
+    registry::BlockRegistryRes,
     render::mesh::{ChunkMaterial, chunk_material, mesh_data_to_bevy},
     sets::ClientSet,
     world::WorldRes,
@@ -27,8 +28,9 @@ impl ChunkRenderPlugin {
         commands: &mut Commands,
         meshes: &mut ResMut<Assets<Mesh>>,
         material: Handle<ChunkMaterial>,
+        registry: &Res<BlockRegistryRes>,
     ) {
-        let mesh_data = build_chunk_mesh(world, chunk_pos);
+        let mesh_data = build_chunk_mesh(world, registry.as_ref(), chunk_pos);
         if mesh_data.positions.is_empty() {
             return;
         }
@@ -77,6 +79,7 @@ impl ChunkRenderPlugin {
         mut world: ResMut<WorldRes>,
         chunk_material: Res<ChunkMaterialHandle>,
         query: Query<(Entity, &ChunkMesh)>,
+        registry: Res<BlockRegistryRes>,
     ) {
         if world.chunks_to_mesh.is_empty() {
             return;
@@ -108,6 +111,7 @@ impl ChunkRenderPlugin {
                 &mut commands,
                 &mut meshes,
                 chunk_material.0.clone(),
+                &registry,
             );
         }
     }

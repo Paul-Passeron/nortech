@@ -9,9 +9,10 @@ use crate::world::test::get_default_world;
 
 #[test]
 fn default_chunks_mesh() {
+    let registry = BlockRegistry::new();
     let default_world = get_default_world();
     for (pos, _) in default_world.chunks() {
-        let mesh_data = build_chunk_mesh(&default_world, pos);
+        let mesh_data = build_chunk_mesh(&default_world, &registry, pos);
         let bevy_mesh = mesh_data_to_bevy(&mesh_data);
         bevy_mesh.compressed_mesh(&MeshCompressionArgs::none()).ok().unwrap();
     }
@@ -19,10 +20,11 @@ fn default_chunks_mesh() {
 
 #[test]
 fn empty_chunk_has_no_triangles() {
+    let registry = BlockRegistry::new();
     let mut w = World::empty();
     let pos = ChunkPos::new(0, 0, 0);
     w.add_chunk_unchecked(pos, Chunk::empty());
-    let mesh = build_chunk_mesh(&w, pos);
+    let mesh = build_chunk_mesh(&w, &registry, pos);
     let mesh = mesh_data_to_bevy(&mesh);
     let vertices = mesh.count_vertices();
     let triangles = mesh.triangles().unwrap().count();
@@ -41,7 +43,7 @@ fn single_block_has_12_triangles() {
     let mut w = World::empty();
     let pos = ChunkPos::new(0, 0, 0);
     w.add_chunk_unchecked(pos, c);
-    let mesh = build_chunk_mesh(&w, pos);
+    let mesh = build_chunk_mesh(&w, &registry, pos);
     let mesh = mesh_data_to_bevy(&mesh);
     let triangles = mesh.triangles().unwrap().count();
     let vertices = mesh.count_vertices();
@@ -72,7 +74,7 @@ fn two_contiguous_blocks_have_20_triangles() {
         let mut w = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
         w.add_chunk_unchecked(pos, c);
-        let mesh = build_chunk_mesh(&w, pos);
+        let mesh = build_chunk_mesh(&w, &registry, pos);
         let mesh = mesh_data_to_bevy(&mesh);
         let triangles = mesh.triangles().unwrap().count();
         assert_eq!(triangles, 20);
@@ -92,7 +94,7 @@ fn two_non_contiguous_blocks_have_24_triangles() {
     let mut w = World::empty();
     let pos = ChunkPos::new(0, 0, 0);
     w.add_chunk_unchecked(pos, c);
-    let mesh = build_chunk_mesh(&w, pos);
+    let mesh = build_chunk_mesh(&w, &registry, pos);
     let mesh = mesh_data_to_bevy(&mesh);
     let triangles = mesh.triangles().unwrap().count();
     let vertices = mesh.count_vertices();
@@ -120,7 +122,7 @@ fn edges_have_all_their_triangles() {
         let mut w = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
         w.add_chunk_unchecked(pos, chunk);
-        let mesh = build_chunk_mesh(&w, pos);
+        let mesh = build_chunk_mesh(&w, &registry, pos);
         let mesh = mesh_data_to_bevy(&mesh);
         let triangles = mesh.triangles().unwrap().count();
         let vertices = mesh.count_vertices();

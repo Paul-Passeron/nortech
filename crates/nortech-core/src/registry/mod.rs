@@ -1,10 +1,12 @@
 use std::{collections::HashMap, hash::Hash};
 
+use serde::{Deserialize, Serialize};
+
 use crate::BlockId;
 
 // TOOD: When the game gets there, add more fields, like the hardness of
 // the block, or if it drops or not, ...
-#[derive(Debug, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BlockDef {
     pub name: String,
     pub solid: bool,
@@ -25,6 +27,7 @@ impl RegistryObject for BlockDef {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Registry<T: RegistryObject> {
     items: Vec<T>,
     name_to_id: HashMap<String, u32>,
@@ -68,6 +71,7 @@ impl<T: RegistryObject> Default for Registry<T> {
 
 /// Block registry. Air is always registered first, so its id is
 /// `BlockId::AIR`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BlockRegistry(Registry<BlockDef>);
 
 impl BlockRegistry {

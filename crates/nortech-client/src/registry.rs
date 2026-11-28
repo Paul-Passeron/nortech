@@ -3,8 +3,8 @@ use nortech_core::registry::BlockRegistry;
 
 pub struct RegistryPlugin;
 
-#[derive(Deref, Resource)]
-pub struct BlockRegistryRes(BlockRegistry);
+#[derive(Deref, DerefMut, Resource)]
+pub struct BlockRegistryRes(pub BlockRegistry);
 
 impl Plugin for RegistryPlugin {
     fn build(&self, app: &mut App) {
