@@ -89,27 +89,16 @@ impl BlockRegistry {
     }
 }
 
+fn regular_block(name: impl Into<String>, texture: u32) -> BlockDef {
+    BlockDef { name: name.into(), solid: true, texture }
+}
+
 impl Default for BlockRegistry {
     fn default() -> Self {
         let mut this = Self::empty();
-        this.insert(BlockDef {
-            name: "dirt".to_owned(),
-            solid: true,
-            texture: 0,
-        })
-        .unwrap();
-        this.insert(BlockDef {
-            name: "stone".to_owned(),
-            solid: true,
-            texture: 1,
-        })
-        .unwrap();
-        this.insert(BlockDef {
-            name: "grass".to_owned(),
-            solid: true,
-            texture: 2,
-        })
-        .unwrap();
+        this.insert(regular_block("dirt", 0)).unwrap();
+        this.insert(regular_block("stone", 1)).unwrap();
+        this.insert(regular_block("grass", 2)).unwrap();
         this
     }
 }
