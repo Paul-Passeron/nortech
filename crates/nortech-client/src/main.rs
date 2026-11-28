@@ -3,9 +3,11 @@ use bevy::{
     prelude::*,
     window::{CursorGrabMode, CursorOptions},
 };
+use clap::Parser;
 use nortech_core::player::PlayerId;
 
 use crate::{
+    cli::CliArgs,
     logging::{LoggingLevel, LoggingPlugin},
     net::NetPlugin,
     player::PlayerPlugin,
@@ -17,6 +19,7 @@ use crate::{
     world::WorldRes,
 };
 
+mod cli;
 mod loading;
 mod logging;
 mod net;
@@ -32,8 +35,9 @@ pub struct Welcomed {
 }
 
 fn main() {
-    let server_addr = std::env::args().nth(1);
-    let logging_level = match std::env::args().nth(2) {
+    let config = CliArgs::parse();
+
+    let logging_level = match config.log_level {
         Some(s) if s == "info" => LoggingLevel::Info,
         Some(s) if s == "warn" => LoggingLevel::Warn,
         Some(s) if s == "error" => LoggingLevel::Error,
@@ -43,6 +47,8 @@ fn main() {
         }
         None => LoggingLevel::default(),
     };
+
+    let server_addr = config.addr;
 
     App::new()
         .insert_resource(WorldRes::default())

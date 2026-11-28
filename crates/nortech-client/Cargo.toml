@@ -16,6 +16,7 @@ nortech-server.workspace = true
 glam.workspace = true
 
 bevy = { version = "0.20.1", features = ["bevy_dev_tools", "render_dev_tools"] }
+clap = { version = "4.6.10", features = ["derive"] }
 
 [features]
 dev = ["bevy/dynamic_linking"]
