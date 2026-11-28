@@ -1,4 +1,4 @@
-use crate::{BlockId, BlockPos, World};
+use crate::{BlockId, BlockPos, Chunk, LocalPos, World};
 
 #[track_caller]
 fn try_set_then_get(w: &mut World, pos: BlockPos, block: BlockId) {
@@ -106,4 +106,24 @@ fn removed_chunks_leave_store_and_loaded_set() {
     assert!(w.store().is_empty());
     assert_eq!(w.get_block(pos), None);
     assert!(!w.load_chunk(chunk_pos));
+}
+
+#[test]
+fn chunk_serde_roundtrip() {
+    let pattern = [BlockId::AIR, BlockId::DIRT, BlockId::STONE, BlockId::GRASS];
+    let chunk =
+        Chunk::from_function(|pos| pattern[pos.index() % pattern.len()]);
+
+    let bytes = bincode::serialize(&chunk).unwrap();
+    let decoded: Chunk = bincode::deserialize(&bytes).unwrap();
+
+    for pos in LocalPos::all() {
+        assert_eq!(decoded.get(pos), chunk.get(pos));
+    }
+}
+
+#[test]
+fn chunk_deserialize_rejects_wrong_block_count() {
+    let bytes = bincode::serialize(&vec![BlockId::DIRT; 3]).unwrap();
+    assert!(bincode::deserialize::<Chunk>(&bytes).is_err());
 }

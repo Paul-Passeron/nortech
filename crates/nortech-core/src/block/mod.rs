@@ -40,12 +40,15 @@ pub struct Chunk {
     blocks: Box<[BlockId; CHUNK_BLOCK_COUNT as usize]>,
 }
 
+// Serialized as a plain sequence of `BlockId`s. Deserialization goes through
+// a `Vec` so the (large) block array is built on the heap, like
+// `Chunk::empty`, rather than on the stack.
 impl Serialize for Chunk {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
     {
-        self.blocks.as_slice().serialize(serializer)
+        serializer.collect_seq(self.blocks.iter())
     }
 }
 
@@ -54,11 +57,15 @@ impl<'de> Deserialize<'de> for Chunk {
     where
         D: serde::Deserializer<'de>,
     {
-        const N: usize = CHUNK_BLOCK_COUNT as usize;
-        // TODO: try to deserialize into the Boxed array directly
-        let arr =
-            serde_arrays::deserialize::<'de, D, BlockId, N>(deserializer)?;
-        Ok(Chunk { blocks: Box::new(arr) })
+        let blocks = Vec::<BlockId>::deserialize(deserializer)?;
+        let len = blocks.len();
+        let blocks = blocks.into_boxed_slice().into_array().map_err(|_| {
+            serde::de::Error::invalid_length(
+                len,
+                &"exactly CHUNK_BLOCK_COUNT blocks",
+            )
+        })?;
+        Ok(Self { blocks })
     }
 }
 
