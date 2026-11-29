@@ -294,28 +294,38 @@ impl Server {
         self.send(Target::HasChunk(chunk_pos), BlockChangedMsg { pos, block });
     }
 
+    pub fn check_break_place(&self, pos: BlockPos, client: ClientId) -> bool {
+        if std::env::var("DISALLOW_PLACE_BREAK").is_ok() {
+            return false;
+        }
+        let chunk_pos = pos.chunk();
+
+        if !self.world.is_loaded(chunk_pos) {
+            // Can't break a block in an unloaded chunk !
+            return false;
+        }
+
+        let Some(player) = self.player_of_client(client) else {
+            // Clients that have no players cannot place blocks
+            return false;
+        };
+
+        let player_pos = self.player_state(player).pos;
+        let block_center = pos.as_vec3() + Vec3::splat(0.5);
+        if player_pos.distance(block_center) > self.max_player_reach {
+            // The player couldn't reach the block
+            return false;
+        }
+
+        true
+    }
+
     pub fn handle_break_block_impl(
         &mut self,
         client: ClientId,
         break_block: BreakBlockMsg,
     ) -> bool {
-        if std::env::var("DISALLOW_PLACE_BREAK").is_ok() {
-            return false;
-        }
-
-        let chunk_pos = break_block.pos.chunk();
-        if !self.world.is_loaded(chunk_pos) {
-            // Can't break a block in an unloaded chunk !
-            return false;
-        }
-        let Some(player) = self.player_of_client(client) else {
-            // Clients that have no players cannot place blocks
-            return false;
-        };
-        let player_pos = self.player_state(player).pos;
-        let block_center = break_block.pos.as_vec3() + Vec3::splat(0.5);
-        if player_pos.distance(block_center) > self.max_player_reach {
-            // The player couldn't reach the block
+        if !self.check_break_place(break_block.pos, client) {
             return false;
         }
         // TODO: How to handle who can break which block with what: tools +
@@ -343,27 +353,12 @@ impl Server {
         client: ClientId,
         place_block: PlaceBlockMsg,
     ) -> bool {
-        if std::env::var("DISALLOW_PLACE_BREAK").is_ok() {
+        if !self.check_break_place(place_block.pos, client) {
             return false;
         }
 
         if place_block.block == BlockId::AIR {
             // Can't place AIR anyway, use break block instead
-            return false;
-        }
-        let chunk_pos = place_block.pos.chunk();
-        if !self.world.is_loaded(chunk_pos) {
-            // Can't break a block in an unloaded chunk !
-            return false;
-        }
-        let Some(player) = self.player_of_client(client) else {
-            // Clients that have no players cannot place blocks
-            return false;
-        };
-        let player_pos = self.player_state(player).pos;
-        let block_center = place_block.pos.as_vec3() + Vec3::splat(0.5);
-        if player_pos.distance(block_center) > self.max_player_reach {
-            // The player couldn't reach the block
             return false;
         }
 
