@@ -10,8 +10,8 @@ fn get_chunk(
     flip_z: bool,
     registry: &BlockRegistry,
 ) -> BlockId {
-    let stone = registry.get_id("stone").unwrap();
-    let dirt = registry.get_id("dirt").unwrap();
+    let stone = registry.registry().get_id("stone").unwrap();
+    let dirt = registry.registry().get_id("dirt").unwrap();
     let x = if flip_x { CHUNK_SIZE as u32 - pos.x() } else { pos.x() };
     let y = pos.y();
     let z = if flip_z { CHUNK_SIZE as u32 - pos.z() } else { pos.z() };

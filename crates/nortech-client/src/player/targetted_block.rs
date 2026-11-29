@@ -87,7 +87,7 @@ mod test {
     /// One loaded chunk at the origin with a single stone block at `(5, 5, 5)`.
     fn world_with_block() -> WorldRes {
         let registry = BlockRegistry::default();
-        let stone = registry.get_id("stone").unwrap();
+        let stone = registry.registry().get_id("stone").unwrap();
         let target = BlockPos::new(5, 5, 5).local();
         let mut world = World::empty();
         world.add_chunk_unchecked(

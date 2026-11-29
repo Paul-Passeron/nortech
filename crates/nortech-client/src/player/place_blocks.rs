@@ -53,7 +53,7 @@ fn place_block(
     info: nortech_core::raycast::RaycastHitInfo,
 ) {
     let pos_of_block_to_place = info.block.facing(info.face);
-    let stone = registry.get_id("plank").unwrap();
+    let stone = registry.registry().get_id("plank").unwrap();
 
     let msg = PlaceBlockMsg { pos: pos_of_block_to_place, block: stone };
 

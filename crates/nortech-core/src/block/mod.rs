@@ -22,7 +22,7 @@ impl BlockId {
     /// Whether entities collide with this block, according to `registry`.
     /// Blocks unknown to the registry are not solid.
     pub fn is_solid(self, registry: &BlockRegistry) -> bool {
-        registry.get_from_id(self).is_some_and(|def| def.solid)
+        registry.registry().get_from_id(self).is_some_and(|def| def.solid)
     }
 }
 
