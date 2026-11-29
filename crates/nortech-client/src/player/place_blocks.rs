@@ -40,6 +40,7 @@ fn break_block(
     // Client-side prediction: Break the block, and update later if the
     // server isn't okay with it
     world.world.set_block(info.block, BlockId::AIR);
+    world.chunks_to_mesh.push(info.block.chunk());
 
     let _ = connection.send(BreakBlockMsg { pos: info.block }, logger);
 }
@@ -59,6 +60,7 @@ fn place_block(
     // Client-side prediction: Place the block, and update later
     // if the server isn't okay with it
     world.world.set_block(msg.pos, msg.block);
+    world.chunks_to_mesh.push(info.block.chunk());
 
     let _ = connection.send(msg, logger);
 }
