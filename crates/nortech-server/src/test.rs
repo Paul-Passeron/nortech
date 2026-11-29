@@ -1,4 +1,4 @@
-use std::assert_matches;
+use std::{assert_matches, collections::HashSet};
 
 use nortech_core::protocol::{
     BreakBlockMsg, HelloMsg, PlaceBlockMsg, PlayerMoveMsg,
