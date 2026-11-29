@@ -119,6 +119,13 @@ fn handle_block_changed(
     block_changed: BlockChangedMsg,
 ) {
     let chunk = block_changed.pos.chunk();
+
+    // If the client-side prediction was correct, we can just ignore that change
+    if let Some(current_block) = world.world.get_block(block_changed.pos)
+        && current_block == block_changed.block
+    {
+        return;
+    }
     world.world.set_block(block_changed.pos, block_changed.block);
     world.chunks_to_mesh.push(chunk);
 }
@@ -127,6 +134,7 @@ fn handle_chunk_unload(
     world: &mut ResMut<WorldRes>,
     chunk_unload: ChunkUnloadMsg,
 ) {
+    // TODO: Add neighbouring chunks to the remeshing queue
     world.world.unload_chunk(chunk_unload.pos);
 }
 
