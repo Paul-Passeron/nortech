@@ -17,7 +17,7 @@ use crate::{
         lighting::LightingPlugin, textures::BlockTexturesPlugin,
     },
     sets::ClientSetsPlugin,
-    world::WorldRes,
+    world::{WorldRes, prediction::PendingEdits},
 };
 
 mod cli;
@@ -54,6 +54,7 @@ fn main() {
 
     App::new()
         .insert_resource(WorldRes::default())
+        .init_resource::<PendingEdits>()
         .insert_resource(ClearColor(Color::srgb(0.4, 0.7, 1.0)))
         .add_plugins((
             DefaultPlugins,

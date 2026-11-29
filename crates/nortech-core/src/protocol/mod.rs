@@ -2,6 +2,7 @@ use std::fmt;
 
 use glam::Vec3;
 use macros::messages;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     BlockId, BlockPos, Chunk, ChunkPos, player::PlayerId,
@@ -31,11 +32,13 @@ messages! {
 
         #[derive(Copy, PartialEq, Eq)]
         BreakBlock(BreakBlockMsg) {
+            pub id: EditId,
             pub pos: BlockPos,
         },
 
         #[derive(Copy, PartialEq, Eq)]
         PlaceBlock(PlaceBlockMsg) {
+            pub id: EditId,
             pub pos: BlockPos,
             pub block: BlockId,
         },
@@ -64,11 +67,38 @@ messages! {
             pub pos: ChunkPos,
         },
 
+        /// A block changed because of something else than this client's own
+        /// edits (those are answered with `EditResult`).
         #[derive(Copy, PartialEq, Eq)]
         BlockChanged(BlockChangedMsg) {
             pub pos: BlockPos,
             pub block: BlockId,
         },
+
+        /// Answer to the client's `BreakBlock` / `PlaceBlock` with this `id`,
+        /// accepted or not: `block` is what is really at `pos` afterwards.
+        #[derive(Copy, PartialEq, Eq)]
+        EditResult(EditResultMsg) {
+            pub id: EditId,
+            pub pos: BlockPos,
+            pub block: BlockId,
+        },
+    }
+}
+
+/// Numbers a client's block edits, so that its predictions can be matched
+/// with the server's `EditResult`s. Only compared for equality, so wrapping
+/// around is fine.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize,
+)]
+pub struct EditId(pub u32);
+
+impl EditId {
+    /// The id following this one.
+    #[must_use]
+    pub const fn next(self) -> Self {
+        Self(self.0.wrapping_add(1))
     }
 }
 

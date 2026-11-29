@@ -12,8 +12,8 @@ use nortech_core::{
     player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{
         BlockChangedMsg, BreakBlockMsg, ChunkDataMsg, ChunkUnloadMsg,
-        ClientMsg, HelloMsg, PlaceBlockMsg, PlayerMoveMsg, ServerMsg,
-        WelcomeMsg,
+        ClientMsg, EditId, EditResultMsg, HelloMsg, PlaceBlockMsg,
+        PlayerMoveMsg, ServerMsg, WelcomeMsg,
         transport::{Connection, Disconnected},
     },
     registry::BlockRegistry,
@@ -56,6 +56,9 @@ pub enum Target {
     Client(ClientId),
     All,
     HasChunk(ChunkPos),
+    /// Every client that has the chunk, except one (usually the one that
+    /// caused the message, which gets its own answer).
+    HasChunkExcept(ChunkPos, ClientId),
 }
 
 pub struct Server {
@@ -288,6 +291,27 @@ impl Server {
         state.yaw = player_move.yaw;
     }
 
+    /// Finishes the edit `id` of `client` at `pos`: applies `new_block` if the
+    /// edit was accepted and tells the other clients that have the chunk,
+    /// then answers `client` with what is really at `pos`.
+    fn finish_edit(
+        &mut self,
+        client: ClientId,
+        id: EditId,
+        pos: BlockPos,
+        new_block: Option<BlockId>,
+    ) {
+        if let Some(block) = new_block {
+            self.world.set_block(pos, block);
+            self.send(
+                Target::HasChunkExcept(pos.chunk(), client),
+                BlockChangedMsg { pos, block },
+            );
+        }
+        let block = self.world.get_block_or_air(pos);
+        self.send(Target::Client(client), EditResultMsg { id, pos, block });
+    }
+
     pub fn change_block(&mut self, pos: BlockPos, block: BlockId) {
         let chunk_pos = pos.chunk();
         let _ = self.world.set_block(pos, block);
@@ -340,12 +364,12 @@ impl Server {
         break_block: BreakBlockMsg,
     ) {
         let broken = self.handle_break_block_impl(client, break_block);
-        let new_block = if broken {
-            BlockId::AIR
-        } else {
-            self.world.get_block_or_air(break_block.pos)
-        };
-        self.change_block(break_block.pos, new_block);
+        self.finish_edit(
+            client,
+            break_block.id,
+            break_block.pos,
+            broken.then_some(BlockId::AIR),
+        );
     }
 
     pub fn handle_place_block_impl(
@@ -376,12 +400,12 @@ impl Server {
         place_block: PlaceBlockMsg,
     ) {
         let placed = self.handle_place_block_impl(client, place_block);
-        let new_block = if placed {
-            place_block.block
-        } else {
-            self.world.get_block_or_air(place_block.pos)
-        };
-        self.change_block(place_block.pos, new_block);
+        self.finish_edit(
+            client,
+            place_block.id,
+            place_block.pos,
+            placed.then_some(place_block.block),
+        );
     }
 
     pub fn handle_bye(&mut self, client: ClientId) {
@@ -443,6 +467,12 @@ impl Server {
             Target::HasChunk(chunk_pos) => {
                 let clients = self.clients_with_chunk(chunk_pos);
                 for client in clients {
+                    self.send_to_client(msg.clone(), client);
+                }
+            }
+            Target::HasChunkExcept(chunk_pos, except) => {
+                let clients = self.clients_with_chunk(chunk_pos);
+                for client in clients.into_iter().filter(|&c| c != except) {
                     self.send_to_client(msg.clone(), client);
                 }
             }
@@ -651,5 +681,54 @@ mod test {
         );
     }
 
-    // TODO: Add more tests, too lazy for now
+    /// Server with two players at spawn, chunks streamed. Returns the server,
+    /// both clients and the solid block under the spawn.
+    fn two_players() -> (Server, ClientId, ClientId, BlockPos) {
+        let mut s = Server::default();
+        let a = s.register_client(DummyConnection);
+        let b = s.register_client(DummyConnection);
+        s.handle(a, HelloMsg { name: "A".into() }.into());
+        s.handle(b, HelloMsg { name: "B".into() }.into());
+        s.tick();
+        let pos = s.player_state(s.player_of_client(a).unwrap()).pos;
+        let feet = (pos - Vec3::Y * PLAYER_EYE_HEIGHT).floor().as_ivec3();
+        let ground = BlockPos::new(feet.x, feet.y - 1, feet.z);
+        assert_ne!(s.world.get_block_or_air(ground), BlockId::AIR);
+        (s, a, b, ground)
+    }
+
+    #[test]
+    fn accepted_edit_answers_sender_and_tells_others() {
+        let (mut s, a, _, ground) = two_players();
+        let id = EditId(7);
+        s.handle(a, BreakBlockMsg { id, pos: ground }.into());
+
+        assert_eq!(s.world.get_block_or_air(ground), BlockId::AIR);
+        let answer = EditResultMsg { id, pos: ground, block: BlockId::AIR };
+        assert!(s.outbox.iter().any(|(target, msg)| {
+            *target == Target::Client(a)
+                && matches!(msg, ServerMsg::EditResult(m) if *m == answer)
+        }));
+        let change = BlockChangedMsg { pos: ground, block: BlockId::AIR };
+        assert!(s.outbox.iter().any(|(target, msg)| {
+            *target == Target::HasChunkExcept(ground.chunk(), a)
+                && matches!(msg, ServerMsg::BlockChanged(m) if *m == change)
+        }));
+    }
+
+    #[test]
+    fn refused_edit_only_answers_sender() {
+        let (mut s, a, _, ground) = two_players();
+        let before = s.world.get_block_or_air(ground);
+        let id = EditId(3);
+        // The ground isn't air, so placing there is refused.
+        s.handle(a, PlaceBlockMsg { id, pos: ground, block: before }.into());
+
+        assert_eq!(s.world.get_block_or_air(ground), before);
+        let answer = EditResultMsg { id, pos: ground, block: before };
+        assert_eq!(s.outbox.len(), 1, "{:?}", s.outbox);
+        let (target, msg) = &s.outbox[0];
+        assert_eq!(*target, Target::Client(a));
+        assert!(matches!(msg, ServerMsg::EditResult(m) if *m == answer));
+    }
 }

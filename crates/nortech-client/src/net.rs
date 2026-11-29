@@ -2,15 +2,20 @@ use std::{net::TcpStream, thread::JoinHandle};
 
 use bevy::{platform::cell::SyncCell, prelude::*};
 use nortech_core::protocol::{
-    BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg, HelloMsg,
-    ServerMsg, WelcomeMsg,
+    BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg, EditResultMsg,
+    HelloMsg, ServerMsg, WelcomeMsg,
     channel::channel_pair,
     network::NetworkConnection,
     transport::{Connection, Disconnected},
 };
 use nortech_server::{Server, run_server, world_gen::noise_gen::NoiseGen};
 
-use crate::{Welcomed, logging::Logger, sets::ClientSet, world::WorldRes};
+use crate::{
+    Welcomed,
+    logging::Logger,
+    sets::ClientSet,
+    world::{WorldRes, prediction::PendingEdits},
+};
 
 pub struct NetPlugin {
     pub server_addr: Option<String>,
@@ -80,6 +85,7 @@ impl NetPlugin {
         mut commands: Commands,
         mut conn: ResMut<ClientConnectionRes>,
         mut world: ResMut<WorldRes>,
+        mut edits: ResMut<PendingEdits>,
         logger: Res<Logger>,
     ) {
         let conn = conn.0.get();
@@ -94,7 +100,7 @@ impl NetPlugin {
                             handle_welcome(&mut commands, welcome);
                         }
                         ServerMsg::ChunkData(chunk_data) => {
-                            handle_chunk_data(&mut world, chunk_data);
+                            handle_chunk_data(&mut world, &edits, chunk_data);
                         }
                         ServerMsg::ChunkUnload(chunk_unload) => {
                             handle_chunk_unload(&mut world, chunk_unload);
@@ -102,7 +108,15 @@ impl NetPlugin {
                         ServerMsg::BlockChanged(block_changed) => {
                             handle_block_changed(
                                 &mut world,
+                                &edits,
                                 block_changed,
+                            );
+                        }
+                        ServerMsg::EditResult(edit_result) => {
+                            handle_edit_result(
+                                &mut world,
+                                &mut edits,
+                                edit_result,
                                 &logger,
                             );
                         }
@@ -119,26 +133,27 @@ impl NetPlugin {
 }
 
 fn handle_block_changed(
-    world: &mut ResMut<WorldRes>,
+    world: &mut WorldRes,
+    edits: &PendingEdits,
     block_changed: BlockChangedMsg,
+) {
+    let BlockChangedMsg { pos, block } = block_changed;
+    if edits.server_changed(&mut world.world, pos, block) {
+        world.chunks_to_mesh.push(pos.chunk());
+    }
+}
+
+fn handle_edit_result(
+    world: &mut WorldRes,
+    edits: &mut PendingEdits,
+    edit_result: EditResultMsg,
     logger: &Logger,
 ) {
-    let chunk = block_changed.pos.chunk();
-
-    // If the client-side prediction was correct, we can just ignore that change
-    if let Some(current_block) = world.world.get_block(block_changed.pos)
-        && current_block == block_changed.block
-    {
-        logger.info(format!(
-            "Good client-side prediction at {:?}",
-            block_changed.pos
-        ));
-        return;
+    let EditResultMsg { id, pos, block } = edit_result;
+    if edits.answered(&mut world.world, id, pos, block) {
+        logger.warn(format!("Bad client-side prediction at {pos:?}"));
+        world.chunks_to_mesh.push(pos.chunk());
     }
-    logger
-        .warn(format!("Bad client-side prediction at {:?}", block_changed.pos));
-    world.world.set_block(block_changed.pos, block_changed.block);
-    world.chunks_to_mesh.push(chunk);
 }
 
 fn handle_chunk_unload(
@@ -149,8 +164,14 @@ fn handle_chunk_unload(
     world.world.unload_chunk(chunk_unload.pos);
 }
 
-fn handle_chunk_data(world: &mut ResMut<WorldRes>, chunk_data: ChunkDataMsg) {
+fn handle_chunk_data(
+    world: &mut WorldRes,
+    edits: &PendingEdits,
+    chunk_data: ChunkDataMsg,
+) {
     world.world.add_chunk_unchecked(chunk_data.pos, chunk_data.chunk);
+    // The snapshot may predate our pending edits in this chunk.
+    edits.reapply(&mut world.world, chunk_data.pos);
     world.chunks_to_mesh.push(chunk_data.pos);
 }
 
