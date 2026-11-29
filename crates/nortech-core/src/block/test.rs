@@ -14,49 +14,22 @@ fn set_then_get_returns_the_same_block() {
     let dirt = registry.get_id("dirt").unwrap();
     let stone = registry.get_id("stone").unwrap();
     let mut w = World::empty();
+
+    w.add_chunk(BlockPos::new(0, 0, 0).chunk(), Chunk::empty()).ok().unwrap();
     try_set_then_get(&mut w, BlockPos::new(0, 0, 0), dirt);
+
+    w.add_chunk(BlockPos::new(100, 30, 40).chunk(), Chunk::empty())
+        .ok()
+        .unwrap();
     try_set_then_get(&mut w, BlockPos::new(100, 30, 40), stone);
+
+    w.add_chunk(BlockPos::new(-1, 0, 0).chunk(), Chunk::empty()).ok().unwrap();
     try_set_then_get(&mut w, BlockPos::new(-1, 0, 0), dirt);
+
+    w.add_chunk(BlockPos::new(-10, -2, -4).chunk(), Chunk::empty())
+        .ok()
+        .unwrap();
     try_set_then_get(&mut w, BlockPos::new(-10, -2, -4), stone);
-}
-
-fn try_get_then_set_then_get_then_set(
-    w: &mut World,
-    pos: BlockPos,
-    block: BlockId,
-) {
-    assert_eq!(None, w.get_block(pos));
-    w.set_block(pos, block).unwrap();
-    assert_eq!(w.get_block(pos).unwrap(), block);
-    assert_eq!(None, w.set_block(pos, block));
-}
-
-#[test]
-fn set_creates_chunks() {
-    let registry = BlockRegistry::default();
-    let dirt = registry.get_id("dirt").unwrap();
-    let stone = registry.get_id("stone").unwrap();
-
-    try_get_then_set_then_get_then_set(
-        &mut World::empty(),
-        BlockPos::new(0, 0, 0),
-        dirt,
-    );
-    try_get_then_set_then_get_then_set(
-        &mut World::empty(),
-        BlockPos::new(100, 30, 40),
-        stone,
-    );
-    try_get_then_set_then_get_then_set(
-        &mut World::empty(),
-        BlockPos::new(-1, 0, 0),
-        dirt,
-    );
-    try_get_then_set_then_get_then_set(
-        &mut World::empty(),
-        BlockPos::new(-10, -2, -4),
-        stone,
-    );
 }
 
 #[test]
@@ -85,14 +58,16 @@ fn unloaded_chunks_keep_their_blocks() {
 
     let mut w = World::empty();
     let pos = BlockPos::new(3, 4, 5);
-    let chunk_pos = w.set_block(pos, stone).unwrap();
+    let chunk_pos = pos.chunk();
+    w.add_chunk(chunk_pos, Chunk::empty()).ok().unwrap();
+    w.set_block(pos, stone);
 
     assert!(w.unload_chunk(chunk_pos));
     assert!(!w.is_loaded(chunk_pos));
     assert_eq!(w.chunks().count(), 0);
     assert_eq!(w.get_block(pos), Some(stone));
 
-    assert_eq!(w.set_block(BlockPos::new(0, 0, 0), dirt), None);
+    assert_eq!(w.set_block(BlockPos::new(0, 0, 0), dirt), true);
     assert_eq!(w.get_block(pos), Some(stone));
 
     assert!(w.load_chunk(chunk_pos));
@@ -115,7 +90,9 @@ fn removed_chunks_leave_store_and_loaded_set() {
 
     let mut w = World::empty();
     let pos = BlockPos::new(0, 0, 0);
-    let chunk_pos = w.set_block(pos, dirt).unwrap();
+    let chunk_pos = pos.chunk();
+    w.add_chunk(chunk_pos, Chunk::empty()).ok().unwrap();
+    w.set_block(pos, dirt);
 
     assert!(w.remove_chunk(chunk_pos).is_some());
     assert!(!w.is_loaded(chunk_pos));

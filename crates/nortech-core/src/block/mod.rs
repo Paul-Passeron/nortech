@@ -188,11 +188,7 @@ impl World {
 
     /// Tries to set the block value at `pos` but only if its containing chunk
     /// has been generated (loaded or not).
-    pub fn set_block_in_generated_chunks(
-        &mut self,
-        pos: BlockPos,
-        block: BlockId,
-    ) -> bool {
+    pub fn set_block(&mut self, pos: BlockPos, block: BlockId) -> bool {
         let Some(chunk) = self.store.get_mut(pos.chunk()) else {
             return false;
         };
@@ -247,38 +243,6 @@ impl World {
         }
         self.add_chunk_unchecked(pos, chunk);
         Ok(())
-    }
-
-    /// Sets the block value at `pos`, creating a chunk with `chunk` and
-    /// returning the chunk position of the generated chunk.
-    pub fn set_block_with(
-        &mut self,
-        pos: BlockPos,
-        block: BlockId,
-        chunk: impl Fn(&Self, ChunkPos) -> Chunk,
-    ) -> Option<ChunkPos> {
-        // Try to set the block if its chunk is already generated
-        if self.set_block_in_generated_chunks(pos, block) {
-            return None;
-        }
-
-        // Otherwise, we create the chunk, set the block and register it into
-        // the world
-        let chunk_pos = pos.chunk();
-        let mut chunk = chunk(self, chunk_pos);
-        chunk.set(pos.local(), block);
-        self.add_chunk_unchecked(chunk_pos, chunk);
-        Some(chunk_pos)
-    }
-
-    /// Sets the block value at `pos`, creating an empty containing chunk before
-    /// if needed.
-    pub fn set_block(
-        &mut self,
-        pos: BlockPos,
-        block: BlockId,
-    ) -> Option<ChunkPos> {
-        self.set_block_with(pos, block, |_, _| Chunk::empty())
     }
 
     /// Marks the already generated chunk at `pos` as loaded. Returns `false`
