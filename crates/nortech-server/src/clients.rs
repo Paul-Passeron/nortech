@@ -1,12 +1,13 @@
 use std::collections::HashSet;
 
+use glam::Vec3;
 use nortech_core::{
     ChunkPos,
     player::PlayerId,
     protocol::{ClientMsg, ServerMsg, transport::Connection},
 };
 
-use crate::{PlayerState, Server};
+use crate::{Server, streaming::WantedChunks};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ClientId(pub u32);
@@ -22,6 +23,15 @@ pub enum ClientPhase {
 pub struct ClientState {
     pub phase: ClientPhase,
     pub sent_chunks: HashSet<ChunkPos>,
+    pub wanted_chunks: Option<WantedChunks>,
+}
+
+pub struct PlayerState {
+    pub name: String,
+    pub client: ClientId,
+    pub pos: Vec3,
+    pub yaw: f32,
+    pub pitch: f32,
 }
 
 impl Server {
@@ -85,6 +95,7 @@ impl Server {
         let state = ClientState {
             phase: ClientPhase::Connecting,
             sent_chunks: HashSet::new(),
+            wanted_chunks: None,
         };
         let client_id = ClientId(self.next_client_id);
         self.next_client_id += 1;
@@ -103,6 +114,8 @@ impl Server {
     pub fn disconnect_client(&mut self, client: ClientId) {
         if let Some(cs) = self.clients.get_mut(&client) {
             cs.phase = ClientPhase::Disconnected;
+            cs.wanted_chunks = None;
+            self.wanted_chunks_changed = true;
         }
     }
 }

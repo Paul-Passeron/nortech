@@ -10,4 +10,5 @@ pub mod meshing;
 pub mod player;
 pub mod protocol;
 pub mod registry;
+pub mod streaming;
 pub mod textures;
