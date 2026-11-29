@@ -1,14 +1,13 @@
 use std::collections::HashSet;
 
-use bevy::{
-    image::{ImageArrayLayout, ImageLoaderSettings, ImageSampler},
-    prelude::*,
-};
+use bevy::prelude::*;
 use nortech_core::{ChunkPos, meshing::build_chunk_mesh};
 
 use crate::{
-    registry::BlockRegistryRes,
-    render::mesh::{ChunkMaterial, chunk_material, mesh_data_to_bevy},
+    render::{
+        mesh::{ChunkMaterial, mesh_data_to_bevy},
+        textures::BlockTexturesRes,
+    },
     sets::ClientSet,
     world::WorldRes,
 };
@@ -18,8 +17,10 @@ pub struct ChunkRenderPlugin;
 #[derive(Component)]
 struct ChunkMesh(ChunkPos);
 
+/// Material for chunk meshes. Absent while the block texture array is being
+/// built, which pauses chunk meshing.
 #[derive(Resource)]
-struct ChunkMaterialHandle(Handle<ChunkMaterial>);
+pub(crate) struct ChunkMaterialHandle(pub Handle<ChunkMaterial>);
 
 impl ChunkRenderPlugin {
     fn setup_chunk_scene(
@@ -28,9 +29,9 @@ impl ChunkRenderPlugin {
         commands: &mut Commands,
         meshes: &mut ResMut<Assets<Mesh>>,
         material: Handle<ChunkMaterial>,
-        registry: &Res<BlockRegistryRes>,
+        textures: &Res<BlockTexturesRes>,
     ) {
-        let mesh_data = build_chunk_mesh(world, registry.as_ref(), chunk_pos);
+        let mesh_data = build_chunk_mesh(world, textures, chunk_pos);
         if mesh_data.positions.is_empty() {
             return;
         }
@@ -42,24 +43,6 @@ impl ChunkRenderPlugin {
             Transform::from_xyz(p.x() as f32, p.y() as f32, p.z() as f32),
             ChunkMesh(chunk_pos),
         ));
-    }
-
-    fn setup_chunk_material(
-        mut commands: Commands,
-        mut materials: ResMut<Assets<ChunkMaterial>>,
-        asset_server: Res<AssetServer>,
-    ) {
-        let array_texture = asset_server
-            .load_builder()
-            .with_settings(|settings: &mut ImageLoaderSettings| {
-                settings.array_layout =
-                    Some(ImageArrayLayout::GridCount { columns: 3, rows: 1 });
-
-                settings.sampler = ImageSampler::nearest();
-            })
-            .load("textures/blocks/atlas.png");
-        let handle = materials.add(chunk_material(array_texture));
-        commands.insert_resource(ChunkMaterialHandle(handle));
     }
 
     const fn neighbouring_chunks(chunk: ChunkPos) -> [ChunkPos; 6] {
@@ -79,7 +62,7 @@ impl ChunkRenderPlugin {
         mut world: ResMut<WorldRes>,
         chunk_material: Res<ChunkMaterialHandle>,
         query: Query<(Entity, &ChunkMesh)>,
-        registry: Res<BlockRegistryRes>,
+        textures: Res<BlockTexturesRes>,
     ) {
         if world.chunks_to_mesh.is_empty() {
             return;
@@ -111,7 +94,7 @@ impl ChunkRenderPlugin {
                 &mut commands,
                 &mut meshes,
                 chunk_material.0.clone(),
-                &registry,
+                &textures,
             );
         }
     }
@@ -120,10 +103,11 @@ impl ChunkRenderPlugin {
 impl Plugin for ChunkRenderPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(MaterialPlugin::<ChunkMaterial>::default())
-            .add_systems(Startup, Self::setup_chunk_material)
             .add_systems(
                 Update,
-                Self::update_chunk_meshes.in_set(ClientSet::Render),
+                Self::update_chunk_meshes
+                    .run_if(resource_exists::<ChunkMaterialHandle>)
+                    .in_set(ClientSet::Render),
             );
     }
 }

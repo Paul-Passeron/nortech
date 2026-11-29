@@ -1,5 +1,6 @@
 use crate::{
-    BlockId, BlockPos, ChunkPos, LocalPos, World, registry::BlockRegistry,
+    BlockId, BlockPos, ChunkPos, LocalPos, World,
+    textures::{BlockTextures, MISSING_TEXTURE_LAYER, TextureLookup},
 };
 
 pub struct MeshData {
@@ -48,17 +49,17 @@ impl Default for MeshData {
 
 pub fn build_chunk_mesh(
     world: &World,
-    registry: &BlockRegistry,
+    textures: &BlockTextures,
     chunk_pos: ChunkPos,
 ) -> MeshData {
     let mut mesh = MeshData::new();
     for pos in LocalPos::all() {
         let block_pos = chunk_pos + pos;
         let block = world.get_block_or_air(block_pos);
-        let Some(texture_id) =
-            registry.get_from_id(block).and_then(|def| def.texture)
-        else {
-            continue;
+        let texture_id = match textures.get(block) {
+            TextureLookup::Some(id) => id,
+            TextureLookup::None => continue,
+            TextureLookup::Missing => MISSING_TEXTURE_LAYER,
         };
 
         let (x, y, z) = (pos.x(), pos.y(), pos.z());
@@ -157,29 +158,57 @@ mod tests {
     #[test]
     fn empty_chunk_has_no_faces() {
         let registry = BlockRegistry::new();
+        let block_textures = BlockTextures::from_registry(&registry);
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
         world.add_chunk_unchecked(pos, Chunk::empty());
-        let mesh = build_chunk_mesh(&world, &registry, pos);
+        let mesh = build_chunk_mesh(&world, &block_textures, pos);
         assert_eq!(mesh.indices.len(), 0);
     }
 
     #[test]
-    fn unknown_block_is_not_rendered() {
+    fn unknown_block_uses_missing_texture() {
+        // Only air is registered, so dirt's id is unknown to this registry.
         let dirt = BlockRegistry::default().get_id("dirt").unwrap();
         let registry = BlockRegistry::new();
+        let block_textures = BlockTextures::from_registry(&registry);
 
+        let p = LocalPos::new(7, 7, 7);
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
-        world.add_chunk_unchecked(pos, Chunk::from_function(|_| dirt));
-        let mesh = build_chunk_mesh(&world, &registry, pos);
-        assert_eq!(mesh.indices.len(), 0);
+        world.add_chunk_unchecked(
+            pos,
+            Chunk::from_function(|q| if q == p { dirt } else { BlockId::AIR }),
+        );
+        let mesh = build_chunk_mesh(&world, &block_textures, pos);
+        assert_eq!(mesh.indices.len(), 12);
+        assert!(mesh.texture_ids.iter().all(|&t| t == MISSING_TEXTURE_LAYER));
+    }
+
+    #[test]
+    fn known_textures_skip_missing_layer() {
+        let registry = BlockRegistry::default();
+        let block_textures = BlockTextures::from_registry(&registry);
+        for name in ["dirt", "stone", "grass"] {
+            let id = registry.get_id(name).unwrap();
+            let TextureLookup::Some(layer) = block_textures.get(id) else {
+                panic!("{name} should have a texture");
+            };
+            assert_ne!(layer, MISSING_TEXTURE_LAYER);
+            let path = &block_textures.layer_paths()
+                [(layer - MISSING_TEXTURE_LAYER - 1) as usize];
+            assert_eq!(
+                Some(path),
+                registry.get(name).unwrap().texture.as_ref()
+            );
+        }
     }
 
     #[test]
     fn single_block_has_12_faces() {
         let registry = BlockRegistry::default();
         let dirt = registry.get_id("dirt").unwrap();
+        let block_textures = BlockTextures::from_registry(&registry);
 
         let p = LocalPos::new(7, 7, 7);
         let c =
@@ -191,7 +220,7 @@ mod tests {
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
         world.add_chunk_unchecked(pos, c);
-        let mesh = build_chunk_mesh(&world, &registry, pos);
+        let mesh = build_chunk_mesh(&world, &block_textures, pos);
         assert_eq!(mesh.indices.len(), 12);
     }
 
@@ -199,6 +228,7 @@ mod tests {
     fn two_contiguous_blocks_have_20_faces() {
         let registry = BlockRegistry::default();
         let dirt = registry.get_id("dirt").unwrap();
+        let block_textures = BlockTextures::from_registry(&registry);
 
         let p1 = LocalPos::new(7, 7, 7);
         let p2 = LocalPos::new(7, 8, 7);
@@ -208,7 +238,7 @@ mod tests {
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
         world.add_chunk_unchecked(pos, c);
-        let mesh = build_chunk_mesh(&world, &registry, pos);
+        let mesh = build_chunk_mesh(&world, &block_textures, pos);
         assert_eq!(mesh.indices.len(), 20);
     }
 
@@ -216,6 +246,7 @@ mod tests {
     fn two_non_contiguous_blocks_have_24_faces() {
         let registry = BlockRegistry::default();
         let dirt = registry.get_id("dirt").unwrap();
+        let block_textures = BlockTextures::from_registry(&registry);
 
         let p1 = LocalPos::new(7, 7, 7);
         let p2 = LocalPos::new(7, 9, 7);
@@ -225,7 +256,7 @@ mod tests {
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
         world.add_chunk_unchecked(pos, c);
-        let mesh = build_chunk_mesh(&world, &registry, pos);
+        let mesh = build_chunk_mesh(&world, &block_textures, pos);
         assert_eq!(mesh.indices.len(), 24);
     }
 
@@ -233,6 +264,7 @@ mod tests {
     fn edges_have_faces() {
         let registry = BlockRegistry::default();
         let dirt = registry.get_id("dirt").unwrap();
+        let block_textures = BlockTextures::from_registry(&registry);
 
         for pos in LocalPos::all() {
             if pos.x() != 0 && pos.y() != 0 && pos.z() != 0 {
@@ -244,7 +276,7 @@ mod tests {
             let mut world = World::empty();
             let pos = ChunkPos::new(0, 0, 0);
             world.add_chunk_unchecked(pos, chunk);
-            let mesh = build_chunk_mesh(&world, &registry, pos);
+            let mesh = build_chunk_mesh(&world, &block_textures, pos);
             assert_eq!(mesh.indices.len(), 12);
         }
     }
@@ -252,6 +284,7 @@ mod tests {
     fn single_block_mesh() -> MeshData {
         let registry = BlockRegistry::default();
         let dirt = registry.get_id("dirt").unwrap();
+        let block_textures = BlockTextures::from_registry(&registry);
 
         let p = LocalPos::new(7, 7, 7);
         let chunk =
@@ -263,7 +296,7 @@ mod tests {
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
         world.add_chunk_unchecked(pos, chunk);
-        build_chunk_mesh(&world, &registry, pos)
+        build_chunk_mesh(&world, &block_textures, pos)
     }
 
     fn sub(a: [u32; 3], b: [u32; 3]) -> [i64; 3] {
