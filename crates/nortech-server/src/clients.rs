@@ -1,0 +1,118 @@
+use std::collections::HashSet;
+
+use nortech_core::{
+    ChunkPos,
+    player::PlayerId,
+    protocol::{ClientMsg, ServerMsg, transport::Connection},
+};
+
+use crate::{PlayerState, Server};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ClientId(pub u32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClientPhase {
+    Connecting,
+    Playing(PlayerId),
+    Disconnected,
+}
+
+#[derive(Debug, Clone)]
+pub struct ClientState {
+    pub phase: ClientPhase,
+    pub sent_chunks: HashSet<ChunkPos>,
+}
+
+impl Server {
+    pub fn players(&self) -> Vec<PlayerId> {
+        self.clients
+            .keys()
+            .copied()
+            .filter_map(|client| self.player_of_client(client))
+            .collect()
+    }
+
+    pub fn clients(&self) -> Vec<ClientId> {
+        self.players().into_iter().map(|p| self.client_of_player(p)).collect()
+    }
+
+    pub fn clients_with_chunk(&self, chunk_pos: ChunkPos) -> Vec<ClientId> {
+        self.players()
+            .into_iter()
+            .map(|p| self.client_of_player(p))
+            .filter(|client| {
+                self.client_state(*client).sent_chunks.contains(&chunk_pos)
+            })
+            .collect::<Vec<_>>()
+    }
+
+    pub fn client_count(&self) -> usize {
+        self.clients
+            .values()
+            .filter(|state| state.phase != ClientPhase::Disconnected)
+            .count()
+    }
+
+    pub fn client_state(&self, client: ClientId) -> &ClientState {
+        &self.clients[&client]
+    }
+
+    pub fn client_of_player(&self, player: PlayerId) -> ClientId {
+        self.player_state(player).client
+    }
+
+    pub fn player_of_client(&self, client: ClientId) -> Option<PlayerId> {
+        self.client_state(client).phase.player()
+    }
+
+    pub fn add_player(&mut self, client: ClientId, name: String) -> PlayerId {
+        let pos = self.spawn_position();
+        let state = PlayerState { name, client, pos, yaw: 0.0, pitch: 0.0 };
+        let player_id = PlayerId(self.next_player_id);
+        self.next_player_id += 1;
+        self.players.insert(player_id, state);
+        player_id
+    }
+
+    pub fn player_state(&self, player: PlayerId) -> &PlayerState {
+        &self.players[&player]
+    }
+
+    pub fn register_boxed_client(
+        &mut self,
+        connection: Box<dyn Connection<ServerMsg, ClientMsg>>,
+    ) -> ClientId {
+        let state = ClientState {
+            phase: ClientPhase::Connecting,
+            sent_chunks: HashSet::new(),
+        };
+        let client_id = ClientId(self.next_client_id);
+        self.next_client_id += 1;
+        self.clients.insert(client_id, state);
+        self.connections.insert(client_id, connection);
+        client_id
+    }
+
+    pub fn register_client<C: Connection<ServerMsg, ClientMsg> + 'static>(
+        &mut self,
+        connection: C,
+    ) -> ClientId {
+        self.register_boxed_client(Box::new(connection))
+    }
+
+    pub fn disconnect_client(&mut self, client: ClientId) {
+        if let Some(cs) = self.clients.get_mut(&client) {
+            cs.phase = ClientPhase::Disconnected;
+        }
+    }
+}
+
+impl ClientPhase {
+    pub const fn player(self) -> Option<PlayerId> {
+        match self {
+            Self::Disconnected | Self::Connecting => None,
+            Self::Playing(player_id) => Some(player_id),
+        }
+    }
+}
