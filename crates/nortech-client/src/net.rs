@@ -100,7 +100,11 @@ impl NetPlugin {
                             handle_chunk_unload(&mut world, chunk_unload);
                         }
                         ServerMsg::BlockChanged(block_changed) => {
-                            handle_block_changed(&mut world, block_changed);
+                            handle_block_changed(
+                                &mut world,
+                                block_changed,
+                                &logger,
+                            );
                         }
                     }
                 }
@@ -117,6 +121,7 @@ impl NetPlugin {
 fn handle_block_changed(
     world: &mut ResMut<WorldRes>,
     block_changed: BlockChangedMsg,
+    logger: &Logger,
 ) {
     let chunk = block_changed.pos.chunk();
 
@@ -124,8 +129,14 @@ fn handle_block_changed(
     if let Some(current_block) = world.world.get_block(block_changed.pos)
         && current_block == block_changed.block
     {
+        logger.info(format!(
+            "Good client-side prediction at {:?}",
+            block_changed.pos
+        ));
         return;
     }
+    logger
+        .warn(format!("Bad client-side prediction at {:?}", block_changed.pos));
     world.world.set_block(block_changed.pos, block_changed.block);
     world.chunks_to_mesh.push(chunk);
 }
