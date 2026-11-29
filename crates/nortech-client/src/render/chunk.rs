@@ -20,7 +20,7 @@ struct ChunkMesh(ChunkPos);
 /// Material for chunk meshes. Absent while the block texture array is being
 /// built, which pauses chunk meshing.
 #[derive(Resource)]
-pub(crate) struct ChunkMaterialHandle(pub Handle<ChunkMaterial>);
+pub struct ChunkMaterialHandle(pub Handle<ChunkMaterial>);
 
 impl ChunkRenderPlugin {
     fn setup_chunk_scene(

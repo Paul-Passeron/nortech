@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::BlockId;
 
-fn default_solid() -> bool {
+const fn default_solid() -> bool {
     true
 }
 
@@ -103,9 +103,9 @@ impl TryFrom<Vec<BlockDef>> for BlockRegistry {
     }
 }
 
-impl Into<Vec<BlockDef>> for BlockRegistry {
-    fn into(self) -> Vec<BlockDef> {
-        self.0.items
+impl From<BlockRegistry> for Vec<BlockDef> {
+    fn from(val: BlockRegistry) -> Self {
+        val.0.items
     }
 }
 
@@ -137,7 +137,7 @@ impl BlockRegistry {
         self.0.get_id(name).map(|id| BlockId(id as u16))
     }
 
-    pub fn get_all_blocks<'a>(&'a self) -> impl Iterator<Item = BlockId> + 'a {
+    pub fn get_all_blocks(&self) -> impl Iterator<Item = BlockId> + '_ {
         let max_id =
             u16::try_from(self.0.items.len()).expect("Too many blocks");
         (0..max_id).map(BlockId)

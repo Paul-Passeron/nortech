@@ -89,8 +89,7 @@ impl Server {
             world: World::empty(),
             generator: Box::new(generator),
 
-            // TODO: get that from an asset file maybe ?
-            registry: registry_from_ron_file(&PathBuf::from(concat!(
+            registry: registry_from_ron_file(PathBuf::from(concat!(
                 env!("CARGO_MANIFEST_DIR"),
                 "/assets/block_registry.ron"
             )))
@@ -414,7 +413,7 @@ impl Server {
             ClientMsg::PlaceBlock(place_block_msg) => {
                 self.handle_place_block(client, place_block_msg);
             }
-            ClientMsg::Bye => self.handle_bye(client),
+            ClientMsg::Bye(_) => self.handle_bye(client),
         }
     }
 

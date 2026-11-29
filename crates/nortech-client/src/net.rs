@@ -39,31 +39,25 @@ impl ClientConnectionRes {
     }
 }
 
-#[allow(unused)]
-#[derive(Resource)]
-pub struct IntegratedServer(Option<JoinHandle<Server>>);
-
 impl NetPlugin {
     fn connect(
         mut commands: Commands,
         addr: Res<ServerAddr>,
         logger: Res<Logger>,
     ) {
-        let (mut conn, integrated): (BoxedConnection, _) =
-            if let Some(addr) = &addr.0 {
-                let stream = TcpStream::connect(addr).unwrap_or_else(|err| {
-                    panic!("could not connect to server at {addr}: {err}")
-                });
-                logger.info(format!("[client] connected to {addr}"));
-                (Box::new(NetworkConnection::new(stream)), None)
-            } else {
-                let (for_client, handle) = Self::start_integrated_server();
-                (Box::new(for_client), Some(handle))
-            };
+        let (mut conn, _): (BoxedConnection, _) = if let Some(addr) = &addr.0 {
+            let stream = TcpStream::connect(addr).unwrap_or_else(|err| {
+                panic!("could not connect to server at {addr}: {err}")
+            });
+            logger.info(format!("[client] connected to {addr}"));
+            (Box::new(NetworkConnection::new(stream)), None)
+        } else {
+            let (for_client, handle) = Self::start_integrated_server();
+            (Box::new(for_client), Some(handle))
+        };
         conn.send(HelloMsg { name: "PaulPPP".into() }.into())
             .expect("server just accepted the connection");
         commands.insert_resource(ClientConnectionRes(SyncCell::new(conn)));
-        commands.insert_resource(IntegratedServer(integrated));
     }
 
     fn start_integrated_server()

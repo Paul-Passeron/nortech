@@ -21,7 +21,6 @@ use crate::{
 };
 
 mod cli;
-mod loading;
 mod logging;
 mod net;
 mod player;

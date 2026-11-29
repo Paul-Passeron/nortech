@@ -27,8 +27,8 @@ pub struct CameraSensitivity(Vec2);
 #[derive(Component, Default, PartialEq, Eq, Clone, Copy)]
 #[allow(unused)]
 pub enum MovementMode {
-    #[default]
     Fly,
+    #[default]
     Walk,
 }
 
