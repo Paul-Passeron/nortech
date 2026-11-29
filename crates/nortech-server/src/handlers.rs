@@ -67,7 +67,7 @@ impl Server {
     }
 
     fn handle_break_block_impl(
-        &mut self,
+        &self,
         client: ClientId,
         break_block: BreakBlockMsg,
     ) -> bool {
@@ -95,7 +95,7 @@ impl Server {
     }
 
     fn handle_place_block_impl(
-        &mut self,
+        &self,
         client: ClientId,
         place_block: PlaceBlockMsg,
     ) -> bool {

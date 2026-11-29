@@ -43,12 +43,11 @@ impl Server {
     }
 
     pub fn clients(&self) -> impl Iterator<Item = ClientId> + '_ {
-        self.players().into_iter().map(|p| self.client_of_player(p))
+        self.players().map(|p| self.client_of_player(p))
     }
 
     pub fn clients_with_chunk(&self, chunk_pos: ChunkPos) -> Vec<ClientId> {
         self.players()
-            .into_iter()
             .map(|p| self.client_of_player(p))
             .filter(|client| {
                 self.client_state(*client).sent_chunks.contains(&chunk_pos)

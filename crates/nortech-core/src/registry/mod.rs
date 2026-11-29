@@ -209,7 +209,7 @@ impl BlockRegistry {
         this
     }
 
-    pub fn registry(&self) -> &Registry<BlockDef> {
+    pub const fn registry(&self) -> &Registry<BlockDef> {
         &self.0
     }
 
