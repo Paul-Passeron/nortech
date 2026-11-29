@@ -37,13 +37,12 @@ impl Superflat {
     pub fn stack(
         mut self,
         block: Option<impl Into<String> + Clone>,
-        height: usize,
+        count: usize,
     ) -> Self {
-        let mut air: usize = (CHUNK_SIZE - 1) as usize;
-        while air > 0 && self.slice[air].is_none() {
-            air -= 1;
-        }
-        for i in air..height.min(CHUNK_SIZE as usize) {
+        let start =
+            self.slice.iter().rposition(Option::is_some).map_or(0, |y| y + 1);
+        let end = (start + count).min(CHUNK_SIZE as usize);
+        for i in start..end {
             self.set(block.clone(), i);
         }
         self
