@@ -6,6 +6,23 @@ use nortech_core::{
 
 use crate::world_gen::WorldGen;
 
+const BASE_HEIGHT: i32 = 8;
+
+const DETAIL_AMPLITUDE: f64 = 3.0;
+const DETAIL_SCALE: f64 = 1.0 / 13.0;
+
+const TERRAIN_AMPLITUDE: f64 = 20.0;
+const TERRAIN_SCALE: f64 = 1.0 / 97.0;
+
+const DIRT_DEPTH: i32 = 3;
+
+const GRASS_SCALE: f64 = 1.0 / 9.70;
+const GRASS_THRESHOLD: f64 = 0.2;
+
+const COLUMN_COUNT: usize = (CHUNK_SIZE * CHUNK_SIZE) as usize;
+
+const IRON_ORE_SCALE: f64 = 1.0 / 5.0;
+
 /// Iron ore spawns in stone with `MIN_IRON_ORE_SPAWN <= y <
 /// MAX_IRON_ORE_SPAWN`.
 const MAX_IRON_ORE_SPAWN: i32 = -10;
@@ -63,18 +80,6 @@ impl NoiseGen {
         ore > IRON_ORE_THRESHOLD
     }
 }
-
-const BASE_HEIGHT: i32 = 8;
-const TERRAIN_AMPLITUDE: f64 = 20.0;
-const TERRAIN_SCALE: f64 = 1.0 / 97.0;
-const GRASS_SCALE: f64 = 1.0 / 9.70;
-const IRON_ORE_SCALE: f64 = 1.0 / 9.70;
-const DETAIL_AMPLITUDE: f64 = 3.0;
-const DETAIL_SCALE: f64 = 1.0 / 13.0;
-const DIRT_DEPTH: i32 = 3;
-const GRASS_THRESHOLD: f64 = 0.2;
-
-const COLUMN_COUNT: usize = (CHUNK_SIZE * CHUNK_SIZE) as usize;
 
 const fn column_index(x: u32, z: u32) -> usize {
     (x + z * CHUNK_SIZE as u32) as usize
