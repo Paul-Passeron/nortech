@@ -39,7 +39,7 @@ fn empty_chunk_has_no_triangles() {
 #[test]
 fn single_block_has_12_triangles() {
     let registry = BlockRegistry::default();
-    let dirt = registry.get_id("dirt").unwrap();
+    let dirt = registry.registry().get_id("dirt").unwrap();
     let textures = BlockTextures::from_registry(&registry);
 
     let p = LocalPos::new(7, 7, 7);
@@ -61,7 +61,7 @@ fn single_block_has_12_triangles() {
 #[test]
 fn two_contiguous_blocks_have_20_triangles() {
     let registry = BlockRegistry::default();
-    let dirt = registry.get_id("dirt").unwrap();
+    let dirt = registry.registry().get_id("dirt").unwrap();
     let textures = BlockTextures::from_registry(&registry);
 
     let poses = [
@@ -90,7 +90,7 @@ fn two_contiguous_blocks_have_20_triangles() {
 #[test]
 fn two_non_contiguous_blocks_have_24_triangles() {
     let registry = BlockRegistry::default();
-    let dirt = registry.get_id("dirt").unwrap();
+    let dirt = registry.registry().get_id("dirt").unwrap();
     let textures = BlockTextures::from_registry(&registry);
 
     let p1 = LocalPos::new(7, 7, 7);
@@ -114,7 +114,7 @@ fn two_non_contiguous_blocks_have_24_triangles() {
 #[test]
 fn edges_have_all_their_triangles() {
     let registry = BlockRegistry::default();
-    let dirt = registry.get_id("dirt").unwrap();
+    let dirt = registry.registry().get_id("dirt").unwrap();
     let textures = BlockTextures::from_registry(&registry);
 
     for pos in LocalPos::all() {

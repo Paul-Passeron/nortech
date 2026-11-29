@@ -204,25 +204,13 @@ impl BlockRegistry {
     pub fn new() -> Self {
         let mut this = Self(Registry::new());
         let air = BlockDef { name: "air".into(), solid: false, texture: None };
-        let id = this.insert(air).unwrap();
+        let id = this.0.insert(air).unwrap();
         debug_assert_eq!(id, BlockId::AIR);
         this
     }
 
-    pub fn insert(&mut self, value: BlockDef) -> Result<BlockId, BlockDef> {
-        self.0.insert(value)
-    }
-
-    pub fn get(&self, name: &str) -> Option<&BlockDef> {
-        self.0.get(name)
-    }
-
-    pub fn get_from_id(&self, id: BlockId) -> Option<&BlockDef> {
-        self.0.get_from_id(id)
-    }
-
-    pub fn get_id(&self, name: &str) -> Option<BlockId> {
-        self.0.get_id(name)
+    pub fn registry(&self) -> &Registry<BlockDef> {
+        &self.0
     }
 
     /// Every block id, air included, in id order.
@@ -246,10 +234,14 @@ fn regular_block(
 impl Default for BlockRegistry {
     fn default() -> Self {
         let mut this = Self::new();
-        this.insert(regular_block("dirt", "textures/blocks/dirt.png")).unwrap();
-        this.insert(regular_block("stone", "textures/blocks/stone.png"))
+        this.0
+            .insert(regular_block("dirt", "textures/blocks/dirt.png"))
             .unwrap();
-        this.insert(regular_block("grass", "textures/blocks/grass.png"))
+        this.0
+            .insert(regular_block("stone", "textures/blocks/stone.png"))
+            .unwrap();
+        this.0
+            .insert(regular_block("grass", "textures/blocks/grass.png"))
             .unwrap();
         this
     }
@@ -266,18 +258,18 @@ mod test {
             registry.iter().map(|(_, def)| def.name.as_str()).collect();
         assert_eq!(names, ["air", "dirt", "stone", "grass"]);
         for (id, def) in registry.iter() {
-            assert_eq!(registry.get_id(&def.name), Some(id));
-            assert_eq!(registry.get_from_id(id), Some(def));
+            assert_eq!(registry.0.get_id(&def.name), Some(id));
+            assert_eq!(registry.0.get_from_id(id), Some(def));
         }
-        assert_eq!(registry.get_id("air"), Some(BlockId::AIR));
+        assert_eq!(registry.0.get_id("air"), Some(BlockId::AIR));
     }
 
     #[test]
     fn duplicate_names_are_refused() {
         let mut registry = BlockRegistry::new();
         let stone = regular_block("stone", "a.png");
-        assert!(registry.insert(stone.clone()).is_ok());
-        assert_eq!(registry.insert(stone.clone()), Err(stone.clone()));
+        assert!(registry.0.insert(stone.clone()).is_ok());
+        assert_eq!(registry.0.insert(stone.clone()), Err(stone.clone()));
 
         let err = BlockRegistry::try_from(vec![stone.clone(), stone]);
         assert_eq!(err, Err(DuplicateName("stone".into())));
@@ -308,7 +300,7 @@ mod test {
     #[test]
     fn unknown_names_and_ids() {
         let registry = BlockRegistry::default();
-        assert_eq!(registry.get_id("nope"), None);
-        assert_eq!(registry.get_from_id(BlockId(999)), None);
+        assert_eq!(registry.0.get_id("nope"), None);
+        assert_eq!(registry.0.get_from_id(BlockId(999)), None);
     }
 }
