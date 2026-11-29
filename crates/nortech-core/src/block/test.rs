@@ -67,7 +67,7 @@ fn unloaded_chunks_keep_their_blocks() {
     assert_eq!(w.chunks().count(), 0);
     assert_eq!(w.get_block(pos), Some(stone));
 
-    assert_eq!(w.set_block(BlockPos::new(0, 0, 0), dirt), true);
+    assert!(w.set_block(BlockPos::new(0, 0, 0), dirt));
     assert_eq!(w.get_block(pos), Some(stone));
 
     assert!(w.load_chunk(chunk_pos));

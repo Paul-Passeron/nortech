@@ -89,7 +89,7 @@ impl Server {
             world: World::empty(),
             generator: Box::new(generator),
 
-            registry: registry_from_ron_file(&PathBuf::from(concat!(
+            registry: registry_from_ron_file(PathBuf::from(concat!(
                 env!("CARGO_MANIFEST_DIR"),
                 "/assets/block_registry.ron"
             )))

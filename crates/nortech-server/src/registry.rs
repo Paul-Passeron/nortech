@@ -12,8 +12,8 @@ pub enum RegistryError {
 pub fn registry_from_ron_file(
     path: impl AsRef<Path>,
 ) -> Result<BlockRegistry, RegistryError> {
-    let s = read_to_string(path).map_err(|err| RegistryError::Io(err))?;
+    let s = read_to_string(path).map_err(RegistryError::Io)?;
     let options = ron::Options::default()
         .with_default_extension(Extensions::IMPLICIT_SOME);
-    options.from_str(&s).map_err(|err| RegistryError::Parse(err))
+    options.from_str(&s).map_err(RegistryError::Parse)
 }

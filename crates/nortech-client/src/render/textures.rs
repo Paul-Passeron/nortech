@@ -86,7 +86,7 @@ fn build_texture_array(
 
     let mut data = Vec::new();
     for (handle, layer) in pending.0.iter().zip(&layers) {
-        let path = handle.path().map(ToString::to_string).unwrap_or_default();
+        let path = handle.path().map_or_default(ToString::to_string);
         let image = match layer {
             Some(image)
                 if image.size() == size
