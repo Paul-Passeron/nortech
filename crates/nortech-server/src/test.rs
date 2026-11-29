@@ -63,6 +63,27 @@ fn moving_away_unloads_sent_chunks() {
 }
 
 #[test]
+fn idle_player_gets_nothing_once_streamed() {
+    let mut s = Server {
+        player_chunk_load_count: 64,
+        chunks_per_tick: 16,
+        ..Server::default()
+    };
+    let c = s.register_client(DummyConnection);
+    s.handle(c, HelloMsg { name: "A".into() }.into());
+
+    // 64 chunks at 16 per tick.
+    for _ in 0..4 {
+        s.tick();
+    }
+    assert_eq!(s.client_state(c).sent_chunks.len(), 64);
+    assert!(s.client_state(c).wanted_chunks.as_ref().unwrap().complete);
+
+    s.load_and_unload_chunks_around_players();
+    assert!(s.outbox.is_empty());
+}
+
+#[test]
 fn player_spawns_on_top_of_terrain() {
     let mut s = Server::default();
     let c = s.register_client(DummyConnection);

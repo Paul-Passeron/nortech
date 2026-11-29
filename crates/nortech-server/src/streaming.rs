@@ -1,131 +1,138 @@
 use std::collections::HashSet;
 
 use nortech_core::{
-    BlockPos, CHUNK_SIZE, ChunkPos,
+    BlockPos, ChunkPos,
     player::PlayerId,
     protocol::{ChunkDataMsg, ChunkUnloadMsg},
+    streaming::closest_chunks,
 };
 
-use crate::{Server, Target};
+use crate::{Server, Target, clients::ClientId};
+
+/// The chunks a client should have, computed for one block position of its
+/// player.
+#[derive(Debug, Clone)]
+pub struct WantedChunks {
+    pub around: BlockPos,
+    pub chunks: Vec<ChunkPos>,
+    pub complete: bool,
+}
 
 impl Server {
-    pub fn get_generated_chunks_around_player(
-        &mut self,
-        player: PlayerId,
-        load: bool,
-    ) -> Vec<ChunkPos> {
-        let position = self.player_state(player).pos.floor().as_ivec3();
-        let position = BlockPos::new(position.x, position.y, position.z);
-        let center = position.chunk();
+    /// Loads the chunks players want, unloads the others, and streams them
+    /// to the clients. Players that haven't changed block and have all their
+    /// chunks cost nothing.
+    pub fn load_and_unload_chunks_around_players(&mut self) {
+        let players: Vec<PlayerId> = self.players().collect();
 
-        let mut cube_radius: i32 = 0;
-        while usize::try_from(2 * cube_radius + 1).unwrap().pow(3)
-            < self.player_chunk_load_count as usize
-        {
-            cube_radius += 1;
+        let mut changed = std::mem::take(&mut self.wanted_chunks_changed);
+        for &player in &players {
+            changed |= self.update_wanted_chunks(player);
         }
-        let search_radius =
-            3.0_f32.sqrt().mul_add(cube_radius as f32 + 0.5, 0.5).ceil() as i32;
-
-        let player = [
-            2 * i64::from(position.x()) + 1,
-            2 * i64::from(position.y()) + 1,
-            2 * i64::from(position.z()) + 1,
-        ];
-        let squared_distance_to_player = |chunk: ChunkPos| {
-            let origin = chunk.origin();
-            let chunk_center = [
-                2 * i64::from(origin.x()) + i64::from(CHUNK_SIZE),
-                2 * i64::from(origin.y()) + i64::from(CHUNK_SIZE),
-                2 * i64::from(origin.z()) + i64::from(CHUNK_SIZE),
-            ];
-            (0..3).map(|i| (chunk_center[i] - player[i]).pow(2)).sum::<i64>()
-        };
-
-        let mut candidates = Vec::new();
-        for dx in -search_radius..=search_radius {
-            for dy in -search_radius..=search_radius {
-                for dz in -search_radius..=search_radius {
-                    candidates.push(ChunkPos::new(
-                        center.x() + dx,
-                        center.y() + dy,
-                        center.z() + dz,
-                    ));
-                }
-            }
+        if changed {
+            self.load_wanted_chunks();
         }
 
-        candidates.sort_by_key(|&chunk| squared_distance_to_player(chunk));
-        let it =
-            candidates.into_iter().take(self.player_chunk_load_count as usize);
-        if load {
-            for p in it.clone() {
-                if !self.world.load_chunk(p) {
-                    let c = self.generator.generate_chunk(p, &self.registry);
-                    self.world.add_chunk_unchecked(p, c);
-                }
-            }
+        for player in players {
+            self.send_wanted_chunks(self.client_of_player(player));
         }
-        it.collect()
     }
 
-    pub fn send_chunks_around_player(&mut self, player: PlayerId) {
+    /// Recomputes the chunks `player` wants if they moved to another block.
+    /// Returns whether they did.
+    fn update_wanted_chunks(&mut self, player: PlayerId) -> bool {
+        let pos = self.player_state(player).pos.floor().as_ivec3();
+        let pos = BlockPos::new(pos.x, pos.y, pos.z);
+        let count = self.player_chunk_load_count as usize;
         let client = self.client_of_player(player);
-        let chunks = self.get_generated_chunks_around_player(player, true);
+        let state = self.clients.get_mut(&client).unwrap();
 
-        let wanted: HashSet<ChunkPos> = chunks.iter().copied().collect();
-        let to_unload: Vec<ChunkPos> = self
-            .client_state(client)
-            .sent_chunks
-            .difference(&wanted)
-            .copied()
+        if state.wanted_chunks.as_ref().is_some_and(|w| w.around == pos) {
+            return false;
+        }
+        state.wanted_chunks = Some(WantedChunks {
+            around: pos,
+            chunks: closest_chunks(pos, count),
+            complete: false,
+        });
+        true
+    }
+
+    /// Loads (generating it if needed) every chunk a player wants, and
+    /// unloads every other chunk.
+    fn load_wanted_chunks(&mut self) {
+        let wanted: HashSet<ChunkPos> = self
+            .clients()
+            .filter_map(|client| {
+                self.client_state(client).wanted_chunks.as_ref()
+            })
+            .flat_map(|wanted| wanted.chunks.iter().copied())
             .collect();
+
+        let to_unload: Vec<ChunkPos> = self
+            .world
+            .chunks()
+            .map(|(pos, _)| pos)
+            .filter(|pos| !wanted.contains(pos))
+            .collect();
+        for pos in to_unload {
+            self.world.unload_chunk(pos);
+        }
+
+        for pos in wanted {
+            if !self.world.load_chunk(pos) {
+                let chunk = self.generator.generate_chunk(pos, &self.registry);
+                self.world.add_chunk_unchecked(pos, chunk);
+            }
+        }
+    }
+
+    /// Tells `client` to unload the chunks it no longer wants, and sends it
+    /// up to `chunks_per_tick` of the ones it is missing, closest first.
+    fn send_wanted_chunks(&mut self, client: ClientId) {
+        let state = self.client_state(client);
+        let Some(wanted) = &state.wanted_chunks else {
+            return;
+        };
+        if wanted.complete {
+            return;
+        }
+
+        let wanted_set: HashSet<ChunkPos> =
+            wanted.chunks.iter().copied().collect();
+        let to_unload: Vec<ChunkPos> =
+            state.sent_chunks.difference(&wanted_set).copied().collect();
+        let missing: Vec<ChunkPos> = wanted
+            .chunks
+            .iter()
+            .copied()
+            .filter(|pos| !state.sent_chunks.contains(pos))
+            .collect();
+
         for pos in to_unload {
             self.send(Target::Client(client), ChunkUnloadMsg { pos });
             self.clients.get_mut(&client).unwrap().sent_chunks.remove(&pos);
         }
 
-        let player_chunks = self.client_state(client).sent_chunks.clone();
-        let mut count = 0;
-        for pos in chunks {
-            if player_chunks.contains(&pos) {
-                continue;
+        let mut sent = 0;
+        for &pos in &missing {
+            if sent == self.chunks_per_tick as usize {
+                break;
             }
             let Some(chunk) = self.world.store().get(pos) else {
                 continue;
             };
-            if count < self.chunks_per_tick {
-                count += 1;
-                self.send(
-                    Target::Client(client),
-                    ChunkDataMsg { pos, chunk: chunk.clone() },
-                );
-                self.clients.get_mut(&client).unwrap().sent_chunks.insert(pos);
-            }
+            let msg = ChunkDataMsg { pos, chunk: chunk.clone() };
+            self.send(Target::Client(client), msg);
+            self.clients.get_mut(&client).unwrap().sent_chunks.insert(pos);
+            sent += 1;
         }
-    }
 
-    pub fn load_and_unload_chunks_around_players(&mut self) {
-        let mut wanted = HashSet::new();
-        for player in self.players().collect::<Vec<_>>() {
-            for c in self.get_generated_chunks_around_player(player, false) {
-                wanted.insert(c);
+        if sent == missing.len() {
+            let state = self.clients.get_mut(&client).unwrap();
+            if let Some(wanted) = &mut state.wanted_chunks {
+                wanted.complete = true;
             }
-        }
-        let loaded_chunks: HashSet<_> =
-            self.world.chunks().map(|(p, _)| p).collect();
-        for chunk in loaded_chunks.difference(&wanted) {
-            self.world.unload_chunk(*chunk);
-        }
-        for chunk in wanted {
-            if !self.world.load_chunk(chunk) {
-                let generated =
-                    self.generator.generate_chunk(chunk, &self.registry);
-                self.world.add_chunk_unchecked(chunk, generated);
-            }
-        }
-        for player in self.players().collect::<Vec<_>>() {
-            self.send_chunks_around_player(player);
         }
     }
 }

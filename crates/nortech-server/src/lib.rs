@@ -15,7 +15,7 @@ use nortech_core::{
 };
 
 use crate::{
-    clients::{ClientId, ClientState},
+    clients::{ClientId, ClientState, PlayerState},
     registry::registry_from_ron_file,
     world_gen::{WorldGen, noise_gen::NoiseGen},
 };
@@ -29,14 +29,6 @@ pub mod world_gen;
 
 #[cfg(test)]
 mod test;
-
-pub struct PlayerState {
-    pub name: String,
-    pub client: ClientId,
-    pub pos: Vec3,
-    pub yaw: f32,
-    pub pitch: f32,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Target {
@@ -52,6 +44,9 @@ pub struct Server {
     // World
     world: World,
     generator: Box<dyn WorldGen>,
+    /// Set when the chunks players want changed outside of streaming (a
+    /// client left), so the loaded chunks must be recomputed.
+    wanted_chunks_changed: bool,
 
     registry: BlockRegistry,
 
@@ -78,6 +73,7 @@ impl Server {
         Self {
             world: World::empty(),
             generator: Box::new(generator),
+            wanted_chunks_changed: false,
 
             registry: registry_from_ron_file(PathBuf::from(concat!(
                 env!("CARGO_MANIFEST_DIR"),
