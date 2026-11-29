@@ -7,7 +7,7 @@ use crate::{
     player::{
         movement::{
             BodyStateComponent, MovementMode, change_movement_mode,
-            update_look, update_position,
+            send_player_move, update_look, update_position,
         },
         place_blocks::PlaceBreakBlocksPlugin,
         targetted_block::TargetedBlockPlugin,
@@ -66,6 +66,7 @@ impl Plugin for PlayerPlugin {
                     .chain()
                     .in_set(ClientSet::Input),
             )
+            .add_systems(Update, send_player_move.in_set(ClientSet::Send))
             .add_observer(Self::get_welcomed);
     }
 }

@@ -146,9 +146,7 @@ pub fn update_position(
         (&mut Transform, &MovementMode, &mut BodyStateComponent),
         With<Player>,
     >,
-    mut conn: ResMut<ClientConnectionRes>,
     world: Res<WorldRes>,
-    logger: Res<Logger>,
     registry: Res<BlockRegistryRes>,
 ) {
     let dt = time.delta_secs();
@@ -165,7 +163,20 @@ pub fn update_position(
         PlayerInput::new(mvt, jump),
     );
     player.0.translation += actual_mvt;
-    let (yaw, pitch, _) = player.0.rotation.to_euler(EulerRot::YXZ);
-    let _ = conn
-        .send(PlayerMoveMsg { pos: player.0.translation, yaw, pitch }, logger);
+}
+
+/// Tells the server where the player is, but only when the position or the
+/// look direction changed since the last message.
+pub fn send_player_move(
+    player: Single<&Transform, With<Player>>,
+    mut conn: ResMut<ClientConnectionRes>,
+    logger: Res<Logger>,
+    mut last_sent: Local<Option<PlayerMoveMsg>>,
+) {
+    let (yaw, pitch, _) = player.rotation.to_euler(EulerRot::YXZ);
+    let msg = PlayerMoveMsg { pos: player.translation, yaw, pitch };
+    if *last_sent != Some(msg) {
+        *last_sent = Some(msg);
+        let _ = conn.send(msg, logger);
+    }
 }
