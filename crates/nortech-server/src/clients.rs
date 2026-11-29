@@ -25,16 +25,15 @@ pub struct ClientState {
 }
 
 impl Server {
-    pub fn players(&self) -> Vec<PlayerId> {
+    pub fn players(&self) -> impl Iterator<Item = PlayerId> + '_ {
         self.clients
             .keys()
             .copied()
             .filter_map(|client| self.player_of_client(client))
-            .collect()
     }
 
-    pub fn clients(&self) -> Vec<ClientId> {
-        self.players().into_iter().map(|p| self.client_of_player(p)).collect()
+    pub fn clients(&self) -> impl Iterator<Item = ClientId> + '_ {
+        self.players().into_iter().map(|p| self.client_of_player(p))
     }
 
     pub fn clients_with_chunk(&self, chunk_pos: ChunkPos) -> Vec<ClientId> {

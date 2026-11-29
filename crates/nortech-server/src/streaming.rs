@@ -107,7 +107,7 @@ impl Server {
 
     pub fn load_and_unload_chunks_around_players(&mut self) {
         let mut wanted = HashSet::new();
-        for player in self.players() {
+        for player in self.players().collect::<Vec<_>>() {
             for c in self.get_generated_chunks_around_player(player, false) {
                 wanted.insert(c);
             }
@@ -124,7 +124,7 @@ impl Server {
                 self.world.add_chunk_unchecked(chunk, generated);
             }
         }
-        for player in self.players() {
+        for player in self.players().collect::<Vec<_>>() {
             self.send_chunks_around_player(player);
         }
     }

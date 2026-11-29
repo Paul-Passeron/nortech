@@ -44,7 +44,7 @@ impl Server {
         match target {
             Target::Client(client) => self.send_to_client(msg, client),
             Target::All => {
-                for client in self.clients() {
+                for client in self.clients().collect::<Vec<_>>() {
                     self.send_to_client(msg.clone(), client);
                 }
             }
