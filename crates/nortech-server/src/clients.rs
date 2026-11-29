@@ -25,6 +25,27 @@ pub struct ClientState {
 }
 
 impl Server {
+    pub fn clients(&self) -> Vec<ClientId> {
+        self.players().into_iter().map(|p| self.client_of_player(p)).collect()
+    }
+
+    pub fn clients_with_chunk(&self, chunk_pos: ChunkPos) -> Vec<ClientId> {
+        self.players()
+            .into_iter()
+            .map(|p| self.client_of_player(p))
+            .filter(|client| {
+                self.client_state(*client).sent_chunks.contains(&chunk_pos)
+            })
+            .collect::<Vec<_>>()
+    }
+
+    pub fn client_count(&self) -> usize {
+        self.clients
+            .values()
+            .filter(|state| state.phase != ClientPhase::Disconnected)
+            .count()
+    }
+
     pub fn register_boxed_client(
         &mut self,
         connection: Box<dyn Connection<ServerMsg, ClientMsg>>,
@@ -50,6 +71,15 @@ impl Server {
     pub fn disconnect_client(&mut self, client: ClientId) {
         if let Some(cs) = self.clients.get_mut(&client) {
             cs.phase = ClientPhase::Disconnected;
+        }
+    }
+}
+
+impl ClientPhase {
+    pub const fn player(self) -> Option<PlayerId> {
+        match self {
+            Self::Disconnected | Self::Connecting => None,
+            Self::Playing(player_id) => Some(player_id),
         }
     }
 }

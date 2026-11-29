@@ -1,8 +1,11 @@
 use std::{assert_matches, collections::HashSet};
 
-use nortech_core::protocol::{
-    BreakBlockMsg, HelloMsg, PlaceBlockMsg, PlayerMoveMsg,
-    transport::Disconnected,
+use nortech_core::{
+    BlockId, BlockPos,
+    protocol::{
+        BlockChangedMsg, BreakBlockMsg, EditId, EditResultMsg, HelloMsg,
+        PlaceBlockMsg, PlayerMoveMsg, transport::Disconnected,
+    },
 };
 
 use super::*;
