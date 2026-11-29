@@ -2,4 +2,5 @@
     (name: "dirt", texture: "textures/blocks/dirt.png"),
     (name: "stone", texture: "textures/blocks/stone.png"),
     (name: "grass", texture: "textures/blocks/grass.png"),
+    (name: "plank", texture: "textures/blocks/plank.png"),
 ]
