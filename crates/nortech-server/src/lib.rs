@@ -413,7 +413,7 @@ impl Server {
             ClientMsg::PlaceBlock(place_block_msg) => {
                 self.handle_place_block(client, place_block_msg);
             }
-            ClientMsg::Bye => self.handle_bye(client),
+            ClientMsg::Bye(_) => self.handle_bye(client),
         }
     }
 
