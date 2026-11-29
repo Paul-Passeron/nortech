@@ -20,28 +20,14 @@ use nortech_core::{
 };
 
 use crate::{
+    clients::{ClientId, ClientPhase, ClientState},
     registry::registry_from_ron_file,
     world_gen::{WorldGen, noise_gen::NoiseGen},
 };
 
+pub mod clients;
 pub mod registry;
 pub mod world_gen;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub struct ClientId(u32);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ClientPhase {
-    Connecting,
-    Playing(PlayerId),
-    Disconnected,
-}
-
-#[derive(Debug, Clone)]
-pub struct ClientState {
-    phase: ClientPhase,
-    sent_chunks: HashSet<ChunkPos>,
-}
 
 pub struct PlayerState {
     pub name: String,
@@ -110,28 +96,6 @@ impl Server {
             // calculates from the center of the block.
             max_player_reach: 6.0,
         }
-    }
-
-    pub fn register_boxed_client(
-        &mut self,
-        connection: Box<dyn Connection<ServerMsg, ClientMsg>>,
-    ) -> ClientId {
-        let state = ClientState {
-            phase: ClientPhase::Connecting,
-            sent_chunks: HashSet::new(),
-        };
-        let client_id = ClientId(self.next_client_id);
-        self.next_client_id += 1;
-        self.clients.insert(client_id, state);
-        self.connections.insert(client_id, connection);
-        client_id
-    }
-
-    pub fn register_client<C: Connection<ServerMsg, ClientMsg> + 'static>(
-        &mut self,
-        connection: C,
-    ) -> ClientId {
-        self.register_boxed_client(Box::new(connection))
     }
 
     pub fn player_state(&self, player: PlayerId) -> &PlayerState {
@@ -406,12 +370,6 @@ impl Server {
             place_block.pos,
             placed.then_some(place_block.block),
         );
-    }
-
-    pub fn handle_bye(&mut self, client: ClientId) {
-        if let Some(cs) = self.clients.get_mut(&client) {
-            cs.phase = ClientPhase::Disconnected;
-        }
     }
 
     pub fn handle_connecting(&mut self, client: ClientId, msg: ClientMsg) {
