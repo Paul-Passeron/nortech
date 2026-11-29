@@ -2,7 +2,8 @@ use std::{net::TcpStream, thread::JoinHandle};
 
 use bevy::{platform::cell::SyncCell, prelude::*};
 use nortech_core::protocol::{
-    ClientMsg, HelloMsg, ServerMsg,
+    BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg, HelloMsg,
+    ServerMsg, WelcomeMsg,
     channel::channel_pair,
     network::NetworkConnection,
     transport::{Connection, Disconnected},
@@ -89,30 +90,21 @@ impl NetPlugin {
                         "[client] received message from server: {msg:?}"
                     ));
                     match msg {
-                        ServerMsg::Welcome(welcome_msg) => {
-                            commands.trigger(Welcomed {
-                                player_id: welcome_msg.player_id,
-                                spawn: welcome_msg.spawn,
-                                registry: welcome_msg.registry,
-                            });
+                        ServerMsg::Welcome(welcome) => {
+                            handle_welcome(&mut commands, welcome);
                         }
-                        ServerMsg::ChunkData(chunk_data_msg) => {
-                            world.world.add_chunk_unchecked(
-                                chunk_data_msg.pos,
-                                chunk_data_msg.chunk,
+                        ServerMsg::ChunkData(chunk_data) => {
+                            handle_chunk_data(&mut world, chunk_data);
+                        }
+                        ServerMsg::ChunkUnload(chunk_unload) => {
+                            handle_chunk_unload(&mut world, chunk_unload);
+                        }
+                        ServerMsg::BlockChanged(block_changed) => {
+                            handle_block_changed(
+                                &mut world,
+                                block_changed,
+                                &logger,
                             );
-                            world.chunks_to_mesh.push(chunk_data_msg.pos);
-                        }
-                        ServerMsg::ChunkUnload(chunk_unload_msg) => {
-                            world.world.unload_chunk(chunk_unload_msg.pos);
-                        }
-                        ServerMsg::BlockChanged(block_changed_msg) => {
-                            let chunk = block_changed_msg.pos.chunk();
-                            world.world.set_block(
-                                block_changed_msg.pos,
-                                block_changed_msg.block,
-                            );
-                            world.chunks_to_mesh.push(chunk);
                         }
                     }
                 }
@@ -124,6 +116,50 @@ impl NetPlugin {
             }
         }
     }
+}
+
+fn handle_block_changed(
+    world: &mut ResMut<WorldRes>,
+    block_changed: BlockChangedMsg,
+    logger: &Logger,
+) {
+    let chunk = block_changed.pos.chunk();
+
+    // If the client-side prediction was correct, we can just ignore that change
+    if let Some(current_block) = world.world.get_block(block_changed.pos)
+        && current_block == block_changed.block
+    {
+        logger.info(format!(
+            "Good client-side prediction at {:?}",
+            block_changed.pos
+        ));
+        return;
+    }
+    logger
+        .warn(format!("Bad client-side prediction at {:?}", block_changed.pos));
+    world.world.set_block(block_changed.pos, block_changed.block);
+    world.chunks_to_mesh.push(chunk);
+}
+
+fn handle_chunk_unload(
+    world: &mut ResMut<WorldRes>,
+    chunk_unload: ChunkUnloadMsg,
+) {
+    // TODO: Add neighbouring chunks to the remeshing queue
+    world.world.unload_chunk(chunk_unload.pos);
+}
+
+fn handle_chunk_data(world: &mut ResMut<WorldRes>, chunk_data: ChunkDataMsg) {
+    world.world.add_chunk_unchecked(chunk_data.pos, chunk_data.chunk);
+    world.chunks_to_mesh.push(chunk_data.pos);
+}
+
+fn handle_welcome(commands: &mut Commands, welcome: WelcomeMsg) {
+    commands.trigger(Welcomed {
+        player_id: welcome.player_id,
+        spawn: welcome.spawn,
+        registry: welcome.registry,
+    });
 }
 
 impl Plugin for NetPlugin {
