@@ -99,42 +99,9 @@ impl Server {
         }
     }
 
-    pub fn player_state(&self, player: PlayerId) -> &PlayerState {
-        &self.players[&player]
-    }
-
-    pub fn client_state(&self, client: ClientId) -> &ClientState {
-        &self.clients[&client]
-    }
-
-    pub fn client_of_player(&self, player: PlayerId) -> ClientId {
-        self.player_state(player).client
-    }
-
-    pub fn player_of_client(&self, client: ClientId) -> Option<PlayerId> {
-        self.client_state(client).phase.player()
-    }
-
-    pub fn add_player(&mut self, client: ClientId, name: String) -> PlayerId {
-        let pos = self.spawn_position();
-        let state = PlayerState { name, client, pos, yaw: 0.0, pitch: 0.0 };
-        let player_id = PlayerId(self.next_player_id);
-        self.next_player_id += 1;
-        self.players.insert(player_id, state);
-        player_id
-    }
-
     pub fn spawn_position(&self) -> Vec3 {
         let surface = self.generator.surface_height(0, 0);
         Vec3::new(0.5, surface as f32 + 1.0 + PLAYER_EYE_HEIGHT, 0.5)
-    }
-
-    fn players(&self) -> Vec<PlayerId> {
-        self.clients
-            .keys()
-            .copied()
-            .filter_map(|client| self.player_of_client(client))
-            .collect()
     }
 
     pub fn tick(&mut self) {

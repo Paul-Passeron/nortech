@@ -6,7 +6,7 @@ use nortech_core::{
     protocol::{ClientMsg, ServerMsg, transport::Connection},
 };
 
-use crate::Server;
+use crate::{PlayerState, Server};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ClientId(pub u32);
@@ -25,6 +25,14 @@ pub struct ClientState {
 }
 
 impl Server {
+    pub fn players(&self) -> Vec<PlayerId> {
+        self.clients
+            .keys()
+            .copied()
+            .filter_map(|client| self.player_of_client(client))
+            .collect()
+    }
+
     pub fn clients(&self) -> Vec<ClientId> {
         self.players().into_iter().map(|p| self.client_of_player(p)).collect()
     }
@@ -44,6 +52,31 @@ impl Server {
             .values()
             .filter(|state| state.phase != ClientPhase::Disconnected)
             .count()
+    }
+
+    pub fn client_state(&self, client: ClientId) -> &ClientState {
+        &self.clients[&client]
+    }
+
+    pub fn client_of_player(&self, player: PlayerId) -> ClientId {
+        self.player_state(player).client
+    }
+
+    pub fn player_of_client(&self, client: ClientId) -> Option<PlayerId> {
+        self.client_state(client).phase.player()
+    }
+
+    pub fn add_player(&mut self, client: ClientId, name: String) -> PlayerId {
+        let pos = self.spawn_position();
+        let state = PlayerState { name, client, pos, yaw: 0.0, pitch: 0.0 };
+        let player_id = PlayerId(self.next_player_id);
+        self.next_player_id += 1;
+        self.players.insert(player_id, state);
+        player_id
+    }
+
+    pub fn player_state(&self, player: PlayerId) -> &PlayerState {
+        &self.players[&player]
     }
 
     pub fn register_boxed_client(
