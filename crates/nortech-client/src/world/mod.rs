@@ -1,6 +1,7 @@
 use bevy::prelude as b;
 use nortech_core::{ChunkPos, World};
 
+pub mod prediction;
 #[cfg(test)]
 pub mod test;
 
