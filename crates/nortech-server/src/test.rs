@@ -1,0 +1,130 @@
+use std::assert_matches;
+
+use nortech_core::protocol::{
+    BreakBlockMsg, HelloMsg, PlaceBlockMsg, PlayerMoveMsg,
+    transport::Disconnected,
+};
+
+use super::*;
+
+pub struct DummyConnection;
+
+impl Connection<ServerMsg, ClientMsg> for DummyConnection {
+    fn send(&mut self, _msg: ServerMsg) -> Result<(), Disconnected> {
+        Ok(())
+    }
+
+    fn try_recv(&mut self) -> Result<Option<ClientMsg>, Disconnected> {
+        Ok(None)
+    }
+}
+
+#[test]
+fn hello_from_client() {
+    let mut s = Server::default();
+    let c = s.register_client(DummyConnection);
+    s.handle(c, HelloMsg { name: "John Doe".into() }.into());
+    assert_matches!(s.player_of_client(c), Some(PlayerId(_)));
+    assert!(!s.outbox.is_empty());
+}
+
+#[test]
+fn moving_away_unloads_sent_chunks() {
+    let mut s = Server::default();
+    let c = s.register_client(DummyConnection);
+    s.handle(c, HelloMsg { name: "A".into() }.into());
+    s.tick();
+    let first: HashSet<ChunkPos> = s.client_state(c).sent_chunks.clone();
+    assert!(!first.is_empty());
+
+    let far = PlayerMoveMsg {
+        pos: Vec3::new(10_000.0, 0.0, 0.0),
+        yaw: 0.0,
+        pitch: 0.0,
+    };
+    s.handle(c, far.into());
+    s.load_and_unload_chunks_around_players();
+
+    let unloaded: HashSet<ChunkPos> = s
+        .outbox
+        .iter()
+        .filter_map(|(target, msg)| match (target, msg) {
+            (Target::Client(to), ServerMsg::ChunkUnload(m)) if *to == c => {
+                Some(m.pos)
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(unloaded, first);
+    assert!(s.client_state(c).sent_chunks.is_disjoint(&first));
+}
+
+#[test]
+fn player_spawns_on_top_of_terrain() {
+    let mut s = Server::default();
+    let c = s.register_client(DummyConnection);
+    s.handle(c, HelloMsg { name: "A".into() }.into());
+    s.tick();
+    let pos = s.player_state(s.player_of_client(c).unwrap()).pos;
+
+    let feet = (pos - Vec3::Y * PLAYER_EYE_HEIGHT).floor().as_ivec3();
+    let feet = BlockPos::new(feet.x, feet.y, feet.z);
+    let below = BlockPos::new(feet.x(), feet.y() - 1, feet.z());
+    assert_eq!(s.world.get_block(feet), Some(BlockId::AIR));
+    let ground = s.world.get_block(below);
+    assert!(
+        ground.is_some_and(|b| b != BlockId::AIR),
+        "expected solid ground under spawn, got {ground:?}"
+    );
+}
+
+/// Server with two players at spawn, chunks streamed. Returns the server,
+/// both clients and the solid block under the spawn.
+fn two_players() -> (Server, ClientId, ClientId, BlockPos) {
+    let mut s = Server::default();
+    let a = s.register_client(DummyConnection);
+    let b = s.register_client(DummyConnection);
+    s.handle(a, HelloMsg { name: "A".into() }.into());
+    s.handle(b, HelloMsg { name: "B".into() }.into());
+    s.tick();
+    let pos = s.player_state(s.player_of_client(a).unwrap()).pos;
+    let feet = (pos - Vec3::Y * PLAYER_EYE_HEIGHT).floor().as_ivec3();
+    let ground = BlockPos::new(feet.x, feet.y - 1, feet.z);
+    assert_ne!(s.world.get_block_or_air(ground), BlockId::AIR);
+    (s, a, b, ground)
+}
+
+#[test]
+fn accepted_edit_answers_sender_and_tells_others() {
+    let (mut s, a, _, ground) = two_players();
+    let id = EditId(7);
+    s.handle(a, BreakBlockMsg { id, pos: ground }.into());
+
+    assert_eq!(s.world.get_block_or_air(ground), BlockId::AIR);
+    let answer = EditResultMsg { id, pos: ground, block: BlockId::AIR };
+    assert!(s.outbox.iter().any(|(target, msg)| {
+        *target == Target::Client(a)
+            && matches!(msg, ServerMsg::EditResult(m) if *m == answer)
+    }));
+    let change = BlockChangedMsg { pos: ground, block: BlockId::AIR };
+    assert!(s.outbox.iter().any(|(target, msg)| {
+        *target == Target::HasChunkExcept(ground.chunk(), a)
+            && matches!(msg, ServerMsg::BlockChanged(m) if *m == change)
+    }));
+}
+
+#[test]
+fn refused_edit_only_answers_sender() {
+    let (mut s, a, _, ground) = two_players();
+    let before = s.world.get_block_or_air(ground);
+    let id = EditId(3);
+    // The ground isn't air, so placing there is refused.
+    s.handle(a, PlaceBlockMsg { id, pos: ground, block: before }.into());
+
+    assert_eq!(s.world.get_block_or_air(ground), before);
+    let answer = EditResultMsg { id, pos: ground, block: before };
+    assert_eq!(s.outbox.len(), 1, "{:?}", s.outbox);
+    let (target, msg) = &s.outbox[0];
+    assert_eq!(*target, Target::Client(a));
+    assert!(matches!(msg, ServerMsg::EditResult(m) if *m == answer));
+}

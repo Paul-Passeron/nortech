@@ -47,7 +47,7 @@ impl Server {
         self.register_boxed_client(Box::new(connection))
     }
 
-    pub fn handle_bye(&mut self, client: ClientId) {
+    pub fn disconnect_client(&mut self, client: ClientId) {
         if let Some(cs) = self.clients.get_mut(&client) {
             cs.phase = ClientPhase::Disconnected;
         }

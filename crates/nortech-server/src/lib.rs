@@ -11,9 +11,8 @@ use nortech_core::{
     BlockId, BlockPos, CHUNK_SIZE, ChunkPos, TICK_PER_SECOND, World,
     player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{
-        BlockChangedMsg, BreakBlockMsg, ChunkDataMsg, ChunkUnloadMsg,
-        ClientMsg, EditId, EditResultMsg, HelloMsg, PlaceBlockMsg,
-        PlayerMoveMsg, ServerMsg, WelcomeMsg,
+        BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg, EditId,
+        EditResultMsg, ServerMsg,
         transport::{Connection, Disconnected},
     },
     registry::BlockRegistry,
@@ -26,8 +25,12 @@ use crate::{
 };
 
 pub mod clients;
+pub mod handlers;
 pub mod registry;
 pub mod world_gen;
+
+#[cfg(test)]
+mod test;
 
 pub struct PlayerState {
     pub name: String,
@@ -228,33 +231,6 @@ impl Server {
         }
     }
 
-    pub fn handle_hello(&mut self, client: ClientId, hello: HelloMsg) {
-        let player_id = self.add_player(client, hello.name);
-        let cs = self.clients.get_mut(&client).unwrap();
-        cs.phase = ClientPhase::Playing(player_id);
-        let spawn = self.player_state(player_id).pos;
-        self.send(
-            Target::Client(client),
-            WelcomeMsg { player_id, spawn, registry: self.registry.clone() },
-        );
-    }
-
-    pub fn handle_player_move(
-        &mut self,
-        client: ClientId,
-        player_move: PlayerMoveMsg,
-    ) {
-        let Some(id) = self.player_of_client(client) else {
-            return;
-        };
-
-        // TODO: validate player_move
-        let state = self.players.get_mut(&id).unwrap();
-        state.pos = player_move.pos;
-        state.pitch = player_move.pitch;
-        state.yaw = player_move.yaw;
-    }
-
     /// Finishes the edit `id` of `client` at `pos`: applies `new_block` if the
     /// edit was accepted and tells the other clients that have the chunk,
     /// then answers `client` with what is really at `pos`.
@@ -280,126 +256,6 @@ impl Server {
         let chunk_pos = pos.chunk();
         let _ = self.world.set_block(pos, block);
         self.send(Target::HasChunk(chunk_pos), BlockChangedMsg { pos, block });
-    }
-
-    pub fn check_break_place(&self, pos: BlockPos, client: ClientId) -> bool {
-        if std::env::var("DISALLOW_PLACE_BREAK").is_ok() {
-            return false;
-        }
-        let chunk_pos = pos.chunk();
-
-        if !self.world.is_loaded(chunk_pos) {
-            // Can't break a block in an unloaded chunk !
-            return false;
-        }
-
-        let Some(player) = self.player_of_client(client) else {
-            // Clients that have no players cannot place blocks
-            return false;
-        };
-
-        let player_pos = self.player_state(player).pos;
-        let block_center = pos.as_vec3() + Vec3::splat(0.5);
-        if player_pos.distance(block_center) > self.max_player_reach {
-            // The player couldn't reach the block
-            return false;
-        }
-
-        true
-    }
-
-    pub fn handle_break_block_impl(
-        &mut self,
-        client: ClientId,
-        break_block: BreakBlockMsg,
-    ) -> bool {
-        if !self.check_break_place(break_block.pos, client) {
-            return false;
-        }
-        // TODO: How to handle who can break which block with what: tools +
-        // permissions, etc...
-
-        true
-    }
-
-    pub fn handle_break_block(
-        &mut self,
-        client: ClientId,
-        break_block: BreakBlockMsg,
-    ) {
-        let broken = self.handle_break_block_impl(client, break_block);
-        self.finish_edit(
-            client,
-            break_block.id,
-            break_block.pos,
-            broken.then_some(BlockId::AIR),
-        );
-    }
-
-    pub fn handle_place_block_impl(
-        &mut self,
-        client: ClientId,
-        place_block: PlaceBlockMsg,
-    ) -> bool {
-        if !self.check_break_place(place_block.pos, client) {
-            return false;
-        }
-
-        if place_block.block == BlockId::AIR {
-            // Can't place AIR anyway, use break block instead
-            return false;
-        }
-
-        if self.world.get_block_or_air(place_block.pos) != BlockId::AIR {
-            // Can't replace a block by another one
-            return false;
-        }
-
-        true
-    }
-
-    pub fn handle_place_block(
-        &mut self,
-        client: ClientId,
-        place_block: PlaceBlockMsg,
-    ) {
-        let placed = self.handle_place_block_impl(client, place_block);
-        self.finish_edit(
-            client,
-            place_block.id,
-            place_block.pos,
-            placed.then_some(place_block.block),
-        );
-    }
-
-    pub fn handle_connecting(&mut self, client: ClientId, msg: ClientMsg) {
-        if let ClientMsg::Hello(hello_msg) = msg {
-            self.handle_hello(client, hello_msg);
-        }
-    }
-
-    pub fn handle_playing(&mut self, client: ClientId, msg: ClientMsg) {
-        match msg {
-            ClientMsg::Hello(_) => (),
-            ClientMsg::PlayerMove(player_move_msg) => {
-                self.handle_player_move(client, player_move_msg);
-            }
-            ClientMsg::BreakBlock(break_block_msg) => {
-                self.handle_break_block(client, break_block_msg);
-            }
-            ClientMsg::PlaceBlock(place_block_msg) => {
-                self.handle_place_block(client, place_block_msg);
-            }
-            ClientMsg::Bye(_) => self.handle_bye(client),
-        }
-    }
-
-    pub fn handle(&mut self, client: ClientId, msg: ClientMsg) {
-        match self.client_state(client).phase {
-            ClientPhase::Connecting => self.handle_connecting(client, msg),
-            ClientPhase::Playing(_) => self.handle_playing(client, msg),
-            ClientPhase::Disconnected => (),
-        }
     }
 
     fn players(&self) -> Vec<PlayerId> {
@@ -458,18 +314,6 @@ impl Server {
         let outbox = std::mem::take(&mut self.outbox);
         for (target, msg) in outbox {
             self.send_msg(target, msg);
-        }
-    }
-
-    fn handle_messages(&mut self) {
-        let mut incoming = vec![];
-        for (client, connection) in &mut self.connections {
-            while let Ok(Some(msg)) = connection.try_recv() {
-                incoming.push((*client, msg));
-            }
-        }
-        for (client, msg) in incoming {
-            self.handle(client, msg);
         }
     }
 
@@ -557,136 +401,5 @@ pub fn run_server(
         } else if next_tick > now {
             thread::sleep(next_tick - now);
         }
-    }
-}
-
-#[cfg(test)]
-mod test {
-    use std::assert_matches;
-
-    use nortech_core::protocol::transport::Disconnected;
-
-    use super::*;
-
-    pub struct DummyConnection;
-
-    impl Connection<ServerMsg, ClientMsg> for DummyConnection {
-        fn send(&mut self, _msg: ServerMsg) -> Result<(), Disconnected> {
-            Ok(())
-        }
-
-        fn try_recv(&mut self) -> Result<Option<ClientMsg>, Disconnected> {
-            Ok(None)
-        }
-    }
-
-    #[test]
-    fn hello_from_client() {
-        let mut s = Server::default();
-        let c = s.register_client(DummyConnection);
-        s.handle(c, HelloMsg { name: "John Doe".into() }.into());
-        assert_matches!(s.player_of_client(c), Some(PlayerId(_)));
-        assert!(!s.outbox.is_empty());
-    }
-
-    #[test]
-    fn moving_away_unloads_sent_chunks() {
-        let mut s = Server::default();
-        let c = s.register_client(DummyConnection);
-        s.handle(c, HelloMsg { name: "A".into() }.into());
-        s.tick();
-        let first: HashSet<ChunkPos> = s.client_state(c).sent_chunks.clone();
-        assert!(!first.is_empty());
-
-        let far = PlayerMoveMsg {
-            pos: Vec3::new(10_000.0, 0.0, 0.0),
-            yaw: 0.0,
-            pitch: 0.0,
-        };
-        s.handle(c, far.into());
-        s.load_and_unload_chunks_around_players();
-
-        let unloaded: HashSet<ChunkPos> = s
-            .outbox
-            .iter()
-            .filter_map(|(target, msg)| match (target, msg) {
-                (Target::Client(to), ServerMsg::ChunkUnload(m)) if *to == c => {
-                    Some(m.pos)
-                }
-                _ => None,
-            })
-            .collect();
-        assert_eq!(unloaded, first);
-        assert!(s.client_state(c).sent_chunks.is_disjoint(&first));
-    }
-
-    #[test]
-    fn player_spawns_on_top_of_terrain() {
-        let mut s = Server::default();
-        let c = s.register_client(DummyConnection);
-        s.handle(c, HelloMsg { name: "A".into() }.into());
-        s.tick();
-        let pos = s.player_state(s.player_of_client(c).unwrap()).pos;
-
-        let feet = (pos - Vec3::Y * PLAYER_EYE_HEIGHT).floor().as_ivec3();
-        let feet = BlockPos::new(feet.x, feet.y, feet.z);
-        let below = BlockPos::new(feet.x(), feet.y() - 1, feet.z());
-        assert_eq!(s.world.get_block(feet), Some(BlockId::AIR));
-        let ground = s.world.get_block(below);
-        assert!(
-            ground.is_some_and(|b| b != BlockId::AIR),
-            "expected solid ground under spawn, got {ground:?}"
-        );
-    }
-
-    /// Server with two players at spawn, chunks streamed. Returns the server,
-    /// both clients and the solid block under the spawn.
-    fn two_players() -> (Server, ClientId, ClientId, BlockPos) {
-        let mut s = Server::default();
-        let a = s.register_client(DummyConnection);
-        let b = s.register_client(DummyConnection);
-        s.handle(a, HelloMsg { name: "A".into() }.into());
-        s.handle(b, HelloMsg { name: "B".into() }.into());
-        s.tick();
-        let pos = s.player_state(s.player_of_client(a).unwrap()).pos;
-        let feet = (pos - Vec3::Y * PLAYER_EYE_HEIGHT).floor().as_ivec3();
-        let ground = BlockPos::new(feet.x, feet.y - 1, feet.z);
-        assert_ne!(s.world.get_block_or_air(ground), BlockId::AIR);
-        (s, a, b, ground)
-    }
-
-    #[test]
-    fn accepted_edit_answers_sender_and_tells_others() {
-        let (mut s, a, _, ground) = two_players();
-        let id = EditId(7);
-        s.handle(a, BreakBlockMsg { id, pos: ground }.into());
-
-        assert_eq!(s.world.get_block_or_air(ground), BlockId::AIR);
-        let answer = EditResultMsg { id, pos: ground, block: BlockId::AIR };
-        assert!(s.outbox.iter().any(|(target, msg)| {
-            *target == Target::Client(a)
-                && matches!(msg, ServerMsg::EditResult(m) if *m == answer)
-        }));
-        let change = BlockChangedMsg { pos: ground, block: BlockId::AIR };
-        assert!(s.outbox.iter().any(|(target, msg)| {
-            *target == Target::HasChunkExcept(ground.chunk(), a)
-                && matches!(msg, ServerMsg::BlockChanged(m) if *m == change)
-        }));
-    }
-
-    #[test]
-    fn refused_edit_only_answers_sender() {
-        let (mut s, a, _, ground) = two_players();
-        let before = s.world.get_block_or_air(ground);
-        let id = EditId(3);
-        // The ground isn't air, so placing there is refused.
-        s.handle(a, PlaceBlockMsg { id, pos: ground, block: before }.into());
-
-        assert_eq!(s.world.get_block_or_air(ground), before);
-        let answer = EditResultMsg { id, pos: ground, block: before };
-        assert_eq!(s.outbox.len(), 1, "{:?}", s.outbox);
-        let (target, msg) = &s.outbox[0];
-        assert_eq!(*target, Target::Client(a));
-        assert!(matches!(msg, ServerMsg::EditResult(m) if *m == answer));
     }
 }
