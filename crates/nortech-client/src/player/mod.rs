@@ -48,6 +48,8 @@ impl PlayerPlugin {
         mut player: Single<&mut Transform, With<Player>>,
         mut registry: ResMut<BlockRegistryRes>,
     ) {
+        // Block textures are rebuilt by `BlockTexturesPlugin` when the
+        // registry changes.
         std::mem::swap(&mut registry.0, &mut welcome.registry);
         player.translation = welcome.spawn;
     }

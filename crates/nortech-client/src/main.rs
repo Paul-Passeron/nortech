@@ -14,7 +14,7 @@ use crate::{
     registry::RegistryPlugin,
     render::{
         chunk::ChunkRenderPlugin, crosshair::CrosshairPlugin,
-        lighting::LightingPlugin,
+        lighting::LightingPlugin, textures::BlockTexturesPlugin,
     },
     sets::ClientSetsPlugin,
     world::WorldRes,
@@ -67,6 +67,7 @@ fn main() {
             LightingPlugin,
             LoggingPlugin { level: logging_level },
             RegistryPlugin,
+            BlockTexturesPlugin,
         ))
         .add_systems(Startup, cursor_grab)
         .run();

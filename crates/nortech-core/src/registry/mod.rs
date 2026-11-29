@@ -22,7 +22,7 @@ pub struct BlockDef {
     /// `None` for blocks that are never rendered, like air.
 
     #[serde(default)]
-    pub texture: Option<u32>,
+    pub texture: Option<String>,
 }
 
 pub trait RegistryObject {
@@ -136,18 +136,29 @@ impl BlockRegistry {
         // Every stored id fits in a u16, as `insert` checks it.
         self.0.get_id(name).map(|id| BlockId(id as u16))
     }
+
+    pub fn get_all_blocks<'a>(&'a self) -> impl Iterator<Item = BlockId> + 'a {
+        let max_id =
+            u16::try_from(self.0.items.len()).expect("Too many blocks");
+        (0..max_id).map(BlockId)
+    }
 }
 
-fn regular_block(name: impl Into<String>, texture: u32) -> BlockDef {
-    BlockDef { name: name.into(), solid: true, texture: Some(texture) }
+fn regular_block(
+    name: impl Into<String>,
+    texture: impl Into<String>,
+) -> BlockDef {
+    BlockDef { name: name.into(), solid: true, texture: Some(texture.into()) }
 }
 
 impl Default for BlockRegistry {
     fn default() -> Self {
         let mut this = Self::new();
-        this.insert(regular_block("dirt", 0)).unwrap();
-        this.insert(regular_block("stone", 1)).unwrap();
-        this.insert(regular_block("grass", 2)).unwrap();
+        this.insert(regular_block("dirt", "textures/blocks/dirt.png")).unwrap();
+        this.insert(regular_block("stone", "textures/blocks/stone.png"))
+            .unwrap();
+        this.insert(regular_block("grass", "textures/blocks/grass.png"))
+            .unwrap();
         this
     }
 }

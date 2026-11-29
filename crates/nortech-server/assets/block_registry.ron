@@ -1,5 +1,5 @@
 [
-    (name: "dirt", texture: 0),
-    (name: "stone", texture: 1),
-    (name: "grass", texture: 2),
+    (name: "dirt", texture: "textures/blocks/dirt.png"),
+    (name: "stone", texture: "textures/blocks/stone.png"),
+    (name: "grass", texture: "textures/blocks/grass.png"),
 ]
