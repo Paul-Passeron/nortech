@@ -152,6 +152,12 @@ impl Inventory {
                             .count = wanted_stack_size;
                         None
                     } else {
+                        self.slots
+                            .get_mut(slot)
+                            .unwrap()
+                            .as_mut()
+                            .unwrap()
+                            .count = stack_size;
                         let leftover_count = NonZeroU32::try_from(
                             wanted_stack_size.get() - stack_size.get(),
                         )
@@ -168,6 +174,10 @@ impl Inventory {
                     self.slots[slot] = Some(stack);
                     None
                 } else {
+                    self.slots[slot] = Some(ItemStack {
+                        item: stack.item.clone(),
+                        count: stack_size,
+                    });
                     let leftover_count = NonZeroU32::try_from(
                         stack.count.get() - stack_size.get(),
                     )
@@ -199,7 +209,7 @@ impl Inventory {
             return Ok(ExtractResponse { removed: None });
         };
 
-        if the_slot.count.get() < max_ammount {
+        if the_slot.count.get() <= max_ammount {
             let removed = std::mem::take(&mut self.slots[slot]);
             return Ok(ExtractResponse { removed });
         }
