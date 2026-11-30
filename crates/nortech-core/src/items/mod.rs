@@ -4,6 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::registry::{Registry, RegistryId, RegistryObject};
 
+#[cfg(test)]
+mod test;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ItemId(pub u16);
 
@@ -39,6 +42,7 @@ pub struct Inventory {
     slot_rules: Arc<[SlotRule]>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ItemDef {
     pub name: String,
     pub default_stack_size: NonZeroU32,
@@ -62,14 +66,17 @@ impl RegistryObject for ItemDef {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct InsertResponse {
     pub leftover: Option<ItemStack>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ExtractResponse {
     pub removed: ItemStack,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum InventoryError {
     InvalidSlot { max: usize, got: usize },
 }
@@ -129,37 +136,35 @@ impl Inventory {
             });
         }
         let slot_opt = &self.slots[slot];
-        match slot_opt {
+        let leftover = match slot_opt {
             Some(current) => {
                 if current != &stack {
-                    Ok(InsertResponse { leftover: Some(stack) })
+                    Some(stack)
                 } else {
                     let wanted_stack_size =
                         current.count.saturating_add(stack.count.get());
-                    if wanted_stack_size < stack_size {
+                    if wanted_stack_size <= stack_size {
                         self.slots
                             .get_mut(slot)
                             .unwrap()
                             .as_mut()
                             .unwrap()
                             .count = wanted_stack_size;
-                        Ok(InsertResponse { leftover: None })
+                        None
                     } else {
-                        let leftover_stack_size = NonZeroU32::try_from(
+                        let leftover_count = NonZeroU32::try_from(
                             wanted_stack_size.get() - stack_size.get(),
                         )
                         .unwrap();
-                        Ok(InsertResponse {
-                            leftover: Some(ItemStack {
-                                item: stack.item,
-                                count: leftover_stack_size,
-                            }),
+                        Some(ItemStack {
+                            item: stack.item,
+                            count: leftover_count,
                         })
                     }
                 }
             }
             None => {
-                let leftover = if stack.count < stack_size {
+                if stack.count <= stack_size {
                     self.slots[slot] = Some(stack);
                     None
                 } else {
@@ -168,16 +173,16 @@ impl Inventory {
                     )
                     .unwrap();
                     Some(ItemStack { item: stack.item, count: leftover_count })
-                };
-                Ok(InsertResponse { leftover })
+                }
             }
-        }
+        };
+        Ok(InsertResponse { leftover })
     }
 
     pub fn extract(
         &mut self,
-        registry: &ItemRegistry,
-        slot: usize,
+        _registry: &ItemRegistry,
+        _slot: usize,
     ) -> InventoryResult<ExtractResponse> {
         todo!()
     }
@@ -216,5 +221,9 @@ impl Inventory {
         slot: usize,
     ) -> InventoryResult<ExtractResponse> {
         self.preview_transaction(move |this| this.extract(registry, slot))
+    }
+
+    pub fn get(&self, slot: usize) -> Option<&ItemStack> {
+        self.slots.get(slot)?.as_ref()
     }
 }
