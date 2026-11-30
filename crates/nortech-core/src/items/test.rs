@@ -133,3 +133,65 @@ fn adding_exactly_max_stack_size_to_empty_slot_works_and_leaves_no_leftover() {
         )
     }
 }
+
+#[test]
+fn adding_smae_item_multiple_times_with_total_below_stack_size_leaves_no_leftover()
+ {
+    let r = registry();
+    let iron = r.get_id("iron").unwrap();
+    let max_slot_count = 10;
+    for slot in 0..max_slot_count {
+        let insertions = [
+            (iron, 32, 27),
+            (iron, 32, 28),
+            (iron, 32, 29),
+            (iron, 32, 30),
+            (iron, 32, 32),
+            (iron, 32, 31),
+        ];
+        for (item, fst, snd) in insertions {
+            let mut inv = inventory(vec![None; 10]);
+            let item_type = ItemType {
+                id: item,
+                metadata: ItemMetadata { stack_size_override: None },
+            };
+            assert_eq!(
+                inv.insert(
+                    &r,
+                    slot,
+                    ItemStack {
+                        item: item_type.clone(),
+                        count: fst.try_into().unwrap(),
+                    },
+                ),
+                Ok(InsertResponse { leftover: None })
+            );
+            assert_eq!(
+                inv.get(slot),
+                Some(&ItemStack {
+                    item: item_type.clone(),
+                    count: fst.try_into().unwrap()
+                })
+            );
+
+            assert_eq!(
+                inv.insert(
+                    &r,
+                    slot,
+                    ItemStack {
+                        item: item_type.clone(),
+                        count: snd.try_into().unwrap(),
+                    },
+                ),
+                Ok(InsertResponse { leftover: None })
+            );
+            assert_eq!(
+                inv.get(slot),
+                Some(&ItemStack {
+                    item: item_type,
+                    count: (fst + snd).try_into().unwrap()
+                })
+            )
+        }
+    }
+}
