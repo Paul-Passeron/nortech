@@ -4,7 +4,7 @@ use nortech_core::{
     BlockId, BlockPos,
     protocol::{
         BlockChangedMsg, BreakBlockMsg, EditId, EditResultMsg, HelloMsg,
-        PlaceBlockMsg, PlayerMoveMsg, transport::Disconnected,
+        PlaceBlockMsg, PlayerMoveMsg, transport::ConnectionError,
     },
 };
 
@@ -13,11 +13,11 @@ use super::*;
 pub struct DummyConnection;
 
 impl Connection<ServerMsg, ClientMsg> for DummyConnection {
-    fn send(&mut self, _msg: ServerMsg) -> Result<(), Disconnected> {
+    fn send(&mut self, _msg: ServerMsg) -> Result<(), ConnectionError> {
         Ok(())
     }
 
-    fn try_recv(&mut self) -> Result<Option<ClientMsg>, Disconnected> {
+    fn try_recv(&mut self) -> Result<Option<ClientMsg>, ConnectionError> {
         Ok(None)
     }
 }

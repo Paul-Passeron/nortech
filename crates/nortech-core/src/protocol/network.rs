@@ -6,8 +6,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use super::transport;
-use crate::protocol::transport::Connection;
+use crate::protocol::transport::{Connection, ConnectionError};
 
 pub const MAX_MESSAGE_SIZE: usize = 1024 * 1024 * 32;
 
@@ -30,7 +29,7 @@ impl<Out: Send + Sync, In: Send + Sync> NetworkConnection<Out, In> {
         }
     }
 
-    fn drain_outgoing(&mut self) -> Result<(), transport::Disconnected> {
+    fn drain_outgoing(&mut self) -> Result<(), ConnectionError> {
         if self.outgoing_buffer.is_empty() {
             return Ok(());
         }
@@ -44,12 +43,12 @@ impl<Out: Send + Sync, In: Send + Sync> NetworkConnection<Out, In> {
                 Err(err) => match err.kind() {
                     ErrorKind::WouldBlock => break,
                     ErrorKind::Interrupted => continue,
-                    _ => return Err(transport::Disconnected),
+                    _ => return Err(err.into()),
                 },
             };
 
             if bytes_written == 0 {
-                return Err(transport::Disconnected);
+                return Err(ConnectionError::Disconnected);
             }
 
             self.outgoing_buffer.drain(0..bytes_written);
@@ -58,10 +57,7 @@ impl<Out: Send + Sync, In: Send + Sync> NetworkConnection<Out, In> {
         Ok(())
     }
 
-    pub fn send_bytes(
-        &mut self,
-        bytes: &[u8],
-    ) -> Result<(), transport::Disconnected> {
+    pub fn send_bytes(&mut self, bytes: &[u8]) -> Result<(), ConnectionError> {
         self.drain_outgoing()?;
         self.outgoing_buffer.extend_from_slice(bytes);
         self.drain_outgoing()?;
@@ -86,7 +82,7 @@ impl<Out: Send + Sync, In: Send + Sync> NetworkConnection<Out, In> {
 
     pub fn try_receive_bytes(
         &mut self,
-    ) -> Result<Option<Vec<u8>>, transport::Disconnected> {
+    ) -> Result<Option<Vec<u8>>, ConnectionError> {
         const CHUNK_SIZE: usize = 1024;
         const MAX_CHUNK_READ: usize = 1024;
         let mut buffer: [u8; CHUNK_SIZE] = [0; _];
@@ -96,11 +92,11 @@ impl<Out: Send + Sync, In: Send + Sync> NetworkConnection<Out, In> {
                 Err(err) => match err.kind() {
                     ErrorKind::WouldBlock => break,
                     ErrorKind::Interrupted => continue,
-                    _ => return Err(transport::Disconnected),
+                    _ => return Err(err.into()),
                 },
             };
             if bytes_read == 0 {
-                return Err(transport::Disconnected);
+                return Err(ConnectionError::Disconnected);
             }
             self.incoming_buffer.extend_from_slice(&buffer[0..bytes_read]);
             if bytes_read < CHUNK_SIZE {
@@ -114,12 +110,11 @@ impl<Out: Send + Sync, In: Send + Sync> NetworkConnection<Out, In> {
 impl<Out: Send + Sync + Serialize, In: Send + Sync + for<'de> Deserialize<'de>>
     Connection<Out, In> for NetworkConnection<Out, In>
 {
-    fn send(&mut self, msg: Out) -> Result<(), transport::Disconnected> {
-        // TODO: Add different errors
+    fn send(&mut self, msg: Out) -> Result<(), ConnectionError> {
         let mut bytes: Vec<u8> = vec![0, 0, 0, 0];
 
         bincode::serialize_into(&mut bytes, &msg)
-            .map_err(|_| transport::Disconnected)?;
+            .map_err(ConnectionError::Serialize)?;
 
         // Header
         let length = bytes.len() as u32 - 4;
@@ -130,7 +125,7 @@ impl<Out: Send + Sync + Serialize, In: Send + Sync + for<'de> Deserialize<'de>>
         Ok(())
     }
 
-    fn try_recv(&mut self) -> Result<Option<In>, transport::Disconnected> {
+    fn try_recv(&mut self) -> Result<Option<In>, ConnectionError> {
         self.drain_outgoing()?;
 
         let Some(bytes) = self.try_receive_bytes()? else {
@@ -138,7 +133,7 @@ impl<Out: Send + Sync + Serialize, In: Send + Sync + for<'de> Deserialize<'de>>
         };
 
         let deserialized = bincode::deserialize(&bytes)
-            .map_err(|_| transport::Disconnected)?;
+            .map_err(ConnectionError::Deserialize)?;
         Ok(Some(deserialized))
     }
 }
@@ -155,7 +150,7 @@ mod test {
 
     use crate::protocol::{
         network::NetworkConnection,
-        transport::{Connection, Disconnected},
+        transport::{Connection, ConnectionError},
     };
 
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -187,7 +182,7 @@ mod test {
         In: Send + Sync + for<'de> Deserialize<'de>,
     >(
         conn: &mut NetworkConnection<Out, In>,
-    ) -> Result<Option<In>, Disconnected> {
+    ) -> Result<Option<In>, ConnectionError> {
         let deadline = Instant::now() + Duration::from_secs(1);
         while Instant::now() < deadline {
             match conn.try_recv() {
@@ -202,16 +197,16 @@ mod test {
     fn loopback_test() {
         let (mut alice, mut bob) = alice_bob::<MsgA, MsgB>();
         alice.send(MsgA::Hello).unwrap();
-        assert_eq!(recv_timeout(&mut bob), Ok(Some(MsgA::Hello)));
+        assert_eq!(recv_timeout(&mut bob).unwrap(), Some(MsgA::Hello));
         alice.send(MsgA::World).unwrap();
-        assert_eq!(recv_timeout(&mut bob), Ok(Some(MsgA::World)));
-        assert_eq!(bob.try_recv(), Ok(None));
+        assert_eq!(recv_timeout(&mut bob).unwrap(), Some(MsgA::World));
+        assert_eq!(bob.try_recv().unwrap(), None);
         bob.send(MsgB::How).unwrap();
-        assert_eq!(recv_timeout(&mut alice), Ok(Some(MsgB::How)));
+        assert_eq!(recv_timeout(&mut alice).unwrap(), Some(MsgB::How));
         bob.send(MsgB::Are).unwrap();
-        assert_eq!(recv_timeout(&mut alice), Ok(Some(MsgB::Are)));
+        assert_eq!(recv_timeout(&mut alice).unwrap(), Some(MsgB::Are));
         bob.send(MsgB::You).unwrap();
-        assert_eq!(recv_timeout(&mut alice), Ok(Some(MsgB::You)));
-        assert_eq!(alice.try_recv(), Ok(None));
+        assert_eq!(recv_timeout(&mut alice).unwrap(), Some(MsgB::You));
+        assert_eq!(alice.try_recv().unwrap(), None);
     }
 }

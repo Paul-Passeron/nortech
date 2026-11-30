@@ -2,7 +2,7 @@ use nortech_core::{
     BlockId, BlockPos,
     protocol::{
         BlockChangedMsg, EditId, EditResultMsg, ServerMsg,
-        transport::Disconnected,
+        transport::ConnectionError,
     },
 };
 
@@ -66,8 +66,22 @@ impl Server {
 
     pub fn send_to_client(&mut self, msg: ServerMsg, client_id: ClientId) {
         let result = self.connections.get_mut(&client_id).unwrap().send(msg);
-        if result == Err(Disconnected) {
-            // TODO: disconnect_client
+        match result {
+            Ok(()) => (),
+            Err(err) => match err {
+                ConnectionError::Disconnected => {
+                    self.disconnect_client(client_id)
+                }
+                ConnectionError::Io(error) => {
+                    eprintln!("Io error while sending message: {error:?}");
+                }
+                ConnectionError::Serialize(error_kind)
+                | ConnectionError::Deserialize(error_kind) => {
+                    eprintln!(
+                        "Serde error while sending message: {error_kind:?}"
+                    );
+                }
+            },
         }
     }
 

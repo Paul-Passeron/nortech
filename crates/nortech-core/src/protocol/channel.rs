@@ -2,7 +2,7 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 
 use crate::protocol::{
     ClientMsg, ServerMsg,
-    transport::{Connection, Disconnected},
+    transport::{Connection, ConnectionError},
 };
 
 pub struct ChannelConnection<Out: Send + Sync, In: Send + Sync> {
@@ -30,15 +30,17 @@ pub fn channel_pair() -> (
 impl<Out: Send + Sync, In: Send + Sync> Connection<Out, In>
     for ChannelConnection<Out, In>
 {
-    fn send(&mut self, msg: Out) -> Result<(), Disconnected> {
-        self.sender.send(msg).map_err(|_| Disconnected)
+    fn send(&mut self, msg: Out) -> Result<(), ConnectionError> {
+        self.sender.send(msg).map_err(|_| ConnectionError::Disconnected)
     }
 
-    fn try_recv(&mut self) -> Result<Option<In>, Disconnected> {
+    fn try_recv(&mut self) -> Result<Option<In>, ConnectionError> {
         match self.receiver.try_recv() {
             Ok(msg) => Ok(Some(msg)),
             Err(TryRecvError::Empty) => Ok(None),
-            Err(TryRecvError::Disconnected) => Err(Disconnected),
+            Err(TryRecvError::Disconnected) => {
+                Err(ConnectionError::Disconnected)
+            }
         }
     }
 }

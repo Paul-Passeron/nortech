@@ -3,7 +3,7 @@ use nortech_core::{
     BlockId, BlockPos,
     protocol::{
         BreakBlockMsg, ClientMsg, HelloMsg, PlaceBlockMsg, PlayerMoveMsg,
-        WelcomeMsg, transport::Disconnected,
+        WelcomeMsg, transport::ConnectionError,
     },
 };
 
@@ -175,10 +175,21 @@ impl Server {
                         incoming.push((*client, msg));
                     }
                     Ok(None) => break 'inner,
-                    Err(Disconnected) => {
-                        disconnect.push(*client);
-                        break 'inner;
-                    }
+                    Err(err) => match err {
+                        ConnectionError::Disconnected => {
+                            disconnect.push(*client);
+                            break 'inner;
+                        }
+                        ConnectionError::Io(error) => {
+                            eprintln!("Io error: {error:?}");
+                            // TODO: Should we break on all errors ?
+                        }
+                        ConnectionError::Serialize(error_kind)
+                        | ConnectionError::Deserialize(error_kind) => {
+                            eprintln!("Serde error: {error_kind:?}")
+                            // TODO: Should we break on all errors ?
+                        }
+                    },
                 }
             }
         }
