@@ -1,5 +1,3 @@
-#![feature(alloc_slice_into_array)]
-
 pub use block::*;
 
 pub const TICK_PER_SECOND: u32 = 20;
