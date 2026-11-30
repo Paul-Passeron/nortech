@@ -3,7 +3,7 @@ use nortech_core::{
     BlockId, BlockPos,
     protocol::{
         BreakBlockMsg, ClientMsg, HelloMsg, PlaceBlockMsg, PlayerMoveMsg,
-        WelcomeMsg,
+        WelcomeMsg, transport::ConnectionError,
     },
 };
 
@@ -166,13 +166,38 @@ impl Server {
 
     pub fn handle_messages(&mut self) {
         let mut incoming = vec![];
+        let mut disconnect = vec![];
         for (client, connection) in &mut self.connections {
-            while let Ok(Some(msg)) = connection.try_recv() {
-                incoming.push((*client, msg));
+            'inner: loop {
+                let recv = connection.try_recv();
+                match recv {
+                    Ok(Some(msg)) => {
+                        incoming.push((*client, msg));
+                    }
+                    Ok(None) => break 'inner,
+                    Err(err) => match err {
+                        ConnectionError::Disconnected => {
+                            disconnect.push(*client);
+                            break 'inner;
+                        }
+                        ConnectionError::Io(error) => {
+                            eprintln!("Io error: {error:?}");
+                            // TODO: Should we break on all errors ?
+                        }
+                        ConnectionError::Serialize(error_kind)
+                        | ConnectionError::Deserialize(error_kind) => {
+                            eprintln!("Serde error: {error_kind:?}")
+                            // TODO: Should we break on all errors ?
+                        }
+                    },
+                }
             }
         }
         for (client, msg) in incoming {
             self.handle(client, msg);
+        }
+        for client in disconnect {
+            self.disconnect_client(client);
         }
     }
 }

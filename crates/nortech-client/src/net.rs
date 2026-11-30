@@ -6,7 +6,7 @@ use nortech_core::protocol::{
     HelloMsg, ServerMsg, WelcomeMsg,
     channel::channel_pair,
     network::NetworkConnection,
-    transport::{Connection, Disconnected},
+    transport::{Connection, ConnectionError},
 };
 use nortech_server::{Server, run_server, world_gen::noise_gen::NoiseGen};
 
@@ -34,13 +34,13 @@ impl ClientConnectionRes {
         &mut self,
         msg: impl Into<ClientMsg> + std::fmt::Debug,
         logger: Res<Logger>,
-    ) -> Result<(), Disconnected> {
+    ) -> Result<(), ConnectionError> {
         logger.info(format!("[client] sending message to server {msg:?}"));
         self.0.get().as_mut().send(msg.into())
     }
 
     #[allow(unused)]
-    pub fn try_recv(&mut self) -> Result<Option<ServerMsg>, Disconnected> {
+    pub fn try_recv(&mut self) -> Result<Option<ServerMsg>, ConnectionError> {
         self.0.get().as_mut().try_recv()
     }
 }
@@ -123,10 +123,21 @@ impl NetPlugin {
                     }
                 }
                 Ok(None) => break,
-                Err(Disconnected) => {
-                    logger.info("Server disconnected !".to_owned());
-                    break;
-                }
+                Err(error) => match error {
+                    ConnectionError::Disconnected => {
+                        logger.info("Server disconnected !".to_owned());
+                        break;
+                    }
+                    ConnectionError::Io(error) => logger.error(format!(
+                        "Io error while receiving from server {error}"
+                    )),
+                    ConnectionError::Serialize(error_kind)|
+                    ConnectionError::Deserialize(error_kind) => {
+                        logger.error(format!(
+                            "Serde error while receiving from server {error_kind}"
+                        ))
+                    }
+                },
             }
         }
     }

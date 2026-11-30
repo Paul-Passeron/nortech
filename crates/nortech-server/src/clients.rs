@@ -42,8 +42,22 @@ impl Server {
             .filter_map(|client| self.player_of_client(client))
     }
 
-    pub fn clients(&self) -> impl Iterator<Item = ClientId> + '_ {
+    pub fn playing_clients(&self) -> impl Iterator<Item = ClientId> + '_ {
         self.players().map(|p| self.client_of_player(p))
+    }
+
+    pub fn clients(&self) -> impl Iterator<Item = ClientId> + '_ {
+        self.clients.iter().filter_map(|(id, state)| {
+            if state.phase == ClientPhase::Disconnected {
+                None
+            } else {
+                Some(*id)
+            }
+        })
+    }
+
+    pub fn all_clients_ever(&self) -> impl Iterator<Item = ClientId> + '_ {
+        self.clients.keys().copied()
     }
 
     pub fn clients_with_chunk(&self, chunk_pos: ChunkPos) -> Vec<ClientId> {
@@ -111,7 +125,9 @@ impl Server {
     }
 
     pub fn disconnect_client(&mut self, client: ClientId) {
+        self.connections.remove(&client);
         if let Some(cs) = self.clients.get_mut(&client) {
+            println!("Disconnecting client {client:?}");
             cs.phase = ClientPhase::Disconnected;
             cs.wanted_chunks = None;
             self.wanted_chunks_changed = true;

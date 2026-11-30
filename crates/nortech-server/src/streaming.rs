@@ -62,7 +62,7 @@ impl Server {
     /// unloads every other chunk.
     fn load_wanted_chunks(&mut self) {
         let wanted: HashSet<ChunkPos> = self
-            .clients()
+            .playing_clients()
             .filter_map(|client| {
                 self.client_state(client).wanted_chunks.as_ref()
             })
