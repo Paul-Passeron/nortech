@@ -9,7 +9,7 @@ pub struct ItemId(pub u16);
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ItemMetadata {
-    max_stack_count: usize,
+    stack_size_override: Option<NonZeroU32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -41,6 +41,7 @@ pub struct Inventory {
 
 pub struct ItemDef {
     pub name: String,
+    pub default_stack_size: NonZeroU32,
 }
 
 impl RegistryId for ItemId {
@@ -57,14 +58,12 @@ impl RegistryObject for ItemDef {
     type Id = ItemId;
 
     fn name(&self) -> &str {
-        todo!()
+        &self.name
     }
 }
 
-pub type ItemRegistry = Registry<ItemId>;
-
 pub struct InsertResponse {
-    pub leftover: ItemStack,
+    pub leftover: Option<ItemStack>,
 }
 
 pub struct ExtractResponse {
@@ -76,6 +75,22 @@ pub enum InventoryError {
 }
 
 pub type InventoryResult<T> = Result<T, InventoryError>;
+
+pub type ItemRegistry = Registry<ItemDef>;
+
+impl ItemRegistry {
+    pub fn def(&self, item: ItemId) -> &ItemDef {
+        self.get_from_id(item).unwrap()
+    }
+
+    pub fn name(&self, item: ItemId) -> &str {
+        &self.def(item).name
+    }
+
+    pub fn default_stack_size(&self, item: ItemId) -> NonZeroU32 {
+        self.def(item).default_stack_size
+    }
+}
 
 impl Inventory {
     // TODO: create from builder instead ?
@@ -90,15 +105,80 @@ impl Inventory {
         self.slots.len()
     }
 
+    fn get_stack_size(
+        &self,
+        registry: &ItemRegistry,
+        item: &ItemType,
+    ) -> NonZeroU32 {
+        item.metadata
+            .stack_size_override
+            .unwrap_or_else(|| registry.default_stack_size(item.id))
+    }
+
     pub fn insert(
         &mut self,
+        registry: &ItemRegistry,
         slot: usize,
         stack: ItemStack,
     ) -> InventoryResult<InsertResponse> {
-        todo!()
+        let stack_size = self.get_stack_size(registry, &stack.item);
+        if self.slot_count() <= slot {
+            return Err(InventoryError::InvalidSlot {
+                max: self.slot_count(),
+                got: slot,
+            });
+        }
+        let slot_opt = &self.slots[slot];
+        match slot_opt {
+            Some(current) => {
+                if current != &stack {
+                    Ok(InsertResponse { leftover: Some(stack) })
+                } else {
+                    let wanted_stack_size =
+                        current.count.saturating_add(stack.count.get());
+                    if wanted_stack_size < stack_size {
+                        self.slots
+                            .get_mut(slot)
+                            .unwrap()
+                            .as_mut()
+                            .unwrap()
+                            .count = wanted_stack_size;
+                        Ok(InsertResponse { leftover: None })
+                    } else {
+                        let leftover_stack_size = NonZeroU32::try_from(
+                            wanted_stack_size.get() - stack_size.get(),
+                        )
+                        .unwrap();
+                        Ok(InsertResponse {
+                            leftover: Some(ItemStack {
+                                item: stack.item,
+                                count: leftover_stack_size,
+                            }),
+                        })
+                    }
+                }
+            }
+            None => {
+                let leftover = if stack.count < stack_size {
+                    self.slots[slot] = Some(stack);
+                    None
+                } else {
+                    let leftover_count = NonZeroU32::try_from(
+                        stack.count.get() - stack_size.get(),
+                    )
+                    .unwrap();
+                    Some(ItemStack { item: stack.item, count: leftover_count })
+                };
+                Ok(InsertResponse { leftover })
+            }
+        }
     }
 
-    pub fn extract(&mut self, slot: usize) -> InventoryResult<ExtractResponse> {
+    pub fn extract(
+        &mut self,
+        registry: &ItemRegistry,
+        slot: usize,
+    ) -> InventoryResult<ExtractResponse> {
         todo!()
     }
 
@@ -123,16 +203,18 @@ impl Inventory {
 
     pub fn preview_insert(
         &self,
+        registry: &ItemRegistry,
         slot: usize,
         stack: ItemStack,
     ) -> InventoryResult<InsertResponse> {
-        self.preview_transaction(move |this| this.insert(slot, stack))
+        self.preview_transaction(move |this| this.insert(registry, slot, stack))
     }
 
     pub fn preview_extract(
         &self,
+        registry: &ItemRegistry,
         slot: usize,
     ) -> InventoryResult<ExtractResponse> {
-        self.preview_transaction(move |this| this.extract(slot))
+        self.preview_transaction(move |this| this.extract(registry, slot))
     }
 }
