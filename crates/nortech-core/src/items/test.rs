@@ -195,3 +195,74 @@ fn adding_smae_item_multiple_times_with_total_below_stack_size_leaves_no_leftove
         }
     }
 }
+
+#[test]
+fn adding_other_item_returns_the_input_stack_as_leftover() {
+    let r = registry();
+    let iron = r.get_id("iron").unwrap();
+    let gold = r.get_id("gold").unwrap();
+    let max_slot_count = 10;
+    for slot in 0..max_slot_count {
+        let insertions = [
+            (iron, 32, gold, 27),
+            (iron, 32, gold, 28),
+            (iron, 32, gold, 29),
+            (iron, 32, gold, 30),
+            (iron, 32, gold, 32),
+            (iron, 32, gold, 31),
+        ];
+        for (fst_item, fst_count, snd_item, snd_count) in insertions {
+            let mut inv = inventory(vec![None; 10]);
+            let fst_item_type = ItemType {
+                id: fst_item,
+                metadata: ItemMetadata { stack_size_override: None },
+            };
+            let snd_item_type = ItemType {
+                id: snd_item,
+                metadata: ItemMetadata { stack_size_override: None },
+            };
+            assert_eq!(
+                inv.insert(
+                    &r,
+                    slot,
+                    ItemStack {
+                        item: fst_item_type.clone(),
+                        count: fst_count.try_into().unwrap(),
+                    },
+                ),
+                Ok(InsertResponse { leftover: None })
+            );
+            assert_eq!(
+                inv.get(slot),
+                Some(&ItemStack {
+                    item: fst_item_type.clone(),
+                    count: fst_count.try_into().unwrap()
+                })
+            );
+
+            assert_eq!(
+                inv.insert(
+                    &r,
+                    slot,
+                    ItemStack {
+                        item: snd_item_type.clone(),
+                        count: snd_count.try_into().unwrap(),
+                    },
+                ),
+                Ok(InsertResponse {
+                    leftover: Some(ItemStack {
+                        item: snd_item_type.clone(),
+                        count: snd_count.try_into().unwrap(),
+                    },)
+                })
+            );
+            assert_eq!(
+                inv.get(slot),
+                Some(&ItemStack {
+                    item: fst_item_type.clone(),
+                    count: fst_count.try_into().unwrap()
+                })
+            );
+        }
+    }
+}
