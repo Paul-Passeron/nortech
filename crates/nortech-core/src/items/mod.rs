@@ -73,7 +73,7 @@ pub struct InsertResponse {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ExtractResponse {
-    pub removed: ItemStack,
+    pub removed: Option<ItemStack>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -181,10 +181,42 @@ impl Inventory {
 
     pub fn extract(
         &mut self,
-        _registry: &ItemRegistry,
-        _slot: usize,
+        slot: usize,
+        max_ammount: u32,
     ) -> InventoryResult<ExtractResponse> {
-        todo!()
+        if self.slot_count() <= slot {
+            return Err(InventoryError::InvalidSlot {
+                max: self.slot_count(),
+                got: slot,
+            });
+        }
+
+        if max_ammount == 0 {
+            return Ok(ExtractResponse { removed: None });
+        }
+
+        let Some(the_slot) = self.get(slot) else {
+            return Ok(ExtractResponse { removed: None });
+        };
+
+        if the_slot.count.get() < max_ammount {
+            let removed = std::mem::take(&mut self.slots[slot]);
+            return Ok(ExtractResponse { removed });
+        }
+
+        self.slots[slot].as_mut().unwrap().count =
+            (self.slots[slot].as_ref().unwrap().count.get() - max_ammount)
+                .try_into()
+                .unwrap();
+
+        let item = self.slots[slot].as_ref().unwrap().item.clone();
+
+        Ok(ExtractResponse {
+            removed: Some(ItemStack {
+                item,
+                count: max_ammount.try_into().unwrap(),
+            }),
+        })
     }
 
     pub fn transaction<F, T, E>(&mut self, f: F) -> Result<T, E>
@@ -217,10 +249,10 @@ impl Inventory {
 
     pub fn preview_extract(
         &self,
-        registry: &ItemRegistry,
         slot: usize,
+        max_ammount: u32,
     ) -> InventoryResult<ExtractResponse> {
-        self.preview_transaction(move |this| this.extract(registry, slot))
+        self.preview_transaction(move |this| this.extract(slot, max_ammount))
     }
 
     pub fn get(&self, slot: usize) -> Option<&ItemStack> {
