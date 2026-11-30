@@ -138,7 +138,7 @@ impl Inventory {
         let slot_opt = &self.slots[slot];
         let leftover = match slot_opt {
             Some(current) => {
-                if current != &stack {
+                if current.item != stack.item {
                     Some(stack)
                 } else {
                     let wanted_stack_size =
