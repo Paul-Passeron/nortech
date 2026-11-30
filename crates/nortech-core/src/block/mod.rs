@@ -54,7 +54,10 @@ impl<'de> Deserialize<'de> for Chunk {
     {
         let blocks = Vec::<BlockId>::deserialize(deserializer)?;
         let len = blocks.len();
-        let blocks = blocks.into_boxed_slice().into_array().map_err(|_| {
+        let blocks = Box::<[BlockId; CHUNK_BLOCK_COUNT as usize]>::try_from(
+            blocks.into_boxed_slice(),
+        )
+        .map_err(|_| {
             serde::de::Error::invalid_length(
                 len,
                 &"exactly CHUNK_BLOCK_COUNT blocks",
@@ -99,10 +102,11 @@ impl Chunk {
         Self {
             // We are using a vec here so the array isn't created on the stack
             // and then moved in the box, as would `Box::new([...])`.
-            blocks: vec![BlockId::AIR; CHUNK_BLOCK_COUNT as usize]
-                .into_boxed_slice()
-                .into_array()
-                .unwrap(),
+            blocks: Box::try_from(
+                vec![BlockId::AIR; CHUNK_BLOCK_COUNT as usize]
+                    .into_boxed_slice(),
+            )
+            .unwrap(),
         }
     }
 
