@@ -111,7 +111,9 @@ impl Server {
     }
 
     pub fn disconnect_client(&mut self, client: ClientId) {
+        self.connections.remove(&client);
         if let Some(cs) = self.clients.get_mut(&client) {
+            println!("Disconnecting client {client:?}");
             cs.phase = ClientPhase::Disconnected;
             cs.wanted_chunks = None;
             self.wanted_chunks_changed = true;

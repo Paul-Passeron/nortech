@@ -3,7 +3,7 @@ use nortech_core::{
     BlockId, BlockPos,
     protocol::{
         BreakBlockMsg, ClientMsg, HelloMsg, PlaceBlockMsg, PlayerMoveMsg,
-        WelcomeMsg,
+        WelcomeMsg, transport::Disconnected,
     },
 };
 
@@ -166,13 +166,27 @@ impl Server {
 
     pub fn handle_messages(&mut self) {
         let mut incoming = vec![];
+        let mut disconnect = vec![];
         for (client, connection) in &mut self.connections {
-            while let Ok(Some(msg)) = connection.try_recv() {
-                incoming.push((*client, msg));
+            'inner: loop {
+                let recv = connection.try_recv();
+                match recv {
+                    Ok(Some(msg)) => {
+                        incoming.push((*client, msg));
+                    }
+                    Ok(None) => break 'inner,
+                    Err(Disconnected) => {
+                        disconnect.push(*client);
+                        break 'inner;
+                    }
+                }
             }
         }
         for (client, msg) in incoming {
             self.handle(client, msg);
+        }
+        for client in disconnect {
+            self.disconnect_client(client);
         }
     }
 }
