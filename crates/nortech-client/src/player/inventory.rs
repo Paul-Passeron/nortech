@@ -23,8 +23,7 @@ struct HotbarCount(usize);
 impl PlayerInventoryPlugin {
     const SLOT_SIZE: f32 = 48.0;
     const SLOT_GAP: f32 = 6.0;
-    const EMPTY_COLOR: Color = Color::srgba(0.05, 0.05, 0.05, 0.9);
-    const FILLED_COLOR: Color = Color::srgba(0.25, 0.25, 0.25, 0.9);
+    const BG_COLOR: Color = Color::srgba(0.05, 0.05, 0.05, 0.9);
     const SELECTED_OUTLINE: Color = Color::srgba(1.0, 1.0, 1.0, 0.9);
 
     const SLOT_KEYS: [KeyCode; 9] = [
@@ -39,8 +38,6 @@ impl PlayerInventoryPlugin {
         KeyCode::Digit9,
     ];
 
-    /// Spawns the hotbar once the player (and so its inventory) exists.
-    /// No dedicated UI camera: the UI renders on the player's `Camera3d`.
     fn spawn_hotbar(
         add: On<Add<PlayerInventoryState>>,
         inventories: Query<&InventoryComponent>,
@@ -51,7 +48,6 @@ impl PlayerInventoryPlugin {
             for i in 0..inv.slot_count() {
                 root.spawn(Self::slot(i)).with_children(|slot| {
                     slot.spawn(Self::icon(i));
-                    // Spawned after the icon so it draws on top of it.
                     slot.spawn(Self::count(i));
                 });
             }
@@ -81,9 +77,7 @@ impl PlayerInventoryPlugin {
                 height: px(Self::SLOT_SIZE),
                 ..default()
             },
-            BackgroundColor(Self::EMPTY_COLOR),
-            // Outline doesn't take layout space, so highlighting a slot
-            // doesn't shift the others.
+            BackgroundColor(Self::BG_COLOR),
             Outline::new(px(3), Val::ZERO, Color::NONE),
         )
     }
@@ -116,7 +110,6 @@ impl PlayerInventoryPlugin {
             Text::default(),
             TextFont { font_size: FontSize::Px(12.0), ..default() },
             TextColor(Color::WHITE),
-            // Keeps the number readable over light textures.
             TextShadow::default().color = Srgba::new(0.0, 0.0, 0.0, 0.0).into(),
             Visibility::Hidden,
         )
@@ -200,7 +193,7 @@ impl PlayerInventoryPlugin {
             (Ref<InventoryComponent>, Ref<PlayerInventoryState>),
             With<Player>,
         >,
-        mut slots: Query<(&HotbarSlot, &mut BackgroundColor, &mut Outline)>,
+        mut slots: Query<(&HotbarSlot, &mut Outline)>,
         mut icons: Query<
             (&HotbarIcon, &mut ImageNode, &mut Visibility),
             Without<HotbarCount>,
@@ -220,12 +213,7 @@ impl PlayerInventoryPlugin {
             return;
         }
 
-        for (slot, mut bg, mut outline) in &mut slots {
-            bg.0 = if inv.get(slot.0).is_some() {
-                Self::FILLED_COLOR
-            } else {
-                Self::EMPTY_COLOR
-            };
+        for (slot, mut outline) in &mut slots {
             outline.color = if slot.0 == state.selected_slot {
                 Self::SELECTED_OUTLINE
             } else {
