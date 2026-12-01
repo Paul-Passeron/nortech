@@ -35,7 +35,7 @@ impl ClientConnectionRes {
         msg: impl Into<ClientMsg> + std::fmt::Debug,
         logger: Res<Logger>,
     ) -> Result<(), ConnectionError> {
-        logger.info(format!("[client] sending message to server {msg:?}"));
+        logger.info(format!("sending message to server {msg:?}"));
         self.0.get().as_mut().send(msg.into())
     }
 
@@ -55,7 +55,7 @@ impl NetPlugin {
             let stream = TcpStream::connect(addr).unwrap_or_else(|err| {
                 panic!("could not connect to server at {addr}: {err}")
             });
-            logger.info(format!("[client] connected to {addr}"));
+            logger.info(format!("connected to {addr}"));
             (Box::new(NetworkConnection::new(stream)), None)
         } else {
             let (for_client, handle) = Self::start_integrated_server();
@@ -92,9 +92,8 @@ impl NetPlugin {
         loop {
             match conn.try_recv() {
                 Ok(Some(msg)) => {
-                    logger.info(format!(
-                        "[client] received message from server: {msg:?}"
-                    ));
+                    logger
+                        .info(format!("received message from server: {msg:?}"));
                     match msg {
                         ServerMsg::Welcome(welcome) => {
                             handle_welcome(&mut commands, welcome);
