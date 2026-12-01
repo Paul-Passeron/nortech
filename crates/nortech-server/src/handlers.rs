@@ -190,7 +190,7 @@ impl Server {
                         }
                         ConnectionError::Serialize(error_kind)
                         | ConnectionError::Deserialize(error_kind) => {
-                            eprintln!("Serde error: {error_kind:?}")
+                            eprintln!("Serde error: {error_kind:?}");
                             // TODO: Should we break on all errors ?
                         }
                     },
