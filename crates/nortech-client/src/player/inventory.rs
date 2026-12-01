@@ -1,10 +1,7 @@
 use bevy::{input::mouse::AccumulatedMouseScroll, prelude::*};
-use nortech_core::items::{Inventory, ItemMetadata, ItemStack, ItemType};
+use nortech_core::items::Inventory;
 
-use crate::{
-    logging::Logger, player::Player, registry::ItemRegistryRes,
-    render::items::ItemTextures, sets::ClientSet,
-};
+use crate::{player::Player, render::items::ItemTextures, sets::ClientSet};
 
 pub struct PlayerInventoryPlugin;
 
@@ -153,41 +150,6 @@ impl PlayerInventoryPlugin {
         }
     }
 
-    fn debug_add_item_in_hand(
-        mut player: Query<
-            (Mut<InventoryComponent>, Ref<PlayerInventoryState>),
-            With<Player>,
-        >,
-        registry: Res<ItemRegistryRes>,
-        logger: Res<Logger>,
-        keys: Res<ButtonInput<KeyCode>>,
-    ) {
-        if !keys.just_pressed(KeyCode::KeyO) {
-            return;
-        }
-        let Ok((mut inv, state)) = player.single_mut() else { return };
-        let Some(item) = registry.get_id("dirt") else { return };
-
-        match inv.insert(
-            &registry,
-            state.selected_slot,
-            ItemStack {
-                item: ItemType { id: item, metadata: ItemMetadata::default() },
-                count: 1.try_into().unwrap(),
-            },
-        ) {
-            Ok(response) => {
-                if let Some(leftovers) = response.leftover {
-                    logger.warn(format!(
-                        "Couldn't add all items to slot: leftovers = {leftovers:?}"
-                    ));
-                }
-            }
-            Err(err) => logger
-                .error(format!("Couldn't add item to slot! Reason {err:?}")),
-        }
-    }
-
     fn render_ui(
         player: Query<
             (Ref<InventoryComponent>, Ref<PlayerInventoryState>),
@@ -254,10 +216,6 @@ impl Plugin for PlayerInventoryPlugin {
     fn build(&self, app: &mut App) {
         app.add_observer(Self::spawn_hotbar)
             .add_systems(Update, Self::select_slot.in_set(ClientSet::Input))
-            .add_systems(
-                Update,
-                Self::debug_add_item_in_hand.in_set(ClientSet::Input),
-            )
             .add_systems(Update, Self::render_ui.in_set(ClientSet::Ui));
     }
 }

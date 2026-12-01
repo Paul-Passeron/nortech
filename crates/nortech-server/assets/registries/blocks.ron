@@ -1,7 +1,7 @@
 [
-    (name: "dirt", texture: "textures/blocks/dirt.png"),
-    (name: "stone", texture: "textures/blocks/stone.png"),
-    (name: "grass", texture: "textures/blocks/grass.png"),
-    (name: "plank", texture: "textures/blocks/plank.png"),
-    (name: "iron_ore", texture: "textures/blocks/iron_ore.png"),
+    (name: "dirt", texture: "textures/blocks/dirt.png", item: "dirt"),
+    (name: "stone", texture: "textures/blocks/stone.png", item: "stone"),
+    (name: "grass", texture: "textures/blocks/grass.png", item: "grass"),
+    (name: "plank", texture: "textures/blocks/plank.png", item: "plank"),
+    (name: "iron_ore", texture: "textures/blocks/iron_ore.png", item: "iron_ore"),
 ]
