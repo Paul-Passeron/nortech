@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use bevy::prelude::*;
+use bevy::{asset::AssetPath, prelude::*};
 use const_format::concatcp;
 use nortech_core::registry::items::ItemId;
 
@@ -55,6 +55,11 @@ impl ItemTexturesPlugin {
         let mut textures = Self::get_empty_textures(&assets);
 
         for (item, def) in registry.iter() {
+            let path: AssetPath<'_> = def.texture.clone().into();
+            if !path.path().exists() {
+                logger.error(format!("Coult not load item `{}`'s texture at `{}` as it doesn't exist", def.name, def.texture));
+                continue;
+            }
             let texture: Handle<Image> = assets.load(&def.texture);
             textures.insert_item(item, texture);
         }
