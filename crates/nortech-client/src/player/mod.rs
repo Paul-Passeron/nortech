@@ -5,6 +5,7 @@ use nortech_core::player::PLAYER_EYE_HEIGHT;
 use crate::{
     Welcomed,
     player::{
+        inventory::InventoryComponent,
         movement::{
             BodyStateComponent, MovementMode, change_movement_mode,
             send_player_move, update_look, update_position,
@@ -16,6 +17,7 @@ use crate::{
     sets::ClientSet,
 };
 
+pub mod inventory;
 pub mod movement;
 pub mod place_blocks;
 pub mod targetted_block;
@@ -23,7 +25,13 @@ pub mod targetted_block;
 pub struct PlayerPlugin;
 
 #[derive(Debug, Component)]
-#[require(CameraSensitivity, Transform, MovementMode, BodyStateComponent)]
+#[require(
+    CameraSensitivity,
+    Transform,
+    MovementMode,
+    BodyStateComponent,
+    InventoryComponent = InventoryComponent::default_for_player()
+)]
 pub struct Player;
 
 impl PlayerPlugin {
