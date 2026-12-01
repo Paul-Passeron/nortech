@@ -22,6 +22,7 @@ use crate::{
 
 mod clients;
 mod handlers;
+mod inventory;
 mod outbox;
 pub mod registry;
 mod streaming;

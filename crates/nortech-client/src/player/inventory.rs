@@ -1,5 +1,5 @@
 use bevy::{input::mouse::AccumulatedMouseScroll, prelude::*};
-use nortech_core::items::Inventory;
+use nortech_core::{items::Inventory, player::default_player_inventory};
 
 use crate::{player::Player, render::items::ItemTextures, sets::ClientSet};
 
@@ -238,6 +238,6 @@ impl PlayerInventoryState {
 impl InventoryComponent {
     pub fn default_for_player() -> Self {
         // For the moment, the player's inventory is just the hotbar
-        Self(Inventory::new(8))
+        Self(default_player_inventory())
     }
 }
