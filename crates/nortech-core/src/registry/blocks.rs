@@ -90,7 +90,7 @@ impl BlockRegistry {
     }
 
     /// Number of blocks registered, including air.
-    pub fn count(&self) -> usize {
+    pub const fn count(&self) -> usize {
         self.0.len()
     }
 

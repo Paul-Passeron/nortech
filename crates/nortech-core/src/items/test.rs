@@ -78,7 +78,7 @@ fn adding_less_than_max_stack_size_to_empty_slot_works_and_leaves_no_leftover()
                 item: item_type,
                 count: count.try_into().unwrap()
             })
-        )
+        );
     }
 }
 
@@ -117,7 +117,7 @@ fn adding_exactly_max_stack_size_to_empty_slot_works_and_leaves_no_leftover() {
                 item: item_type,
                 count: count.try_into().unwrap()
             })
-        )
+        );
     }
 }
 
@@ -178,7 +178,7 @@ fn adding_smae_item_multiple_times_with_total_below_stack_size_leaves_no_leftove
                     item: item_type,
                     count: (fst + snd).try_into().unwrap()
                 })
-            )
+            );
         }
     }
 }
@@ -238,6 +238,7 @@ fn adding_other_item_returns_the_input_stack_as_leftover() {
                 ),
                 Ok(InsertResponse {
                     leftover: Some(ItemStack {
+                        #[allow(clippy::redundant_clone)]
                         item: snd_item_type.clone(),
                         count: snd_count.try_into().unwrap(),
                     },)
@@ -246,6 +247,7 @@ fn adding_other_item_returns_the_input_stack_as_leftover() {
             assert_eq!(
                 inv.get(slot),
                 Some(&ItemStack {
+                    #[allow(clippy::redundant_clone)]
                     item: fst_item_type.clone(),
                     count: fst_count.try_into().unwrap()
                 })
@@ -637,6 +639,7 @@ fn preview_insert_matches_insert_without_mutating() {
         let preview = inv.preview_insert(&r, slot, s.clone());
         assert_eq!(inv, inventory(vec![Some(stack(item(iron), 32)), None]));
 
+        #[allow(clippy::redundant_clone)]
         let mut real = inv.clone();
         assert_eq!(preview, real.insert(&r, slot, s));
     }
@@ -650,7 +653,7 @@ fn preview_extract_matches_extract_without_mutating() {
         let inv = inventory(vec![Some(stack(item(iron), 32)), None]);
         let preview = inv.preview_extract(slot, max);
         assert_eq!(inv, inventory(vec![Some(stack(item(iron), 32)), None]));
-
+        #[allow(clippy::redundant_clone)]
         let mut real = inv.clone();
         assert_eq!(preview, real.extract(slot, max));
     }

@@ -9,7 +9,7 @@ pub struct ItemId(pub u16);
 
 pub const DEFAULT_DEFAULT_STACK_SIZE: NonZeroU32 = NonZeroU32::new(64).unwrap();
 
-fn get_default_stack_size() -> NonZeroU32 {
+const fn get_default_stack_size() -> NonZeroU32 {
     DEFAULT_DEFAULT_STACK_SIZE
 }
 

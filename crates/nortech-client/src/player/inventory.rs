@@ -1,13 +1,20 @@
 use bevy::{input::mouse::AccumulatedMouseScroll, prelude::*};
-use nortech_core::items::Inventory;
+use nortech_core::items::{Inventory, ItemMetadata, ItemStack, ItemType};
 
-use crate::{player::Player, sets::ClientSet};
+use crate::{
+    logging::Logger, player::Player, registry::ItemRegistryRes,
+    render::items::ItemTextures, sets::ClientSet,
+};
 
 pub struct PlayerInventoryPlugin;
 
 /// Marks the hotbar slot UI node that displays inventory slot `.0`.
 #[derive(Debug, Component)]
 struct HotbarSlot(usize);
+
+/// Marks the item icon inside hotbar slot `.0`.
+#[derive(Debug, Component)]
+struct HotbarIcon(usize);
 
 impl PlayerInventoryPlugin {
     const SLOT_SIZE: f32 = 48.0;
@@ -38,7 +45,7 @@ impl PlayerInventoryPlugin {
         let Ok(inv) = inventories.get(add.entity) else { return };
         commands.spawn(Self::root()).with_children(|root| {
             for i in 0..inv.slot_count() {
-                root.spawn(Self::slot(i));
+                root.spawn(Self::slot(i)).with_child(Self::icon(i));
             }
         });
     }
@@ -73,6 +80,20 @@ impl PlayerInventoryPlugin {
         )
     }
 
+    /// Item image drawn on top of the slot's background. Hidden while the
+    /// slot is empty, since an `ImageNode` with no image renders as a white
+    /// square.
+    fn icon(index: usize) -> impl Bundle {
+        (
+            HotbarIcon(index),
+            // Fills the slot minus the margin. `width: 100%` plus a margin
+            // would overflow the slot.
+            Node { flex_grow: 1.0, margin: UiRect::all(px(6)), ..default() },
+            ImageNode::default(),
+            Visibility::Hidden,
+        )
+    }
+
     fn select_slot(
         keys: Res<ButtonInput<KeyCode>>,
         scroll: Res<AccumulatedMouseScroll>,
@@ -87,14 +108,15 @@ impl PlayerInventoryPlugin {
             return;
         }
 
-        let mut selected = state.selected_slot;
-        if let Some(i) = Self::SLOT_KEYS
+        let mut selected = if let Some(i) = Self::SLOT_KEYS
             .iter()
             .take(count)
             .position(|k| keys.just_pressed(*k))
         {
-            selected = i;
-        }
+            i
+        } else {
+            state.selected_slot
+        };
 
         // Scrolling up moves left, scrolling down moves right; wraps around.
         let dy = scroll.delta.y;
@@ -110,20 +132,59 @@ impl PlayerInventoryPlugin {
         }
     }
 
+    fn debug_add_item_in_hand(
+        mut player: Query<
+            (Mut<InventoryComponent>, Ref<PlayerInventoryState>),
+            With<Player>,
+        >,
+        registry: Res<ItemRegistryRes>,
+        logger: Res<Logger>,
+        keys: Res<ButtonInput<KeyCode>>,
+    ) {
+        if !keys.just_pressed(KeyCode::KeyO) {
+            return;
+        }
+        let Ok((mut inv, state)) = player.single_mut() else { return };
+        let Some(item) = registry.get_id("dirt") else { return };
+
+        match inv.insert(
+            &registry,
+            state.selected_slot,
+            ItemStack {
+                item: ItemType { id: item, metadata: ItemMetadata::default() },
+                count: 1.try_into().unwrap(),
+            },
+        ) {
+            Ok(response) => {
+                if let Some(leftovers) = response.leftover {
+                    logger.warn(format!(
+                        "Couldn't add all items to slot: leftovers = {leftovers:?}"
+                    ));
+                }
+            }
+            Err(err) => logger
+                .error(format!("Couldn't add item to slot! Reason {err:?}")),
+        }
+    }
+
     fn render_ui(
         player: Query<
-            (&InventoryComponent, &PlayerInventoryState),
-            (
-                With<Player>,
-                Or<(
-                    Changed<InventoryComponent>,
-                    Changed<PlayerInventoryState>,
-                )>,
-            ),
+            (Ref<InventoryComponent>, Ref<PlayerInventoryState>),
+            With<Player>,
         >,
         mut slots: Query<(&HotbarSlot, &mut BackgroundColor, &mut Outline)>,
+        mut icons: Query<(&HotbarIcon, &mut ImageNode, &mut Visibility)>,
+        item_textures: Res<ItemTextures>,
     ) {
         let Ok((inv, state)) = player.single() else { return };
+
+        if !(inv.is_changed()
+            || state.is_changed()
+            || item_textures.is_changed())
+        {
+            return;
+        }
+
         for (slot, mut bg, mut outline) in &mut slots {
             bg.0 = if inv.get(slot.0).is_some() {
                 Self::FILLED_COLOR
@@ -136,6 +197,19 @@ impl PlayerInventoryPlugin {
                 Color::NONE
             };
         }
+
+        for (icon, mut image, mut visibility) in &mut icons {
+            match inv.get(icon.0) {
+                Some(stack) => {
+                    let handle = item_textures.get(stack.id());
+                    if image.image != handle {
+                        image.image = handle;
+                    }
+                    *visibility = Visibility::Inherited;
+                }
+                None => *visibility = Visibility::Hidden,
+            }
+        }
     }
 }
 
@@ -143,6 +217,10 @@ impl Plugin for PlayerInventoryPlugin {
     fn build(&self, app: &mut App) {
         app.add_observer(Self::spawn_hotbar)
             .add_systems(Update, Self::select_slot.in_set(ClientSet::Input))
+            .add_systems(
+                Update,
+                Self::debug_add_item_in_hand.in_set(ClientSet::Input),
+            )
             .add_systems(Update, Self::render_ui.in_set(ClientSet::Ui));
     }
 }
@@ -156,7 +234,8 @@ pub struct PlayerInventoryState {
 }
 
 impl PlayerInventoryState {
-    pub fn selected_slot(&self) -> usize {
+    #[allow(unused)]
+    pub const fn selected_slot(&self) -> usize {
         self.selected_slot
     }
 }
@@ -164,6 +243,6 @@ impl PlayerInventoryState {
 impl InventoryComponent {
     pub fn default_for_player() -> Self {
         // For the moment, the player's inventory is just the hotbar
-        InventoryComponent(Inventory::new(8))
+        Self(Inventory::new(8))
     }
 }
