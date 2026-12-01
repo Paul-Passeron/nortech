@@ -3,7 +3,8 @@ use std::collections::HashSet;
 use glam::Vec3;
 use nortech_core::{
     ChunkPos,
-    player::PlayerId,
+    items::Inventory,
+    player::{PlayerId, default_player_inventory},
     protocol::{ClientMsg, ServerMsg, transport::Connection},
 };
 
@@ -29,9 +30,12 @@ pub struct ClientState {
 pub struct PlayerState {
     pub name: String,
     pub client: ClientId,
+
     pub pos: Vec3,
     pub yaw: f32,
     pub pitch: f32,
+
+    pub inventory: Inventory,
 }
 
 impl Server {
@@ -90,7 +94,14 @@ impl Server {
 
     pub fn add_player(&mut self, client: ClientId, name: String) -> PlayerId {
         let pos = self.spawn_position();
-        let state = PlayerState { name, client, pos, yaw: 0.0, pitch: 0.0 };
+        let state = PlayerState {
+            name,
+            client,
+            pos,
+            yaw: 0.0,
+            pitch: 0.0,
+            inventory: default_player_inventory(),
+        };
         let player_id = PlayerId(self.next_player_id);
         self.next_player_id += 1;
         self.players.insert(player_id, state);

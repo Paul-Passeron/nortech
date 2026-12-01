@@ -1,18 +1,25 @@
 use std::{net::TcpStream, thread::JoinHandle};
 
 use bevy::{platform::cell::SyncCell, prelude::*};
-use nortech_core::protocol::{
-    BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg, EditResultMsg,
-    HelloMsg, ServerMsg, WelcomeMsg,
-    channel::channel_pair,
-    network::NetworkConnection,
-    transport::{Connection, ConnectionError},
+use nortech_core::{
+    items::{ExtractResponse, InsertResponse, Inventory},
+    protocol::{
+        BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg,
+        EditResultMsg, HelloMsg, InventorySyncMsg, InventoryUpdateAction,
+        InventoryUpdateMsg, ServerMsg, WelcomeMsg,
+        channel::channel_pair,
+        network::NetworkConnection,
+        transport::{Connection, ConnectionError},
+    },
+    registry::items::ItemRegistry,
 };
 use nortech_server::{Server, run_server, world_gen::noise_gen::NoiseGen};
 
 use crate::{
     Welcomed,
     logging::Logger,
+    player::{Player, inventory::InventoryComponent},
+    registry::ItemRegistryRes,
     sets::ClientSet,
     world::{WorldRes, prediction::PendingEdits},
 };
@@ -86,6 +93,8 @@ impl NetPlugin {
         mut conn: ResMut<ClientConnectionRes>,
         mut world: ResMut<WorldRes>,
         mut edits: ResMut<PendingEdits>,
+        mut inventory: Single<&mut InventoryComponent, With<Player>>,
+        registry: Res<ItemRegistryRes>,
         logger: Res<Logger>,
     ) {
         let conn = conn.0.get();
@@ -119,6 +128,21 @@ impl NetPlugin {
                                 &logger,
                             );
                         }
+                        ServerMsg::InventoryUpdate(update) => {
+                            handle_inventory_update(
+                                &mut inventory,
+                                &registry,
+                                update,
+                                &logger,
+                            );
+                        }
+                        ServerMsg::InventorySync(sync) => {
+                            handle_inventory_sync(
+                                &mut inventory,
+                                sync,
+                                &logger,
+                            );
+                        }
                     }
                 }
                 Ok(None) => break,
@@ -140,6 +164,52 @@ impl NetPlugin {
             }
         }
     }
+}
+
+fn handle_inventory_update(
+    inventory: &mut Inventory,
+    registry: &ItemRegistry,
+    update: InventoryUpdateMsg,
+    logger: &Logger,
+) {
+    match update.action {
+        InventoryUpdateAction::Insert { slot, item_stack } => {
+            match inventory.insert(registry, slot, item_stack) {
+                Ok(InsertResponse { leftover: Some(leftover) }) => logger
+                    .warn(format!("Some leftovers after server request: {leftover:?}")),
+                Ok(InsertResponse { leftover: None }) => (),
+                Err(err) => logger.error(format!(
+                    "Could not instert into slot as per server's request: {err:?}"
+                )),
+            }
+        }
+        InventoryUpdateAction::Extract { slot, max_ammount } => match inventory
+            .extract(slot, max_ammount)
+        {
+            Ok(ExtractResponse { removed: Some(removed) }) => logger.info(
+                format!("Some removed after server request: {removed:?}"),
+            ),
+            Ok(ExtractResponse { removed: None }) => {
+                logger.warn("No removed after server request");
+            }
+            Err(err) => logger.error(format!(
+                "Could not instert into slot as per server's request: {err:?}"
+            )),
+        },
+    }
+}
+
+fn handle_inventory_sync(
+    inventory: &mut Inventory,
+    update: InventorySyncMsg,
+    logger: &Logger,
+) {
+    let old_size = inventory.slot_count();
+    let new_size = update.inventory.slot_count();
+    *inventory = update.inventory;
+    logger.info(format!(
+        "Updated inventory, old size: {old_size}, new size: {new_size}"
+    ));
 }
 
 fn handle_block_changed(

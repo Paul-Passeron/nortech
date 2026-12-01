@@ -5,7 +5,10 @@ use macros::messages;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BlockId, BlockPos, Chunk, ChunkPos, player::PlayerId, registry::Registries,
+    BlockId, BlockPos, Chunk, ChunkPos,
+    items::{Inventory, ItemStack},
+    player::PlayerId,
+    registry::Registries,
 };
 
 pub mod channel;
@@ -82,7 +85,23 @@ messages! {
             pub pos: BlockPos,
             pub block: BlockId,
         },
+
+        #[derive(PartialEq, Eq)]
+        InventoryUpdate(InventoryUpdateMsg) {
+           pub action: InventoryUpdateAction
+        },
+
+        #[derive(PartialEq, Eq)]
+        InventorySync(InventorySyncMsg) {
+            pub inventory: Inventory,
+        }
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum InventoryUpdateAction {
+    Insert { slot: usize, item_stack: ItemStack },
+    Extract { slot: usize, max_ammount: u32 },
 }
 
 /// Numbers a client's block edits, so that its predictions can be matched

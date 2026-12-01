@@ -7,7 +7,9 @@ use crate::registry::{Registry, RegistryId, RegistryObject};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ItemId(pub u16);
 
-pub const DEFAULT_DEFAULT_STACK_SIZE: NonZeroU32 = NonZeroU32::new(64).unwrap();
+const _DEFAULT_DEFAULT_STACK_SIZE: u32 = 64;
+pub const DEFAULT_DEFAULT_STACK_SIZE: NonZeroU32 =
+    NonZeroU32::new(_DEFAULT_DEFAULT_STACK_SIZE).unwrap();
 
 const fn get_default_stack_size() -> NonZeroU32 {
     DEFAULT_DEFAULT_STACK_SIZE

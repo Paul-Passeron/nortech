@@ -1,8 +1,9 @@
 use nortech_core::{
     BlockId, BlockPos,
+    items::{ItemMetadata, ItemStack, ItemType},
     protocol::{
-        BlockChangedMsg, EditId, EditResultMsg, ServerMsg,
-        transport::ConnectionError,
+        BlockChangedMsg, EditId, EditResultMsg, InventoryUpdateAction,
+        InventoryUpdateMsg, ServerMsg, transport::ConnectionError,
     },
 };
 
@@ -11,6 +12,54 @@ use crate::{Server, Target, clients::ClientId};
 impl Server {
     pub fn send(&mut self, target: Target, msg: impl Into<ServerMsg>) {
         self.outbox.push((target, msg.into()));
+    }
+
+    fn try_to_add_block_to_player(
+        &mut self,
+        client: ClientId,
+        old_block: BlockId,
+        new_block: BlockId,
+    ) -> Option<()> {
+        if old_block == BlockId::AIR || new_block != BlockId::AIR {
+            return None;
+        }
+        let player = self.player_of_client(client)?;
+        let item = self
+            .registries
+            .blocks
+            .registry()
+            .get_from_id(old_block)?
+            .item
+            .as_ref()?;
+        let item_id = self.registries.items.get_id(item)?;
+        let item_type = ItemType {
+            id: item_id,
+            metadata: ItemMetadata { stack_size_override: None },
+        };
+        let item_stack =
+            ItemStack { item: item_type, count: 1.try_into().unwrap() };
+        let first_slot = self
+            .get_first_free_slot_in_client_inventory_accepting(
+                &item_stack,
+                player,
+            )?;
+        self.players
+            .get_mut(&player)
+            .unwrap()
+            .inventory
+            .insert(&self.registries.items, first_slot, item_stack.clone())
+            .ok()?;
+        self.send(
+            Target::Client(client),
+            InventoryUpdateMsg {
+                action: InventoryUpdateAction::Insert {
+                    slot: first_slot,
+                    item_stack,
+                },
+            },
+        );
+
+        Some(())
     }
 
     /// Finishes the edit `id` of `client` at `pos`: applies `new_block` if the
@@ -24,11 +73,14 @@ impl Server {
         new_block: Option<BlockId>,
     ) {
         if let Some(block) = new_block {
+            let previous_block = self.world.get_block_or_air(pos);
             self.world.set_block(pos, block);
             self.send(
                 Target::HasChunkExcept(pos.chunk(), client),
                 BlockChangedMsg { pos, block },
             );
+            let _ =
+                self.try_to_add_block_to_player(client, previous_block, block);
         }
         let block = self.world.get_block_or_air(pos);
         self.send(Target::Client(client), EditResultMsg { id, pos, block });

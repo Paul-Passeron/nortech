@@ -22,6 +22,7 @@ use crate::{
 pub struct PlaceBreakBlocksPlugin;
 
 impl PlaceBreakBlocksPlugin {
+    // TODO: Have less arguments to this function
     fn break_and_place_blocks(
         mbs: Res<ButtonInput<MouseButton>>,
         kbs: Res<ButtonInput<KeyCode>>,
@@ -87,7 +88,7 @@ fn try_to_insert_block_in_inventory(
     let block = world.world.get_block_or_air(info.block);
     if block == BlockId::AIR {
         return None;
-    };
+    }
 
     let item = br.registry().get_from_id(block)?.item.as_ref()?;
     let item_id = ir.get_id(item)?;
@@ -99,7 +100,7 @@ fn try_to_insert_block_in_inventory(
         },
         count: 1.try_into().unwrap(),
     };
-    inventory.insert(&ir, state.selected_slot(), stack_to_insert).ok()
+    inventory.insert(ir, state.selected_slot(), stack_to_insert).ok()
 }
 
 fn try_place_block(
