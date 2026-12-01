@@ -1,3 +1,9 @@
 [
-    (name: "dirt", block: "dirt", texture: "textures/items/dirt.png")
+    (name: "dirt", texture: "textures/items/dirt.png", block: "dirt"),
+
+    // TODO: Have these be items textures, or computed
+    (name: "stone", texture: "textures/blocks/stone.png", block: "stone"),
+    (name: "grass", texture: "textures/blocks/grass.png", block: "grass"),
+    (name: "plank", texture: "textures/blocks/plank.png", block: "plank"),
+    (name: "iron_ore", texture: "textures/blocks/iron_ore.png", block: "iron_ore"),
 ]

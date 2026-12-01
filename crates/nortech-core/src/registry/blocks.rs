@@ -24,6 +24,9 @@ pub struct BlockDef {
 
     #[serde(default)]
     pub texture: Option<String>,
+
+    #[serde(default)]
+    pub item: Option<String>,
 }
 
 impl RegistryId for BlockId {
@@ -74,7 +77,12 @@ impl BlockRegistry {
     /// Returns a registry containing only air.
     pub fn new() -> Self {
         let mut this = Self(Registry::new());
-        let air = BlockDef { name: "air".into(), solid: false, texture: None };
+        let air = BlockDef {
+            name: "air".into(),
+            solid: false,
+            texture: None,
+            item: None,
+        };
         let id = this.0.insert(air).unwrap();
         debug_assert_eq!(id, BlockId::AIR);
         this
@@ -104,7 +112,12 @@ fn regular_block(
     name: impl Into<String>,
     texture: impl Into<String>,
 ) -> BlockDef {
-    BlockDef { name: name.into(), solid: true, texture: Some(texture.into()) }
+    BlockDef {
+        name: name.into(),
+        solid: true,
+        texture: Some(texture.into()),
+        item: None,
+    }
 }
 
 impl Default for BlockRegistry {
@@ -154,7 +167,12 @@ mod test {
 
     #[test]
     fn air_cannot_be_redefined() {
-        let air = BlockDef { name: "air".into(), solid: true, texture: None };
+        let air = BlockDef {
+            name: "air".into(),
+            solid: true,
+            texture: None,
+            item: None,
+        };
         let err = BlockRegistry::try_from(vec![air]);
         assert_eq!(err, Err(DuplicateName("air".into())));
     }
