@@ -2,7 +2,9 @@ use std::{num::NonZeroU32, sync::Arc};
 
 use serde::{Deserialize, Serialize};
 
-use crate::registry::items::{ItemDef, ItemId, ItemRegistry};
+use crate::registry::items::{
+    DEFAULT_DEFAULT_STACK_SIZE, ItemDef, ItemId, ItemRegistry,
+};
 
 #[cfg(test)]
 mod test;
@@ -238,5 +240,22 @@ impl Inventory {
 
     pub fn get(&self, slot: usize) -> Option<&ItemStack> {
         self.slots.get(slot)?.as_ref()
+    }
+}
+
+impl ItemDef {
+    pub fn default_item_def(
+        name: impl Into<String>,
+        texture: impl Into<String>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            default_stack_size: DEFAULT_DEFAULT_STACK_SIZE,
+            texture: texture.into(),
+        }
+    }
+
+    pub fn with_default_stack_size(self, size: NonZeroU32) -> Self {
+        Self { default_stack_size: size, ..self }
     }
 }

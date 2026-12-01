@@ -2,21 +2,8 @@ use super::*;
 
 fn registry() -> ItemRegistry {
     let mut r = ItemRegistry::new();
-
-    r.insert(ItemDef {
-        name: "iron".to_owned(),
-        default_stack_size: 64.try_into().unwrap(),
-    })
-    .ok()
-    .unwrap();
-
-    r.insert(ItemDef {
-        name: "gold".to_owned(),
-        default_stack_size: 64.try_into().unwrap(),
-    })
-    .ok()
-    .unwrap();
-
+    r.insert(ItemDef::default_item_def("iron", "")).ok().unwrap();
+    r.insert(ItemDef::default_item_def("gold", "")).ok().unwrap();
     r
 }
 
