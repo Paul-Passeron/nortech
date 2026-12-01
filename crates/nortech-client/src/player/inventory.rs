@@ -151,7 +151,7 @@ impl PlayerInventoryPlugin {
     }
 
     fn render_ui(
-        player: Query<
+        player: Single<
             (Ref<InventoryComponent>, Ref<PlayerInventoryState>),
             With<Player>,
         >,
@@ -166,7 +166,7 @@ impl PlayerInventoryPlugin {
         >,
         item_textures: Res<ItemTextures>,
     ) {
-        let Ok((inv, state)) = player.single() else { return };
+        let (inv, state) = player.into_inner();
 
         if !(inv.is_changed()
             || state.is_changed()
