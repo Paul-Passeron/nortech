@@ -55,11 +55,8 @@ impl ItemTexturesPlugin {
         let mut textures = Self::get_empty_textures(&assets);
 
         for (item, def) in registry.iter() {
-            let path: AssetPath<'_> = def.texture.clone().into();
-            if !path.path().exists() {
-                logger.error(format!("Coult not load item `{}`'s texture at `{}` as it doesn't exist", def.name, def.texture));
-                continue;
-            }
+            // TODO: validate textures in a way that is consistent with bevy
+            // asset loading
             let texture: Handle<Image> = assets.load(&def.texture);
             textures.insert_item(item, texture);
         }

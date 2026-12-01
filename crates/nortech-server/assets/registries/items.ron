@@ -1,3 +1,3 @@
 [
-    (name: "dirt", block: "dirt", texture: "textures/items/asdfjknifudirt.png")
+    (name: "dirt", block: "dirt", texture: "textures/items/dirt.png")
 ]
