@@ -16,6 +16,10 @@ struct HotbarSlot(usize);
 #[derive(Debug, Component)]
 struct HotbarIcon(usize);
 
+/// Marks the stack count text inside hotbar slot `.0`.
+#[derive(Debug, Component)]
+struct HotbarCount(usize);
+
 impl PlayerInventoryPlugin {
     const SLOT_SIZE: f32 = 48.0;
     const SLOT_GAP: f32 = 6.0;
@@ -45,7 +49,11 @@ impl PlayerInventoryPlugin {
         let Ok(inv) = inventories.get(add.entity) else { return };
         commands.spawn(Self::root()).with_children(|root| {
             for i in 0..inv.slot_count() {
-                root.spawn(Self::slot(i)).with_child(Self::icon(i));
+                root.spawn(Self::slot(i)).with_children(|slot| {
+                    slot.spawn(Self::icon(i));
+                    // Spawned after the icon so it draws on top of it.
+                    slot.spawn(Self::count(i));
+                });
             }
         });
     }
@@ -90,6 +98,26 @@ impl PlayerInventoryPlugin {
             // would overflow the slot.
             Node { flex_grow: 1.0, margin: UiRect::all(px(6)), ..default() },
             ImageNode::default(),
+            Visibility::Hidden,
+        )
+    }
+
+    /// Small count in the slot's bottom-right corner. Absolutely positioned
+    /// so it overlaps the icon instead of taking layout space from it.
+    fn count(index: usize) -> impl Bundle {
+        (
+            HotbarCount(index),
+            Node {
+                position_type: PositionType::Absolute,
+                right: px(3),
+                bottom: px(1),
+                ..default()
+            },
+            Text::default(),
+            TextFont { font_size: FontSize::Px(12.0), ..default() },
+            TextColor(Color::WHITE),
+            // Keeps the number readable over light textures.
+            TextShadow::default().color = Srgba::new(0.0, 0.0, 0.0, 0.0).into(),
             Visibility::Hidden,
         )
     }
@@ -173,7 +201,14 @@ impl PlayerInventoryPlugin {
             With<Player>,
         >,
         mut slots: Query<(&HotbarSlot, &mut BackgroundColor, &mut Outline)>,
-        mut icons: Query<(&HotbarIcon, &mut ImageNode, &mut Visibility)>,
+        mut icons: Query<
+            (&HotbarIcon, &mut ImageNode, &mut Visibility),
+            Without<HotbarCount>,
+        >,
+        mut counts: Query<
+            (&HotbarCount, &mut Text, &mut Visibility),
+            Without<HotbarIcon>,
+        >,
         item_textures: Res<ItemTextures>,
     ) {
         let Ok((inv, state)) = player.single() else { return };
@@ -208,6 +243,20 @@ impl PlayerInventoryPlugin {
                     *visibility = Visibility::Inherited;
                 }
                 None => *visibility = Visibility::Hidden,
+            }
+        }
+
+        for (count, mut text, mut visibility) in &mut counts {
+            // A single item doesn't need a number.
+            match inv.get(count.0).map(|stack| stack.count().get()) {
+                Some(n) if n > 1 => {
+                    let n = n.to_string();
+                    if text.0 != n {
+                        text.0 = n;
+                    }
+                    *visibility = Visibility::Inherited;
+                }
+                _ => *visibility = Visibility::Hidden,
             }
         }
     }
