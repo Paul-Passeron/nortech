@@ -8,6 +8,7 @@ pub const MISSING_TEXTURE_LAYER: u32 = 0;
 
 pub struct BlockTextures {
     textures: HashMap<BlockId, Option<u32>>,
+
     /// Texture paths in layer order, starting at layer
     /// `MISSING_TEXTURE_LAYER + 1`.
     paths: Vec<String>,

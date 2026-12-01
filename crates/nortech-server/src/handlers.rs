@@ -20,7 +20,11 @@ impl Server {
         let spawn = self.player_state(player_id).pos;
         self.send(
             Target::Client(client),
-            WelcomeMsg { player_id, spawn, registry: self.registry.clone() },
+            WelcomeMsg {
+                player_id,
+                spawn,
+                registries: self.registries.clone(),
+            },
         );
     }
 

@@ -2,6 +2,8 @@ use std::{collections::HashMap, fmt};
 
 use serde::{Deserialize, Serialize};
 
+use crate::registry::{blocks::BlockRegistry, items::ItemRegistry};
+
 pub mod blocks;
 pub mod items;
 
@@ -133,4 +135,10 @@ impl<T: RegistryObject> From<Registry<T>> for Vec<T> {
     fn from(registry: Registry<T>) -> Self {
         registry.items
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Registries {
+    pub blocks: BlockRegistry,
+    pub items: ItemRegistry,
 }

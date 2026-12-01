@@ -81,7 +81,8 @@ impl Server {
 
         for pos in wanted {
             if !self.world.load_chunk(pos) {
-                let chunk = self.generator.generate_chunk(pos, &self.registry);
+                let chunk =
+                    self.generator.generate_chunk(pos, &self.registries.blocks);
                 self.world.add_chunk_unchecked(pos, chunk);
             }
         }

@@ -252,10 +252,15 @@ impl ItemDef {
             name: name.into(),
             default_stack_size: DEFAULT_DEFAULT_STACK_SIZE,
             texture: texture.into(),
+            block: None,
         }
     }
 
     pub fn with_default_stack_size(self, size: NonZeroU32) -> Self {
         Self { default_stack_size: size, ..self }
+    }
+
+    pub fn for_block(self, name: impl Into<String>) -> Self {
+        Self { block: Some(name.into()), ..self }
     }
 }

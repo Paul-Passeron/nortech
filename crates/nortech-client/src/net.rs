@@ -190,7 +190,7 @@ fn handle_welcome(commands: &mut Commands, welcome: WelcomeMsg) {
     commands.trigger(Welcomed {
         player_id: welcome.player_id,
         spawn: welcome.spawn,
-        registry: welcome.registry,
+        registries: welcome.registries,
     });
 }
 

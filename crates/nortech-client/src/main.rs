@@ -4,7 +4,7 @@ use bevy::{
     window::{CursorGrabMode, CursorOptions},
 };
 use clap::Parser;
-use nortech_core::{player::PlayerId, registry::blocks::BlockRegistry};
+use nortech_core::{player::PlayerId, registry::Registries};
 
 use crate::{
     cli::CliArgs,
@@ -33,7 +33,7 @@ mod world;
 pub struct Welcomed {
     pub player_id: PlayerId,
     pub spawn: Vec3,
-    pub registry: BlockRegistry,
+    pub registries: Registries,
 }
 
 fn main() {

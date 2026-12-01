@@ -20,6 +20,12 @@ pub struct ItemDef {
     #[serde(default = "get_default_stack_size")]
     pub default_stack_size: NonZeroU32,
 
+    // Block name, as it has to be serialized / deserialized and the block id
+    // needs the registry. Should I fix that? Seems to me it would make parsing
+    // the ron file a pain in the ass...
+    #[serde(default)]
+    pub block: Option<String>,
+
     pub texture: String,
 }
 

@@ -3905,6 +3905,7 @@ dependencies = [
  "noise",
  "nortech-core",
  "ron",
+ "serde",
 ]
 
 [[package]]

@@ -50,7 +50,10 @@ impl PlayerPlugin {
     ) {
         // Block textures are rebuilt by `BlockTexturesPlugin` when the
         // registry changes.
-        std::mem::swap(&mut registry.0, &mut welcome.registry);
+        std::mem::swap(&mut registry.0, &mut welcome.registries.blocks);
+
+        // TODO: Use items registries too
+
         player.translation = welcome.spawn;
     }
 }

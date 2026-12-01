@@ -156,7 +156,7 @@ mod test {
     fn registry() -> BlockRegistry {
         registry_from_ron_file(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/assets/block_registry.ron"
+            "/assets/registries/blocks.ron"
         ))
         .unwrap()
     }

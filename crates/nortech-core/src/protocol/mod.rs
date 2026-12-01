@@ -5,8 +5,7 @@ use macros::messages;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BlockId, BlockPos, Chunk, ChunkPos, player::PlayerId,
-    registry::blocks::BlockRegistry,
+    BlockId, BlockPos, Chunk, ChunkPos, player::PlayerId, registry::Registries,
 };
 
 pub mod channel;
@@ -54,7 +53,7 @@ messages! {
         Welcome(WelcomeMsg) {
             pub player_id: PlayerId,
             pub spawn: Vec3,
-            pub registry: BlockRegistry,
+            pub registries: Registries,
         },
 
         ChunkData(ChunkDataMsg) custom_debug {
