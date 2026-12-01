@@ -70,7 +70,7 @@ impl Server {
             Ok(()) => (),
             Err(err) => match err {
                 ConnectionError::Disconnected => {
-                    self.disconnect_client(client_id)
+                    self.disconnect_client(client_id);
                 }
                 ConnectionError::Io(error) => {
                     eprintln!("Io error while sending message: {error:?}");

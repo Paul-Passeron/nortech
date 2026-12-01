@@ -131,11 +131,11 @@ impl NetPlugin {
                     ConnectionError::Io(error) => logger.error(format!(
                         "Io error while receiving from server {error}"
                     )),
-                    ConnectionError::Serialize(error_kind)|
-                    ConnectionError::Deserialize(error_kind) => {
+                    ConnectionError::Serialize(error_kind)
+                    | ConnectionError::Deserialize(error_kind) => {
                         logger.error(format!(
                             "Serde error while receiving from server {error_kind}"
-                        ))
+                        ));
                     }
                 },
             }
@@ -190,7 +190,7 @@ fn handle_welcome(commands: &mut Commands, welcome: WelcomeMsg) {
     commands.trigger(Welcomed {
         player_id: welcome.player_id,
         spawn: welcome.spawn,
-        registry: welcome.registry,
+        registries: welcome.registries,
     });
 }
 

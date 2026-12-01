@@ -20,7 +20,11 @@ impl Server {
         let spawn = self.player_state(player_id).pos;
         self.send(
             Target::Client(client),
-            WelcomeMsg { player_id, spawn, registry: self.registry.clone() },
+            WelcomeMsg {
+                player_id,
+                spawn,
+                registries: self.registries.clone(),
+            },
         );
     }
 
@@ -186,7 +190,7 @@ impl Server {
                         }
                         ConnectionError::Serialize(error_kind)
                         | ConnectionError::Deserialize(error_kind) => {
-                            eprintln!("Serde error: {error_kind:?}")
+                            eprintln!("Serde error: {error_kind:?}");
                             // TODO: Should we break on all errors ?
                         }
                     },

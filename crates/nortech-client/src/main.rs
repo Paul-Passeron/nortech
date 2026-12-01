@@ -4,7 +4,7 @@ use bevy::{
     window::{CursorGrabMode, CursorOptions},
 };
 use clap::Parser;
-use nortech_core::{player::PlayerId, registry::blocks::BlockRegistry};
+use nortech_core::{player::PlayerId, registry::Registries};
 
 use crate::{
     cli::CliArgs,
@@ -14,7 +14,8 @@ use crate::{
     registry::RegistryPlugin,
     render::{
         chunk::ChunkRenderPlugin, crosshair::CrosshairPlugin,
-        lighting::LightingPlugin, textures::BlockTexturesPlugin,
+        items::ItemTexturesPlugin, lighting::LightingPlugin,
+        textures::BlockTexturesPlugin,
     },
     sets::ClientSetsPlugin,
     world::{WorldRes, prediction::PendingEdits},
@@ -33,7 +34,7 @@ mod world;
 pub struct Welcomed {
     pub player_id: PlayerId,
     pub spawn: Vec3,
-    pub registry: BlockRegistry,
+    pub registries: Registries,
 }
 
 fn main() {
@@ -68,6 +69,7 @@ fn main() {
             LoggingPlugin { level: logging_level },
             RegistryPlugin,
             BlockTexturesPlugin,
+            ItemTexturesPlugin,
         ))
         .add_systems(Startup, cursor_grab)
         .run();

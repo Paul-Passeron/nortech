@@ -11,12 +11,12 @@ use nortech_core::{
     ChunkPos, TICK_PER_SECOND, World,
     player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{ClientMsg, ServerMsg, transport::Connection},
-    registry::blocks::BlockRegistry,
+    registry::Registries,
 };
 
 use crate::{
     clients::{ClientId, ClientState, PlayerState},
-    registry::registry_from_ron_file,
+    registry::{plain_registry_from_ron_file, registry_from_ron_file},
     world_gen::{WorldGen, noise_gen::NoiseGen},
 };
 
@@ -48,7 +48,7 @@ pub struct Server {
     /// client left), so the loaded chunks must be recomputed.
     wanted_chunks_changed: bool,
 
-    registry: BlockRegistry,
+    registries: Registries,
 
     // Clients
     clients: BTreeMap<ClientId, ClientState>,
@@ -70,16 +70,22 @@ pub struct Server {
 
 impl Server {
     pub fn new<T: WorldGen + 'static>(generator: T) -> Self {
+        let blocks = registry_from_ron_file(PathBuf::from(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/registries/blocks.ron"
+        )))
+        .unwrap();
+        let items = plain_registry_from_ron_file(PathBuf::from(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/registries/items.ron"
+        )))
+        .unwrap();
         Self {
             world: World::empty(),
             generator: Box::new(generator),
             wanted_chunks_changed: false,
 
-            registry: registry_from_ron_file(PathBuf::from(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/assets/block_registry.ron"
-            )))
-            .unwrap(),
+            registries: Registries { blocks, items },
 
             clients: BTreeMap::new(),
             next_client_id: 0,

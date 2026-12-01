@@ -89,6 +89,11 @@ impl BlockRegistry {
         self.0.ids()
     }
 
+    /// Number of blocks registered, including air.
+    pub const fn count(&self) -> usize {
+        self.0.len()
+    }
+
     /// Every block with its id, air included, in id order.
     pub fn iter(&self) -> impl Iterator<Item = (BlockId, &BlockDef)> + '_ {
         self.0.iter()

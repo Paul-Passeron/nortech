@@ -2,14 +2,18 @@ use std::{num::NonZeroU32, sync::Arc};
 
 use serde::{Deserialize, Serialize};
 
-use crate::registry::items::{ItemDef, ItemId, ItemRegistry};
+use crate::registry::items::{
+    DEFAULT_DEFAULT_STACK_SIZE, ItemDef, ItemId, ItemRegistry,
+};
 
 #[cfg(test)]
 mod test;
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(
+    Debug, Default, Clone, PartialEq, Eq, Hash, Serialize, Deserialize,
+)]
 pub struct ItemMetadata {
-    stack_size_override: Option<NonZeroU32>,
+    pub stack_size_override: Option<NonZeroU32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -20,8 +24,8 @@ pub struct ItemType {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ItemStack {
-    item: ItemType,
-    count: NonZeroU32,
+    pub item: ItemType,
+    pub count: NonZeroU32,
 }
 
 pub struct SlotAcceptance {
@@ -83,11 +87,7 @@ impl Inventory {
         self.slots.len()
     }
 
-    fn get_stack_size(
-        &self,
-        registry: &ItemRegistry,
-        item: &ItemType,
-    ) -> NonZeroU32 {
+    fn get_stack_size(registry: &ItemRegistry, item: &ItemType) -> NonZeroU32 {
         item.metadata
             .stack_size_override
             .unwrap_or_else(|| registry.default_stack_size(item.id))
@@ -99,7 +99,7 @@ impl Inventory {
         slot: usize,
         stack: ItemStack,
     ) -> InventoryResult<InsertResponse> {
-        let stack_size = self.get_stack_size(registry, &stack.item);
+        let stack_size = Self::get_stack_size(registry, &stack.item);
         if self.slot_count() <= slot {
             return Err(InventoryError::InvalidSlot {
                 max: self.slot_count(),
@@ -109,9 +109,7 @@ impl Inventory {
         let slot_opt = &self.slots[slot];
         let leftover = match slot_opt {
             Some(current) => {
-                if current.item != stack.item {
-                    Some(stack)
-                } else {
+                if current.item == stack.item {
                     let wanted_stack_size =
                         current.count.saturating_add(stack.count.get());
                     if wanted_stack_size <= stack_size {
@@ -138,6 +136,8 @@ impl Inventory {
                             count: leftover_count,
                         })
                     }
+                } else {
+                    Some(stack)
                 }
             }
             None => {
@@ -238,5 +238,48 @@ impl Inventory {
 
     pub fn get(&self, slot: usize) -> Option<&ItemStack> {
         self.slots.get(slot)?.as_ref()
+    }
+}
+
+impl ItemDef {
+    #[must_use]
+    pub fn default_item_def(
+        name: impl Into<String>,
+        texture: impl Into<String>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            default_stack_size: DEFAULT_DEFAULT_STACK_SIZE,
+            texture: texture.into(),
+            block: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_default_stack_size(self, size: NonZeroU32) -> Self {
+        Self { default_stack_size: size, ..self }
+    }
+
+    #[must_use]
+    pub fn for_block(self, name: impl Into<String>) -> Self {
+        Self { block: Some(name.into()), ..self }
+    }
+}
+
+impl ItemStack {
+    pub const fn id(&self) -> ItemId {
+        self.item.id
+    }
+
+    pub const fn count(&self) -> NonZeroU32 {
+        self.count
+    }
+
+    pub const fn item_type(&self) -> &ItemType {
+        &self.item
+    }
+
+    pub const fn metadata(&self) -> &ItemMetadata {
+        &self.item.metadata
     }
 }

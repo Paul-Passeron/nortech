@@ -7,10 +7,26 @@ use crate::registry::{Registry, RegistryId, RegistryObject};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ItemId(pub u16);
 
+pub const DEFAULT_DEFAULT_STACK_SIZE: NonZeroU32 = NonZeroU32::new(64).unwrap();
+
+const fn get_default_stack_size() -> NonZeroU32 {
+    DEFAULT_DEFAULT_STACK_SIZE
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ItemDef {
     pub name: String,
+
+    #[serde(default = "get_default_stack_size")]
     pub default_stack_size: NonZeroU32,
+
+    // Block name, as it has to be serialized / deserialized and the block id
+    // needs the registry. Should I fix that? Seems to me it would make parsing
+    // the ron file a pain in the ass...
+    #[serde(default)]
+    pub block: Option<String>,
+
+    pub texture: String,
 }
 
 impl RegistryId for ItemId {
