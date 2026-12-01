@@ -6,7 +6,9 @@ use crate::{
     Welcomed,
     logging::Logger,
     player::{
-        inventory::InventoryComponent,
+        inventory::{
+            InventoryComponent, PlayerInventoryPlugin, PlayerInventoryState,
+        },
         movement::{
             BodyStateComponent, MovementMode, change_movement_mode,
             send_player_move, update_look, update_position,
@@ -31,7 +33,8 @@ pub struct PlayerPlugin;
     Transform,
     MovementMode,
     BodyStateComponent,
-    InventoryComponent = InventoryComponent::default_for_player()
+    InventoryComponent = InventoryComponent::default_for_player(),
+    PlayerInventoryState
 )]
 pub struct Player;
 
@@ -79,16 +82,20 @@ impl PlayerPlugin {
 
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((TargetedBlockPlugin, PlaceBreakBlocksPlugin))
-            .add_systems(Startup, Self::spawn_player)
-            .add_systems(Update, update_look.in_set(ClientSet::Input))
-            .add_systems(
-                Update,
-                (change_movement_mode, update_position)
-                    .chain()
-                    .in_set(ClientSet::Input),
-            )
-            .add_systems(Update, send_player_move.in_set(ClientSet::Send))
-            .add_observer(Self::get_welcomed);
+        app.add_plugins((
+            TargetedBlockPlugin,
+            PlaceBreakBlocksPlugin,
+            PlayerInventoryPlugin,
+        ))
+        .add_systems(Startup, Self::spawn_player)
+        .add_systems(Update, update_look.in_set(ClientSet::Input))
+        .add_systems(
+            Update,
+            (change_movement_mode, update_position)
+                .chain()
+                .in_set(ClientSet::Input),
+        )
+        .add_systems(Update, send_player_move.in_set(ClientSet::Send))
+        .add_observer(Self::get_welcomed);
     }
 }

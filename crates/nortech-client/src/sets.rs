@@ -12,6 +12,8 @@ pub enum ClientSet {
     Send,
     /// Turn world changes into meshes.
     Render,
+    /// Render UI overlay
+    Ui,
 }
 
 pub struct ClientSetsPlugin;
@@ -25,6 +27,7 @@ impl Plugin for ClientSetsPlugin {
                 ClientSet::Receive,
                 ClientSet::Send,
                 ClientSet::Render,
+                ClientSet::Ui,
             )
                 .chain(),
         );
