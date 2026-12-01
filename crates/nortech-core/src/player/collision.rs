@@ -4,7 +4,7 @@ use crate::{
     BlockPos, World,
     aabb::Aabb,
     player::{PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_WIDTH},
-    registry::BlockRegistry,
+    registry::blocks::BlockRegistry,
 };
 
 pub const PLAYER_AABB: Aabb = Aabb::new(

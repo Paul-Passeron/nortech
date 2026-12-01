@@ -78,7 +78,7 @@ impl Plugin for TargetedBlockPlugin {
 mod test {
     use nortech_core::{
         BlockId, BlockPos, Chunk, ChunkPos, World, face::BlockFace,
-        registry::BlockRegistry,
+        registry::blocks::BlockRegistry,
     };
 
     use super::*;

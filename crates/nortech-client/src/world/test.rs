@@ -1,5 +1,5 @@
 use nortech_core::{
-    BlockId, CHUNK_SIZE, Chunk, ChunkPos, registry::BlockRegistry,
+    BlockId, CHUNK_SIZE, Chunk, ChunkPos, registry::blocks::BlockRegistry,
 };
 
 use super::*;

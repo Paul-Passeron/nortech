@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use nortech_core::registry::BlockRegistry;
+use nortech_core::registry::blocks::BlockRegistry;
 
 pub struct RegistryPlugin;
 

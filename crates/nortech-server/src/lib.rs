@@ -11,7 +11,7 @@ use nortech_core::{
     ChunkPos, TICK_PER_SECOND, World,
     player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{ClientMsg, ServerMsg, transport::Connection},
-    registry::BlockRegistry,
+    registry::blocks::BlockRegistry,
 };
 
 use crate::{

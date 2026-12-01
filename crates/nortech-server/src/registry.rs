@@ -1,6 +1,6 @@
 use std::{fs::read_to_string, path::Path};
 
-use nortech_core::registry::BlockRegistry;
+use nortech_core::registry::blocks::BlockRegistry;
 use ron::extensions::Extensions;
 
 #[derive(Debug)]

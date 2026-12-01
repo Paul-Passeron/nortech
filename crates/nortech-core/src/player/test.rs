@@ -2,7 +2,8 @@ use glam::{BVec3, Vec3, vec3};
 
 use super::*;
 use crate::{
-    BlockId, Chunk, ChunkPos, World, aabb::Aabb, registry::BlockRegistry,
+    BlockId, Chunk, ChunkPos, World, aabb::Aabb,
+    registry::blocks::BlockRegistry,
 };
 
 fn world(solid: impl Fn(i32, i32, i32) -> bool) -> World {

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     BlockId, BlockPos, Chunk, ChunkPos, player::PlayerId,
-    registry::BlockRegistry,
+    registry::blocks::BlockRegistry,
 };
 
 pub mod channel;

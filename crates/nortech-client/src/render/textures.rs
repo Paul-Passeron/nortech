@@ -7,7 +7,7 @@ use bevy::{
     },
 };
 use nortech_core::{
-    registry::BlockRegistry,
+    registry::blocks::BlockRegistry,
     textures::{BlockTextures, MISSING_TEXTURE_LAYER},
 };
 

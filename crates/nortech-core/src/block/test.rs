@@ -1,5 +1,5 @@
 use crate::{
-    BlockId, BlockPos, Chunk, LocalPos, World, registry::BlockRegistry,
+    BlockId, BlockPos, Chunk, LocalPos, World, registry::blocks::BlockRegistry,
 };
 
 #[track_caller]
