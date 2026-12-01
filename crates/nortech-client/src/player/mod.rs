@@ -4,6 +4,7 @@ use nortech_core::player::PLAYER_EYE_HEIGHT;
 
 use crate::{
     Welcomed,
+    logging::Logger,
     player::{
         inventory::InventoryComponent,
         movement::{
@@ -13,7 +14,7 @@ use crate::{
         place_blocks::PlaceBreakBlocksPlugin,
         targetted_block::TargetedBlockPlugin,
     },
-    registry::BlockRegistryRes,
+    registry::{BlockRegistryRes, ItemRegistryRes},
     sets::ClientSet,
 };
 
@@ -54,13 +55,23 @@ impl PlayerPlugin {
     fn get_welcomed(
         mut welcome: On<Welcomed>,
         mut player: Single<&mut Transform, With<Player>>,
-        mut registry: ResMut<BlockRegistryRes>,
+        mut block_r: ResMut<BlockRegistryRes>,
+        mut item_r: ResMut<ItemRegistryRes>,
+        logger: Res<Logger>,
     ) {
         // Block textures are rebuilt by `BlockTexturesPlugin` when the
         // registry changes.
-        std::mem::swap(&mut registry.0, &mut welcome.registries.blocks);
+        std::mem::swap(&mut block_r.0, &mut welcome.registries.blocks);
+        logger.info(format!(
+            "Loaded block registry with {} entries.",
+            block_r.0.count()
+        ));
 
-        // TODO: Use items registries too
+        std::mem::swap(&mut item_r.0, &mut welcome.registries.items);
+        logger.info(format!(
+            "Loaded item registry with {} entries.",
+            item_r.0.len()
+        ));
 
         player.translation = welcome.spawn;
     }
