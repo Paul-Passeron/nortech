@@ -1,7 +1,7 @@
 use noise::{NoiseFn, Perlin};
 use nortech_core::{
     BlockId, BlockPos, CHUNK_SIZE, Chunk, ChunkPos, LocalPos,
-    registry::BlockRegistry,
+    registry::blocks::BlockRegistry,
 };
 
 use crate::world_gen::WorldGen;

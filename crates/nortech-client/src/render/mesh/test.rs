@@ -1,7 +1,7 @@
 use bevy::mesh::MeshCompressionArgs;
 use nortech_core::{
     BlockId, Chunk, ChunkPos, LocalPos, World, meshing::build_chunk_mesh,
-    registry::BlockRegistry, textures::BlockTextures,
+    registry::blocks::BlockRegistry, textures::BlockTextures,
 };
 
 use super::*;

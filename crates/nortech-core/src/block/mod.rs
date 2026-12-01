@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 pub use location::*;
 use serde::{Deserialize, Serialize};
 
-use crate::registry::BlockRegistry;
+use crate::registry::blocks::BlockRegistry;
 
 mod location;
 pub mod raycast;

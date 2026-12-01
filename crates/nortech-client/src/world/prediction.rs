@@ -81,7 +81,7 @@ fn set_if_different(world: &mut World, pos: BlockPos, block: BlockId) -> bool {
 
 #[cfg(test)]
 mod test {
-    use nortech_core::{Chunk, registry::BlockRegistry};
+    use nortech_core::{Chunk, registry::blocks::BlockRegistry};
 
     use super::*;
 

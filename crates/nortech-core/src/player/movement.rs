@@ -2,7 +2,7 @@ use glam::{BVec3, Vec2, Vec3, Vec3Swizzles, vec3};
 
 use crate::{
     TICK_PER_SECOND, World, aabb::Aabb, player::move_and_collide,
-    registry::BlockRegistry,
+    registry::blocks::BlockRegistry,
 };
 
 pub const MAX_DT: f32 = 0.05;

@@ -4,7 +4,7 @@ use bevy::{
     window::{CursorGrabMode, CursorOptions},
 };
 use clap::Parser;
-use nortech_core::{player::PlayerId, registry::BlockRegistry};
+use nortech_core::{player::PlayerId, registry::blocks::BlockRegistry};
 
 use crate::{
     cli::CliArgs,

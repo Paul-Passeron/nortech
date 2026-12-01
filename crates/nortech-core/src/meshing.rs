@@ -153,7 +153,7 @@ pub fn build_chunk_mesh(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Chunk, registry::BlockRegistry};
+    use crate::{Chunk, registry::blocks::BlockRegistry};
 
     #[test]
     fn empty_chunk_has_no_faces() {

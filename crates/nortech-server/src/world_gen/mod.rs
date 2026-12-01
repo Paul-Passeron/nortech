@@ -1,4 +1,4 @@
-use nortech_core::{Chunk, ChunkPos, registry::BlockRegistry};
+use nortech_core::{Chunk, ChunkPos, registry::blocks::BlockRegistry};
 
 pub mod noise_gen;
 pub mod superflat;

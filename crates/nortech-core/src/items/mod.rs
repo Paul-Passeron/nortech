@@ -2,13 +2,10 @@ use std::{num::NonZeroU32, sync::Arc};
 
 use serde::{Deserialize, Serialize};
 
-use crate::registry::{Registry, RegistryId, RegistryObject};
+use crate::registry::items::{ItemDef, ItemId, ItemRegistry};
 
 #[cfg(test)]
 mod test;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ItemId(pub u16);
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ItemMetadata {
@@ -42,30 +39,6 @@ pub struct Inventory {
     slot_rules: Arc<[SlotRule]>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ItemDef {
-    pub name: String,
-    pub default_stack_size: NonZeroU32,
-}
-
-impl RegistryId for ItemId {
-    fn from_index(index: usize) -> Option<Self> {
-        Some(Self(index.try_into().ok()?))
-    }
-
-    fn index(self) -> usize {
-        self.0 as usize
-    }
-}
-
-impl RegistryObject for ItemDef {
-    type Id = ItemId;
-
-    fn name(&self) -> &str {
-        &self.name
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct InsertResponse {
     pub leftover: Option<ItemStack>,
@@ -82,8 +55,6 @@ pub enum InventoryError {
 }
 
 pub type InventoryResult<T> = Result<T, InventoryError>;
-
-pub type ItemRegistry = Registry<ItemDef>;
 
 impl ItemRegistry {
     pub fn def(&self, item: ItemId) -> &ItemDef {

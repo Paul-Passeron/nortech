@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::{BlockId, registry::BlockRegistry};
+use crate::{BlockId, registry::blocks::BlockRegistry};
 
 /// Texture layer used for blocks unknown to the registry, and for textures
 /// that failed to load.
