@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use bevy::{asset::AssetPath, prelude::*};
+use bevy::prelude::*;
 use const_format::concatcp;
 use nortech_core::registry::items::ItemId;
 

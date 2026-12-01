@@ -29,7 +29,6 @@ impl PlaceBreakBlocksPlugin {
         logger: Res<Logger>,
         br: Res<BlockRegistryRes>,
         ir: Res<ItemRegistryRes>,
-
         mut player: Single<
             (&mut InventoryComponent, &PlayerInventoryState),
             With<Player>,
