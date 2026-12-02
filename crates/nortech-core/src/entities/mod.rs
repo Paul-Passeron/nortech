@@ -1,9 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-use crate::BlockPos;
+use crate::{BlockPos, TICK_PER_SECOND};
 
 #[derive(Debug, Clone, Default)]
-pub struct GreeterState;
+pub struct GreeterState {
+    pub tick_count: u64,
+}
 
 #[derive(Debug, Clone)]
 pub enum BlockEntity {
@@ -28,7 +30,11 @@ impl BlockEntityKind {
 impl GreeterState {
     pub fn tick(&mut self, pos: BlockPos) {
         // TODO: This should take some input and return / mutate something
-        println!("Hello from greeter ! pos = {pos:?}");
+        println!(
+            "Hello from greeter ! pos = {pos:?}, time = {:.2}",
+            self.tick_count as f32 / TICK_PER_SECOND as f32
+        );
+        self.tick_count = self.tick_count.wrapping_add(1);
     }
 }
 
