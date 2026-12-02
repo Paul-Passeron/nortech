@@ -111,8 +111,13 @@ impl Server {
         this.add_chunk_unchecked(pos, chunk);
 
         let height = this.generator.surface_height(1, 1);
+        let height = if height % CHUNK_SIZE == CHUNK_SIZE - 1 {
+            height
+        } else {
+            height + 1
+        };
         this.world.set_block(
-            BlockPos::new(1, (height + 1).min(CHUNK_SIZE), 1),
+            BlockPos::new(1, height, 1),
             greeter,
             &this.registries.blocks,
         );
