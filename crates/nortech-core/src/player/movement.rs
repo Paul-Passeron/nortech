@@ -112,7 +112,7 @@ impl BodyState {
         }
 
         if self.grounded && p_in.jump {
-            self.velocity_y += JUMP_SPEED;
+            self.velocity_y = JUMP_SPEED;
         }
 
         validated_movement
