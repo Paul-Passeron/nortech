@@ -69,6 +69,7 @@ pub struct Server {
     max_player_reach: f32,
     player_chunk_load_count: u32,
     chunks_per_tick: u32,
+    allow_collision_placing: bool,
 }
 
 impl Server {
@@ -101,6 +102,7 @@ impl Server {
             // Slightly higher than in the client as the server
             // calculates from the center of the block.
             max_player_reach: 6.0,
+            allow_collision_placing: false,
         };
 
         let greeter =
