@@ -74,7 +74,7 @@ impl Server {
     ) {
         if let Some(block) = new_block {
             let previous_block = self.world.get_block_or_air(pos);
-            self.world.set_block(pos, block);
+            self.set_block(pos, block);
             self.send(
                 Target::HasChunkExcept(pos.chunk(), client),
                 BlockChangedMsg { pos, block },
@@ -88,7 +88,7 @@ impl Server {
 
     pub fn change_block(&mut self, pos: BlockPos, block: BlockId) {
         let chunk_pos = pos.chunk();
-        let _ = self.world.set_block(pos, block);
+        let _ = self.set_block(pos, block);
         self.send(Target::HasChunk(chunk_pos), BlockChangedMsg { pos, block });
     }
 

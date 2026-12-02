@@ -8,7 +8,7 @@ use std::{
 
 use glam::Vec3;
 use nortech_core::{
-    ChunkPos, TICK_PER_SECOND, World,
+    ChunkPos, TICK_PER_SECOND,
     player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{ClientMsg, ServerMsg, transport::Connection},
     registry::Registries,
@@ -17,6 +17,7 @@ use nortech_core::{
 use crate::{
     clients::{ClientId, ClientState, PlayerState},
     registry::{plain_registry_from_ron_file, registry_from_ron_file},
+    world::ServerWorld,
     world_gen::{WorldGen, noise_gen::NoiseGen},
 };
 
@@ -26,6 +27,7 @@ mod inventory;
 mod outbox;
 pub mod registry;
 mod streaming;
+mod world;
 pub mod world_gen;
 
 #[cfg(test)]
@@ -43,7 +45,7 @@ pub enum Target {
 
 pub struct Server {
     // World
-    world: World,
+    world: ServerWorld,
     generator: Box<dyn WorldGen>,
     /// Set when the chunks players want changed outside of streaming (a
     /// client left), so the loaded chunks must be recomputed.
@@ -82,7 +84,7 @@ impl Server {
         )))
         .unwrap();
         Self {
-            world: World::empty(),
+            world: ServerWorld::empty(),
             generator: Box::new(generator),
             wanted_chunks_changed: false,
 

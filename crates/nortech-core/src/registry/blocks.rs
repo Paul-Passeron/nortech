@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     BlockId,
+    entities::BlockEntity,
     registry::{DuplicateName, Registry, RegistryId, RegistryObject},
 };
 
@@ -105,6 +106,11 @@ impl BlockRegistry {
     /// Every block with its id, air included, in id order.
     pub fn iter(&self) -> impl Iterator<Item = (BlockId, &BlockDef)> + '_ {
         self.0.iter()
+    }
+
+    pub fn get_default_entity(&self, _block: BlockId) -> Option<BlockEntity> {
+        // TODO: Actually populate that
+        None
     }
 }
 
