@@ -260,6 +260,7 @@ fn handle_welcome(commands: &mut Commands, welcome: WelcomeMsg) {
         player_id: welcome.player_id,
         spawn: welcome.spawn,
         registries: welcome.registries,
+        inventory: welcome.inventory,
     });
 }
 

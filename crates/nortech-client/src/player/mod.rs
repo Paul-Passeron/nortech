@@ -57,7 +57,10 @@ impl PlayerPlugin {
 
     fn get_welcomed(
         mut welcome: On<Welcomed>,
-        mut player: Single<&mut Transform, With<Player>>,
+        mut player: Single<
+            (&mut Transform, &mut InventoryComponent),
+            With<Player>,
+        >,
         mut block_r: ResMut<BlockRegistryRes>,
         mut item_r: ResMut<ItemRegistryRes>,
         logger: Res<Logger>,
@@ -76,7 +79,8 @@ impl PlayerPlugin {
             item_r.0.len()
         ));
 
-        player.translation = welcome.spawn;
+        player.0.translation = welcome.spawn;
+        *player.1.as_deref_mut() = welcome.inventory.clone();
     }
 }
 

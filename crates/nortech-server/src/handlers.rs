@@ -17,13 +17,15 @@ impl Server {
         let player_id = self.add_player(client, hello.name);
         let cs = self.clients.get_mut(&client).unwrap();
         cs.phase = ClientPhase::Playing(player_id);
-        let spawn = self.player_state(player_id).pos;
+        let player_state = self.player_state(player_id);
+        let spawn = player_state.pos;
         self.send(
             Target::Client(client),
             WelcomeMsg {
                 player_id,
                 spawn,
                 registries: self.registries.clone(),
+                inventory: player_state.inventory.clone(),
             },
         );
     }

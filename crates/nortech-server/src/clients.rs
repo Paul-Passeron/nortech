@@ -100,7 +100,7 @@ impl Server {
             pos,
             yaw: 0.0,
             pitch: 0.0,
-            inventory: default_player_inventory(),
+            inventory: default_player_inventory(&self.registries.items),
         };
         let player_id = PlayerId(self.next_player_id);
         self.next_player_id += 1;

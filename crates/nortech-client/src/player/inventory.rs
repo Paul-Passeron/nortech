@@ -3,7 +3,7 @@ use bevy::{
 };
 use nortech_core::{
     items::Inventory,
-    player::{HOTBAR_COUNT, default_player_inventory},
+    player::{HOTBAR_COUNT, INVENTORY_CAPACITY},
 };
 
 use crate::{
@@ -151,6 +151,6 @@ impl PlayerInventoryState {
 
 impl InventoryComponent {
     pub fn default_for_player() -> Self {
-        Self(default_player_inventory())
+        Self(Inventory::new(INVENTORY_CAPACITY as usize))
     }
 }

@@ -60,6 +60,7 @@ messages! {
             pub player_id: PlayerId,
             pub spawn: Vec3,
             pub registries: Registries,
+            pub inventory: Inventory,
         },
 
         ChunkData(ChunkDataMsg) custom_debug {
