@@ -1,7 +1,6 @@
 use glam::Vec3;
 use nortech_core::{
     BlockId, BlockPos,
-    aabb::Aabb,
     player::player_aabb_from_eye_position,
     protocol::{
         BreakBlockMsg, ClientMsg, HelloMsg, PlaceBlockMsg, PlayerMoveMsg,
@@ -77,8 +76,7 @@ impl Server {
         }
 
         if !self.allow_collision_placing && !wants_to_break {
-            let new_block_aabb =
-                Aabb::new(pos.as_vec3(), pos.as_vec3() + Vec3::ONE);
+            let new_block_aabb = pos.aabb_for_placing();
 
             for player in self.players() {
                 let pos = self.player_state(player).pos;
