@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use movement::{CameraSensitivity, FlyCamera};
-use nortech_core::player::PLAYER_EYE_HEIGHT;
+use nortech_core::{TICK_PER_SECOND, player::PLAYER_EYE_HEIGHT};
 
 use crate::{
     Welcomed,
@@ -10,8 +10,10 @@ use crate::{
             InventoryComponent, PlayerInventoryPlugin, PlayerInventoryState,
         },
         movement::{
-            BodyStateComponent, MovementMode, change_movement_mode,
-            send_player_move, update_look, update_position,
+            BodyStateComponent, BufferedInput, MovementMode,
+            PhysicalTranslation, PreviousPhysicalTranslation, buffer_input,
+            change_movement_mode, interpolate_translation, send_player_move,
+            update_look, update_position,
         },
         place_blocks::PlaceBreakBlocksPlugin,
         targetted_block::TargetedBlockPlugin,
@@ -33,6 +35,8 @@ pub struct PlayerPlugin;
     Transform,
     MovementMode,
     BodyStateComponent,
+    PhysicalTranslation,
+    PreviousPhysicalTranslation,
     InventoryComponent = InventoryComponent::default_for_player(),
     PlayerInventoryState,
 )]
@@ -46,6 +50,8 @@ impl PlayerPlugin {
     fn spawn_player(mut commands: Commands) {
         commands.spawn((
             Player,
+            PhysicalTranslation(Self::SPAWN_EYE_POSITION),
+            PreviousPhysicalTranslation(Self::SPAWN_EYE_POSITION),
             Visibility::default(),
             Transform::from_translation(Self::SPAWN_EYE_POSITION).looking_at(
                 Self::SPAWN_EYE_POSITION + Self::SPAWN_EYE_DIRECTION,
@@ -58,7 +64,12 @@ impl PlayerPlugin {
     fn get_welcomed(
         mut welcome: On<Welcomed>,
         mut player: Single<
-            (&mut Transform, &mut InventoryComponent),
+            (
+                &mut Transform,
+                &mut PhysicalTranslation,
+                &mut PreviousPhysicalTranslation,
+                &mut InventoryComponent,
+            ),
             With<Player>,
         >,
         mut block_r: ResMut<BlockRegistryRes>,
@@ -80,7 +91,9 @@ impl PlayerPlugin {
         ));
 
         player.0.translation = welcome.spawn;
-        *player.1.as_deref_mut() = welcome.inventory.clone();
+        player.1.0 = welcome.spawn;
+        player.2.0 = welcome.spawn;
+        *player.3.as_deref_mut() = welcome.inventory.clone();
     }
 }
 
@@ -91,15 +104,21 @@ impl Plugin for PlayerPlugin {
             PlaceBreakBlocksPlugin,
             PlayerInventoryPlugin,
         ))
+        .insert_resource(Time::<Fixed>::from_hz(f64::from(TICK_PER_SECOND)))
+        .init_resource::<BufferedInput>()
         .add_systems(Startup, Self::spawn_player)
         .add_systems(Update, update_look.in_set(ClientSet::GameplayInput))
+        .add_systems(Update, change_movement_mode.in_set(ClientSet::Input))
         .add_systems(
-            Update,
-            (change_movement_mode, update_position)
-                .chain()
-                .in_set(ClientSet::Input),
+            RunFixedMainLoop,
+            (
+                buffer_input
+                    .in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop),
+                interpolate_translation
+                    .in_set(RunFixedMainLoopSystems::AfterFixedMainLoop),
+            ),
         )
-        .add_systems(Update, send_player_move.in_set(ClientSet::Send))
+        .add_systems(FixedUpdate, (update_position, send_player_move).chain())
         .add_observer(Self::get_welcomed);
     }
 }

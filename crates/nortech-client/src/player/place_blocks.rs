@@ -13,6 +13,7 @@ use crate::{
     player::{
         Player,
         inventory::{InventoryComponent, PlayerInventoryState},
+        movement::PhysicalTranslation,
         targetted_block::TargetedBlock,
     },
     registry::{BlockRegistryRes, ItemRegistryRes},
@@ -34,7 +35,11 @@ impl PlaceBreakBlocksPlugin {
         br: Res<BlockRegistryRes>,
         ir: Res<ItemRegistryRes>,
         player: Single<
-            (&mut InventoryComponent, &PlayerInventoryState, &Transform),
+            (
+                &mut InventoryComponent,
+                &PlayerInventoryState,
+                &PhysicalTranslation,
+            ),
             With<Player>,
         >,
     ) {
@@ -48,7 +53,7 @@ impl PlaceBreakBlocksPlugin {
 
             let target = info.block.facing(info.face);
             let target_aabb = target.aabb();
-            let bb = player_aabb_from_eye_position(player.2.translation);
+            let bb = player_aabb_from_eye_position(player.2.0);
             if bb.intersects(&target_aabb) {
                 return;
             }
