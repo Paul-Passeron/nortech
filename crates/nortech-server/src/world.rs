@@ -8,9 +8,8 @@ use nortech_core::{
 use crate::Server;
 
 pub struct ServerWorld {
-    pub(crate) world: World,
-    pub(crate) block_entities:
-        BTreeMap<ChunkPos, BTreeMap<LocalPos, BlockEntity>>,
+    world: World,
+    block_entities: BTreeMap<ChunkPos, BTreeMap<LocalPos, BlockEntity>>,
 }
 
 impl ServerWorld {
@@ -94,6 +93,17 @@ impl ServerWorld {
 
     pub fn store(&self) -> &WorldStore {
         self.world.store()
+    }
+
+    pub fn current_entities(
+        &mut self,
+    ) -> impl Iterator<Item = (BlockPos, &mut BlockEntity)> {
+        self.block_entities
+            .iter_mut()
+            .filter(|(pos, _)| self.world.is_loaded(**pos))
+            .flat_map(|(bpos, entities)| {
+                entities.iter_mut().map(|(pos, entity)| (*bpos + *pos, entity))
+            })
     }
 }
 

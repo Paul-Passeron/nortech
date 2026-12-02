@@ -132,12 +132,7 @@ impl Server {
 
     pub fn tick_entities(&mut self) {
         self.world
-            .block_entities
-            .iter_mut()
-            .filter(|(pos, _)| self.world.world.is_loaded(**pos))
-            .flat_map(|(bpos, entities)| {
-                entities.iter_mut().map(|(pos, entity)| (*bpos + *pos, entity))
-            })
+            .current_entities()
             .for_each(|(pos, entity)| entity.tick(pos));
     }
 
