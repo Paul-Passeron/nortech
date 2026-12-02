@@ -84,6 +84,7 @@ impl ServerWorld {
         chunk: Chunk,
         registry: &BlockRegistry,
     ) {
+        let _removed_entities = self.block_entities.remove(&pos);
         LocalPos::all()
             .map(|p| (pos + p, chunk.get(p)))
             .filter_map(|(p, b)| Some((p, registry.get_default_entity(b)?)))
