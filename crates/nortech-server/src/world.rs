@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use nortech_core::{
     BlockId, BlockPos, Chunk, ChunkPos, LocalPos, World, WorldStore,
@@ -10,12 +10,12 @@ use crate::Server;
 pub struct ServerWorld {
     pub(crate) world: World,
     pub(crate) block_entities:
-        HashMap<ChunkPos, HashMap<LocalPos, BlockEntity>>,
+        BTreeMap<ChunkPos, BTreeMap<LocalPos, BlockEntity>>,
 }
 
 impl ServerWorld {
     pub fn empty() -> Self {
-        Self { world: World::empty(), block_entities: HashMap::new() }
+        Self { world: World::empty(), block_entities: BTreeMap::new() }
     }
 
     pub fn is_loaded(&self, chunk: ChunkPos) -> bool {

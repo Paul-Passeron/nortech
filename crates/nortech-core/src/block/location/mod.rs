@@ -20,14 +20,62 @@ const MID_CHUNK: i32 = (CHUNK_SIZE - 1) / 2;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct BlockPos(IVec3);
 
+impl Ord for BlockPos {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.0
+            .x
+            .cmp(&other.0.x)
+            .then(self.0.y.cmp(&other.0.y))
+            .then(self.0.z.cmp(&other.0.z))
+    }
+}
+
+impl PartialOrd for BlockPos {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(Ord::cmp(self, other))
+    }
+}
+
 /// Position of a chunk in the world, with a granularity of `CHUNK_SIZE`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ChunkPos(IVec3);
+
+impl Ord for ChunkPos {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.0
+            .x
+            .cmp(&other.0.x)
+            .then(self.0.y.cmp(&other.0.y))
+            .then(self.0.z.cmp(&other.0.z))
+    }
+}
+
+impl PartialOrd for ChunkPos {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(Ord::cmp(self, other))
+    }
+}
 
 /// Position of a block **within** a chunk. Its components are
 /// clampled between `0` and `CHUNK_SIZE - 1`
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct LocalPos(UVec3);
+
+impl Ord for LocalPos {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.0
+            .x
+            .cmp(&other.0.x)
+            .then(self.0.y.cmp(&other.0.y))
+            .then(self.0.z.cmp(&other.0.z))
+    }
+}
+
+impl PartialOrd for LocalPos {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(Ord::cmp(self, other))
+    }
+}
 
 impl BlockPos {
     pub const fn new(x: i32, y: i32, z: i32) -> Self {

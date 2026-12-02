@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     BlockId,
-    entities::BlockEntity,
+    entities::{BlockEntity, BlockEntityKind},
     registry::{DuplicateName, Registry, RegistryId, RegistryObject},
 };
 
@@ -28,6 +28,8 @@ pub struct BlockDef {
 
     #[serde(default)]
     pub item: Option<String>,
+
+    pub entity: Option<BlockEntityKind>,
 }
 
 impl RegistryId for BlockId {
@@ -83,6 +85,7 @@ impl BlockRegistry {
             solid: false,
             texture: None,
             item: None,
+            entity: None,
         };
         let id = this.0.insert(air).unwrap();
         debug_assert_eq!(id, BlockId::AIR);
@@ -108,9 +111,9 @@ impl BlockRegistry {
         self.0.iter()
     }
 
-    pub fn get_default_entity(&self, _block: BlockId) -> Option<BlockEntity> {
-        // TODO: Actually populate that
-        None
+    pub fn get_default_entity(&self, block: BlockId) -> Option<BlockEntity> {
+        let entity_kind = self.registry().get_from_id(block)?.entity?;
+        Some(entity_kind.get_default_state())
     }
 }
 
@@ -123,6 +126,7 @@ fn regular_block(
         solid: true,
         texture: Some(texture.into()),
         item: None,
+        entity: None,
     }
 }
 
@@ -178,6 +182,7 @@ mod test {
             solid: true,
             texture: None,
             item: None,
+            entity: None,
         };
         let err = BlockRegistry::try_from(vec![air]);
         assert_eq!(err, Err(DuplicateName("air".into())));
