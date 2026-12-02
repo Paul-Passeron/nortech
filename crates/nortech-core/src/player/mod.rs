@@ -43,17 +43,17 @@ pub const INVENTORY_CAPACITY: u32 = INVENTORY_ROWS * HOTBAR_COUNT;
 
 pub fn default_player_inventory(registry: &ItemRegistry) -> Inventory {
     let mut this = Inventory::new(INVENTORY_CAPACITY as usize);
-    let iron_ingot = registry.get_id("iron_ingot").unwrap();
+    let greeter = registry.get_id("greeter").unwrap();
     let _ = this
         .insert(
             registry,
             0,
             ItemStack {
                 item: ItemType {
-                    id: iron_ingot,
+                    id: greeter,
                     metadata: ItemMetadata { stack_size_override: None },
                 },
-                count: 7.try_into().unwrap(),
+                count: 32.try_into().unwrap(),
             },
         )
         .ok()
