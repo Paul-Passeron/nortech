@@ -128,6 +128,16 @@ impl BlockPos {
         let v3 = self.as_vec3();
         Aabb::new(v3, v3 + Vec3::ONE)
     }
+
+    pub fn aabb_for_placing(&self) -> Aabb {
+        let aabb = self.aabb();
+        let center = aabb.center();
+        let scale = Vec3::splat(0.999);
+        Aabb::new(
+            (aabb.min - center) * scale + center,
+            (aabb.max - center) * scale + center,
+        )
+    }
 }
 
 impl ChunkPos {

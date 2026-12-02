@@ -52,7 +52,7 @@ impl PlaceBreakBlocksPlugin {
             let mut player = player.into_inner();
 
             let target = info.block.facing(info.face);
-            let target_aabb = target.aabb();
+            let target_aabb = target.aabb_for_placing();
             let bb = player_aabb_from_eye_position(player.2.0);
             if bb.intersects(&target_aabb) {
                 return;
