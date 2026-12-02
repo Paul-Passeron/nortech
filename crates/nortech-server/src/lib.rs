@@ -111,8 +111,13 @@ impl Server {
         this.add_chunk_unchecked(pos, chunk);
 
         let height = this.generator.surface_height(1, 1);
+        let height = if height % CHUNK_SIZE == CHUNK_SIZE - 1 {
+            height
+        } else {
+            height + 1
+        };
         this.world.set_block(
-            BlockPos::new(1, (height + 1).min(CHUNK_SIZE), 1),
+            BlockPos::new(1, height, 1),
             greeter,
             &this.registries.blocks,
         );
@@ -127,12 +132,7 @@ impl Server {
 
     pub fn tick_entities(&mut self) {
         self.world
-            .block_entities
-            .iter_mut()
-            .filter(|(pos, _)| self.world.world.is_loaded(**pos))
-            .flat_map(|(bpos, entities)| {
-                entities.iter_mut().map(|(pos, entity)| (*bpos + *pos, entity))
-            })
+            .current_entities()
             .for_each(|(pos, entity)| entity.tick(pos));
     }
 

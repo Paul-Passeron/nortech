@@ -112,6 +112,14 @@ impl Server {
         &self.players[&player]
     }
 
+    #[cfg(test)]
+    pub(crate) fn player_state_mut(
+        &mut self,
+        player: PlayerId,
+    ) -> &mut PlayerState {
+        self.players.get_mut(&player).unwrap()
+    }
+
     pub fn register_boxed_client(
         &mut self,
         connection: Box<dyn Connection<ServerMsg, ClientMsg>>,

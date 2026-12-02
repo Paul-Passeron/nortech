@@ -2,7 +2,8 @@ use std::{assert_matches, collections::HashSet};
 
 use nortech_core::{
     BlockId, BlockPos,
-    items::{ItemMetadata, ItemStack, ItemType},
+    items::{Inventory, ItemMetadata, ItemStack, ItemType},
+    player::INVENTORY_CAPACITY,
     protocol::{
         BlockChangedMsg, BreakBlockMsg, EditId, EditResultMsg, HelloMsg,
         PlaceBlockMsg, PlayerMoveMsg, transport::ConnectionError,
@@ -111,6 +112,11 @@ fn two_players() -> (Server, ClientId, ClientId, BlockPos) {
     let b = s.register_client(DummyConnection);
     s.handle(a, HelloMsg { name: "A".into() }.into());
     s.handle(b, HelloMsg { name: "B".into() }.into());
+    s.player_state_mut(s.player_of_client(a).unwrap()).inventory =
+        Inventory::new(INVENTORY_CAPACITY as usize);
+    s.player_state_mut(s.player_of_client(b).unwrap()).inventory =
+        Inventory::new(INVENTORY_CAPACITY as usize);
+
     s.tick();
     let pos = s.player_state(s.player_of_client(a).unwrap()).pos;
     let feet = (pos - Vec3::Y * PLAYER_EYE_HEIGHT).floor().as_ivec3();
