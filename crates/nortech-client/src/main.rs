@@ -1,6 +1,6 @@
 use bevy::{dev_tools::fps_overlay::FpsOverlayPlugin, prelude::*};
 use clap::Parser;
-use nortech_core::{player::PlayerId, registry::Registries};
+use nortech_core::{items::Inventory, player::PlayerId, registry::Registries};
 
 use crate::{
     cli::CliArgs,
@@ -35,6 +35,7 @@ pub struct Welcomed {
     pub player_id: PlayerId,
     pub spawn: Vec3,
     pub registries: Registries,
+    pub inventory: Inventory,
 }
 
 fn main() {
