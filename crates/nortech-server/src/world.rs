@@ -37,6 +37,7 @@ impl ServerWorld {
         registry: &BlockRegistry,
     ) {
         self.world.set_block(pos, block);
+        self.remove_entity(pos);
         if let Some(entity) = registry.get_default_entity(block) {
             self.insert_entity(pos, entity);
         }
