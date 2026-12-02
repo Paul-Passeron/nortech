@@ -8,7 +8,7 @@ use std::{
 
 use glam::Vec3;
 use nortech_core::{
-    ChunkPos, TICK_PER_SECOND, World,
+    BlockPos, CHUNK_SIZE, ChunkPos, TICK_PER_SECOND,
     player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{ClientMsg, ServerMsg, transport::Connection},
     registry::Registries,
@@ -17,6 +17,7 @@ use nortech_core::{
 use crate::{
     clients::{ClientId, ClientState, PlayerState},
     registry::{plain_registry_from_ron_file, registry_from_ron_file},
+    world::ServerWorld,
     world_gen::{WorldGen, noise_gen::NoiseGen},
 };
 
@@ -26,6 +27,7 @@ mod inventory;
 mod outbox;
 pub mod registry;
 mod streaming;
+mod world;
 pub mod world_gen;
 
 #[cfg(test)]
@@ -43,7 +45,7 @@ pub enum Target {
 
 pub struct Server {
     // World
-    world: World,
+    world: ServerWorld,
     generator: Box<dyn WorldGen>,
     /// Set when the chunks players want changed outside of streaming (a
     /// client left), so the loaded chunks must be recomputed.
@@ -81,8 +83,8 @@ impl Server {
             "/assets/registries/items.ron"
         )))
         .unwrap();
-        Self {
-            world: World::empty(),
+        let mut this = Self {
+            world: ServerWorld::empty(),
             generator: Box::new(generator),
             wanted_chunks_changed: false,
 
@@ -99,7 +101,23 @@ impl Server {
             // Slightly higher than in the client as the server
             // calculates from the center of the block.
             max_player_reach: 6.0,
-        }
+        };
+
+        let greeter =
+            this.registries.blocks.registry().get_id("greeter").unwrap();
+
+        let pos = ChunkPos::new(0, 0, 0);
+        let chunk = this.generator.generate_chunk(pos, &this.registries.blocks);
+        this.add_chunk_unchecked(pos, chunk);
+
+        let height = this.generator.surface_height(1, 1);
+        this.world.set_block(
+            BlockPos::new(1, (height + 1).min(CHUNK_SIZE), 1),
+            greeter,
+            &this.registries.blocks,
+        );
+
+        this
     }
 
     pub fn spawn_position(&self) -> Vec3 {
@@ -107,9 +125,21 @@ impl Server {
         Vec3::new(0.5, surface as f32 + 1.0 + PLAYER_EYE_HEIGHT, 0.5)
     }
 
+    pub fn tick_entities(&mut self) {
+        self.world
+            .block_entities
+            .iter_mut()
+            .filter(|(pos, _)| self.world.world.is_loaded(**pos))
+            .flat_map(|(bpos, entities)| {
+                entities.iter_mut().map(|(pos, entity)| (*bpos + *pos, entity))
+            })
+            .for_each(|(pos, entity)| entity.tick(pos));
+    }
+
     pub fn tick(&mut self) {
         self.handle_messages();
         self.load_and_unload_chunks_around_players();
+        self.tick_entities();
         self.drain_outbox();
     }
 }
