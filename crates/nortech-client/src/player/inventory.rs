@@ -1,28 +1,32 @@
-use bevy::{input::mouse::AccumulatedMouseScroll, prelude::*};
-use nortech_core::{items::Inventory, player::default_player_inventory};
+use bevy::{
+    ecs::spawn::SpawnIter, input::mouse::AccumulatedMouseScroll, prelude::*,
+};
+use nortech_core::{
+    items::Inventory,
+    player::{HOTBAR_COUNT, default_player_inventory},
+};
 
-use crate::{player::Player, render::items::ItemTextures, sets::ClientSet};
+use crate::{
+    menus::Menu,
+    player::Player,
+    sets::ClientSet,
+    ui::{
+        slots::{SlotView, SlotsPlugin, slot},
+        theme::{SELECTED_OUTLINE, SLOT_GAP},
+    },
+};
 
 pub struct PlayerInventoryPlugin;
 
-/// Marks the hotbar slot UI node that displays inventory slot `.0`.
+/// Root of the hotbar HUD. Only exists while no menu is open.
 #[derive(Debug, Component)]
-struct HotbarSlot(usize);
+struct Hotbar;
 
-/// Marks the item icon inside hotbar slot `.0`.
+/// Marks the hotbar's slots, which outline the selected slot.
 #[derive(Debug, Component)]
-struct HotbarIcon(usize);
-
-/// Marks the stack count text inside hotbar slot `.0`.
-#[derive(Debug, Component)]
-struct HotbarCount(usize);
+struct HotbarSlot;
 
 impl PlayerInventoryPlugin {
-    const SLOT_SIZE: f32 = 48.0;
-    const SLOT_GAP: f32 = 6.0;
-    const BG_COLOR: Color = Color::srgba(0.05, 0.05, 0.05, 0.9);
-    const SELECTED_OUTLINE: Color = Color::srgba(1.0, 1.0, 1.0, 0.9);
-
     const SLOT_KEYS: [KeyCode; 9] = [
         KeyCode::Digit1,
         KeyCode::Digit2,
@@ -35,93 +39,38 @@ impl PlayerInventoryPlugin {
         KeyCode::Digit9,
     ];
 
+    /// Spawns the hotbar when no menu is open and there is none yet (see
+    /// `build`). Despawned when a menu opens.
     fn spawn_hotbar(
-        add: On<Add<PlayerInventoryState>>,
-        inventories: Query<&InventoryComponent>,
         mut commands: Commands,
+        player: Single<Entity, With<Player>>,
     ) {
-        let Ok(inv) = inventories.get(add.entity) else { return };
-        commands.spawn(Self::root()).with_children(|root| {
-            for i in 0..inv.slot_count() {
-                root.spawn(Self::slot(i)).with_children(|slot| {
-                    slot.spawn(Self::icon(i));
-                    slot.spawn(Self::count(i));
-                });
-            }
-        });
-    }
-
-    fn root() -> impl Bundle {
-        (
+        let player = *player;
+        let slots = (0..HOTBAR_COUNT as usize)
+            .map(move |i| (slot(player, i), HotbarSlot));
+        commands.spawn((
             Name::new("Hotbar"),
+            Hotbar,
+            DespawnOnExit(Menu::None),
             Node {
                 position_type: PositionType::Absolute,
                 bottom: px(16),
                 width: percent(100),
                 justify_content: JustifyContent::Center,
                 flex_direction: FlexDirection::Row,
-                column_gap: px(Self::SLOT_GAP),
+                column_gap: px(SLOT_GAP),
                 ..default()
             },
-        )
-    }
-
-    fn slot(index: usize) -> impl Bundle {
-        (
-            HotbarSlot(index),
-            Node {
-                width: px(Self::SLOT_SIZE),
-                height: px(Self::SLOT_SIZE),
-                ..default()
-            },
-            BackgroundColor(Self::BG_COLOR),
-            Outline::new(px(3), Val::ZERO, Color::NONE),
-        )
-    }
-
-    /// Item image drawn on top of the slot's background. Hidden while the
-    /// slot is empty, since an `ImageNode` with no image renders as a white
-    /// square.
-    fn icon(index: usize) -> impl Bundle {
-        (
-            HotbarIcon(index),
-            // Fills the slot minus the margin. `width: 100%` plus a margin
-            // would overflow the slot.
-            Node { flex_grow: 1.0, margin: UiRect::all(px(6)), ..default() },
-            ImageNode::default(),
-            Visibility::Hidden,
-        )
-    }
-
-    /// Small count in the slot's bottom-right corner. Absolutely positioned
-    /// so it overlaps the icon instead of taking layout space from it.
-    fn count(index: usize) -> impl Bundle {
-        (
-            HotbarCount(index),
-            Node {
-                position_type: PositionType::Absolute,
-                right: px(3),
-                bottom: px(1),
-                ..default()
-            },
-            Text::default(),
-            TextFont { font_size: FontSize::Px(12.0), ..default() },
-            TextColor(Color::WHITE),
-            TextShadow::default().color = Srgba::new(0.0, 0.0, 0.0, 0.0).into(),
-            Visibility::Hidden,
-        )
+            Children::spawn(SpawnIter(slots)),
+        ));
     }
 
     fn select_slot(
         keys: Res<ButtonInput<KeyCode>>,
         scroll: Res<AccumulatedMouseScroll>,
-        mut player: Query<
-            (&InventoryComponent, &mut PlayerInventoryState),
-            With<Player>,
-        >,
+        mut state: Single<&mut PlayerInventoryState, With<Player>>,
     ) {
-        let Ok((inv, mut state)) = player.single_mut() else { return };
-        let count = inv.slot_count();
+        let count = HOTBAR_COUNT as usize;
         if count == 0 {
             return;
         }
@@ -150,73 +99,38 @@ impl PlayerInventoryPlugin {
         }
     }
 
-    fn render_ui(
-        player: Single<
-            (Ref<InventoryComponent>, Ref<PlayerInventoryState>),
-            With<Player>,
-        >,
-        mut slots: Query<(&HotbarSlot, &mut Outline)>,
-        mut icons: Query<
-            (&HotbarIcon, &mut ImageNode, &mut Visibility),
-            Without<HotbarCount>,
-        >,
-        mut counts: Query<
-            (&HotbarCount, &mut Text, &mut Visibility),
-            Without<HotbarIcon>,
-        >,
-        item_textures: Res<ItemTextures>,
+    fn outline_selected_slot(
+        state: Single<Ref<PlayerInventoryState>, With<Player>>,
+        mut slots: Query<(Ref<SlotView>, &mut Outline), With<HotbarSlot>>,
     ) {
-        let (inv, state) = player.into_inner();
-
-        if !(inv.is_changed()
-            || state.is_changed()
-            || item_textures.is_changed())
-        {
-            return;
-        }
-
-        for (slot, mut outline) in &mut slots {
-            outline.color = if slot.0 == state.selected_slot {
-                Self::SELECTED_OUTLINE
+        for (view, mut outline) in &mut slots {
+            if !(state.is_changed() || view.is_added()) {
+                continue;
+            }
+            outline.color = if view.index == state.selected_slot {
+                SELECTED_OUTLINE
             } else {
                 Color::NONE
             };
-        }
-
-        for (icon, mut image, mut visibility) in &mut icons {
-            match inv.get(icon.0) {
-                Some(stack) => {
-                    let handle = item_textures.get(stack.id());
-                    if image.image != handle {
-                        image.image = handle;
-                    }
-                    *visibility = Visibility::Inherited;
-                }
-                None => *visibility = Visibility::Hidden,
-            }
-        }
-
-        for (count, mut text, mut visibility) in &mut counts {
-            // A single item doesn't need a number.
-            match inv.get(count.0).map(|stack| stack.count().get()) {
-                Some(n) if n > 1 => {
-                    let n = n.to_string();
-                    if text.0 != n {
-                        text.0 = n;
-                    }
-                    *visibility = Visibility::Inherited;
-                }
-                _ => *visibility = Visibility::Hidden,
-            }
         }
     }
 }
 
 impl Plugin for PlayerInventoryPlugin {
     fn build(&self, app: &mut App) {
-        app.add_observer(Self::spawn_hotbar)
-            .add_systems(Update, Self::select_slot.in_set(ClientSet::Input))
-            .add_systems(Update, Self::render_ui.in_set(ClientSet::Ui));
+        app.add_systems(Update, Self::select_slot.in_set(ClientSet::Input))
+            .add_systems(
+                Update,
+                (
+                    Self::spawn_hotbar
+                        .run_if(in_state(Menu::None))
+                        .run_if(not(any_with_component::<Hotbar>)),
+                    Self::outline_selected_slot,
+                )
+                    .chain()
+                    .before(SlotsPlugin::refresh_slot_views)
+                    .in_set(ClientSet::Ui),
+            );
     }
 }
 
@@ -237,7 +151,6 @@ impl PlayerInventoryState {
 
 impl InventoryComponent {
     pub fn default_for_player() -> Self {
-        // For the moment, the player's inventory is just the hotbar
         Self(default_player_inventory())
     }
 }

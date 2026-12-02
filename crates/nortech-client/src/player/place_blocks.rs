@@ -16,6 +16,7 @@ use crate::{
         targetted_block::TargetedBlock,
     },
     registry::{BlockRegistryRes, ItemRegistryRes},
+    sets::ClientSet,
     world::{WorldRes, prediction::PendingEdits},
 };
 
@@ -39,8 +40,10 @@ impl PlaceBreakBlocksPlugin {
         >,
     ) {
         let Some(info) = targeted_block.0 else { return };
-        let (pos, block) = if mbs.just_pressed(MouseButton::Left) {
-            (info.block, BlockId::AIR)
+        // `slot` is `Some` for placements: the server places the block of
+        // that slot's item.
+        let (pos, block, slot) = if mbs.just_pressed(MouseButton::Left) {
+            (info.block, BlockId::AIR, None)
         } else if mbs.just_pressed(MouseButton::Right) {
             let mut player = player.into_inner();
             let Some(block_id) =
@@ -48,7 +51,11 @@ impl PlaceBreakBlocksPlugin {
             else {
                 return;
             };
-            (info.block.facing(info.face), block_id)
+            (
+                info.block.facing(info.face),
+                block_id,
+                Some(player.1.selected_slot()),
+            )
         } else if kbs.just_pressed(KeyCode::KeyN) {
             let mut player = player.into_inner();
             let _ = try_to_insert_block_in_inventory(
@@ -69,10 +76,11 @@ impl PlaceBreakBlocksPlugin {
         let id = edits.predict(&mut world.world, pos, block);
         world.chunks_to_mesh.push(pos.chunk());
 
-        let _ = if block == BlockId::AIR {
-            connection.send(BreakBlockMsg { id, pos }, logger)
-        } else {
-            connection.send(PlaceBlockMsg { id, pos, block }, logger)
+        let _ = match slot {
+            None => connection.send(BreakBlockMsg { id, pos }, logger),
+            Some(slot) => {
+                connection.send(PlaceBlockMsg { id, pos, slot }, logger)
+            }
         };
     }
 }
@@ -134,6 +142,7 @@ impl Plugin for PlaceBreakBlocksPlugin {
         app.add_systems(
             Update,
             Self::break_and_place_blocks
+                .in_set(ClientSet::GameplayInput)
                 .after(TargetedBlockPlugin::update_targeted_block),
         );
     }

@@ -98,26 +98,35 @@ impl Server {
         );
     }
 
+    /// Checks the placement and, if accepted, uses up one item of the slot.
+    /// Returns the placed block.
     fn handle_place_block_impl(
-        &self,
+        &mut self,
         client: ClientId,
         place_block: PlaceBlockMsg,
-    ) -> bool {
-        if !self.check_break_place(place_block.pos, client) {
-            return false;
+    ) -> Option<BlockId> {
+        let PlaceBlockMsg { pos, slot, .. } = place_block;
+        if !self.check_break_place(pos, client) {
+            return None;
         }
 
-        if place_block.block == BlockId::AIR {
-            // Can't place AIR anyway, use break block instead
-            return false;
-        }
-
-        if self.world.get_block_or_air(place_block.pos) != BlockId::AIR {
+        if self.world.get_block_or_air(pos) != BlockId::AIR {
             // Can't replace a block by another one
-            return false;
+            return None;
         }
 
-        true
+        let player = self.player_of_client(client)?;
+        let block = self.block_of_slot(player, slot)?;
+        if block == BlockId::AIR {
+            // Can't place AIR anyway, use break block instead
+            return None;
+        }
+
+        // Can't fail: `block_of_slot` found an item in this slot.
+        let inventory = &mut self.players.get_mut(&player).unwrap().inventory;
+        inventory.extract(slot, 1).ok()?.removed?;
+
+        Some(block)
     }
 
     fn handle_place_block(
@@ -126,12 +135,7 @@ impl Server {
         place_block: PlaceBlockMsg,
     ) {
         let placed = self.handle_place_block_impl(client, place_block);
-        self.finish_edit(
-            client,
-            place_block.id,
-            place_block.pos,
-            placed.then_some(place_block.block),
-        );
+        self.finish_edit(client, place_block.id, place_block.pos, placed);
     }
 
     fn handle_connecting(&mut self, client: ClientId, msg: ClientMsg) {

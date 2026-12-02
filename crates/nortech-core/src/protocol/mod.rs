@@ -38,11 +38,14 @@ messages! {
             pub pos: BlockPos,
         },
 
+        /// Places the block of the item in inventory slot `slot` at `pos`,
+        /// using up one of that item. The server works out the block from the
+        /// slot's item, so a client can only place what it actually holds.
         #[derive(Copy, PartialEq, Eq)]
         PlaceBlock(PlaceBlockMsg) {
             pub id: EditId,
             pub pos: BlockPos,
-            pub block: BlockId,
+            pub slot: usize,
         },
 
         #[derive(Copy, PartialEq, Eq)]

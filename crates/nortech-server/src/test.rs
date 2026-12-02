@@ -2,6 +2,7 @@ use std::{assert_matches, collections::HashSet};
 
 use nortech_core::{
     BlockId, BlockPos,
+    items::{ItemMetadata, ItemStack, ItemType},
     protocol::{
         BlockChangedMsg, BreakBlockMsg, EditId, EditResultMsg, HelloMsg,
         PlaceBlockMsg, PlayerMoveMsg, transport::ConnectionError,
@@ -140,10 +141,12 @@ fn accepted_edit_answers_sender_and_tells_others() {
 #[test]
 fn refused_edit_only_answers_sender() {
     let (mut s, a, _, ground) = two_players();
+    give(&mut s, a, 0, "dirt", 1);
+    s.outbox.clear();
     let before = s.world.get_block_or_air(ground);
     let id = EditId(3);
     // The ground isn't air, so placing there is refused.
-    s.handle(a, PlaceBlockMsg { id, pos: ground, block: before }.into());
+    s.handle(a, PlaceBlockMsg { id, pos: ground, slot: 0 }.into());
 
     assert_eq!(s.world.get_block_or_air(ground), before);
     let answer = EditResultMsg { id, pos: ground, block: before };
@@ -151,4 +154,83 @@ fn refused_edit_only_answers_sender() {
     let (target, msg) = &s.outbox[0];
     assert_eq!(*target, Target::Client(a));
     assert!(matches!(msg, ServerMsg::EditResult(m) if *m == answer));
+}
+
+/// Puts `count` of the item `name` in `slot` of `client`'s inventory.
+fn give(s: &mut Server, client: ClientId, slot: usize, name: &str, count: u32) {
+    let id = s.registries.items.get_id(name).unwrap();
+    let stack = ItemStack {
+        item: ItemType { id, metadata: ItemMetadata::default() },
+        count: count.try_into().unwrap(),
+    };
+    let player = s.player_of_client(client).unwrap();
+    let inventory = &mut s.players.get_mut(&player).unwrap().inventory;
+    let leftover = inventory.insert(&s.registries.items, slot, stack).unwrap();
+    assert_eq!(leftover.leftover, None);
+}
+
+fn slot_count(s: &Server, client: ClientId, slot: usize) -> Option<u32> {
+    let player = s.player_of_client(client).unwrap();
+    s.player_state(player).inventory.get(slot).map(|st| st.count().get())
+}
+
+/// The air block right above `ground`.
+fn above(ground: BlockPos) -> BlockPos {
+    BlockPos::new(ground.x(), ground.y() + 1, ground.z())
+}
+
+#[test]
+fn placing_uses_the_slot_item_and_consumes_it() {
+    let (mut s, a, _, ground) = two_players();
+    let pos = above(ground);
+    assert_eq!(s.world.get_block_or_air(pos), BlockId::AIR);
+    give(&mut s, a, 2, "stone", 3);
+
+    s.handle(a, PlaceBlockMsg { id: EditId(1), pos, slot: 2 }.into());
+
+    let stone = s.registries.blocks.registry().get_id("stone").unwrap();
+    assert_eq!(s.world.get_block_or_air(pos), stone);
+    assert_eq!(slot_count(&s, a, 2), Some(2));
+}
+
+#[test]
+fn placing_last_item_empties_the_slot() {
+    let (mut s, a, _, ground) = two_players();
+    give(&mut s, a, 0, "dirt", 1);
+
+    s.handle(
+        a,
+        PlaceBlockMsg { id: EditId(1), pos: above(ground), slot: 0 }.into(),
+    );
+
+    assert_ne!(s.world.get_block_or_air(above(ground)), BlockId::AIR);
+    assert_eq!(slot_count(&s, a, 0), None);
+}
+
+#[test]
+fn placing_from_empty_or_invalid_slot_is_refused() {
+    let (mut s, a, _, ground) = two_players();
+    let pos = above(ground);
+    for slot in [0, 1000] {
+        s.outbox.clear();
+        s.handle(a, PlaceBlockMsg { id: EditId(1), pos, slot }.into());
+
+        assert_eq!(s.world.get_block_or_air(pos), BlockId::AIR);
+        let answer = EditResultMsg { id: EditId(1), pos, block: BlockId::AIR };
+        assert_eq!(s.outbox.len(), 1, "{:?}", s.outbox);
+        assert!(
+            matches!(&s.outbox[0].1, ServerMsg::EditResult(m) if *m == answer)
+        );
+    }
+}
+
+#[test]
+fn refused_placement_keeps_the_item() {
+    let (mut s, a, _, ground) = two_players();
+    give(&mut s, a, 0, "dirt", 5);
+
+    // Ground isn't air: refused.
+    s.handle(a, PlaceBlockMsg { id: EditId(1), pos: ground, slot: 0 }.into());
+
+    assert_eq!(slot_count(&s, a, 0), Some(5));
 }

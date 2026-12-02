@@ -9,7 +9,7 @@ use nortech_core::{
 };
 
 use crate::{
-    logging::Logger, net::ClientConnectionRes, player::Player,
+    logging::Logger, menus::Menu, net::ClientConnectionRes, player::Player,
     registry::BlockRegistryRes, world::WorldRes,
 };
 
@@ -148,13 +148,20 @@ pub fn update_position(
     >,
     world: Res<WorldRes>,
     registry: Res<BlockRegistryRes>,
+    in_menu: Res<State<Menu>>,
 ) {
     let dt = time.delta_secs();
     let (mode_mvt, gravity) = match player.1 {
-        MovementMode::Fly => (fly(&keys), false),
+        MovementMode::Fly => {
+            (if in_menu.is_some() { Vec3::ZERO } else { fly(&keys) }, false)
+        }
         MovementMode::Walk => (Vec3::ZERO, true),
     };
-    let mvt = wasd(&keys, player.0.rotation) + mode_mvt;
+    let mvt = if in_menu.is_some() {
+        Vec3::ZERO
+    } else {
+        wasd(&keys, player.0.rotation)
+    } + mode_mvt;
     let player_aabb = player_aabb_from_eye_position(player.0.translation);
     let jump = jump(&keys);
     let actual_mvt = player.2.step(

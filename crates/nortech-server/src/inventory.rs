@@ -1,4 +1,5 @@
 use nortech_core::{
+    BlockId,
     items::{InsertResponse, ItemStack},
     player::PlayerId,
 };
@@ -19,5 +20,18 @@ impl Server {
                 stack.clone(),
             ) == Ok(InsertResponse { leftover: None })
         })
+    }
+
+    /// The block placed by the item in `slot` of `player`'s inventory, or
+    /// `None` if the slot is empty or invalid, or its item places no block.
+    pub fn block_of_slot(
+        &self,
+        player: PlayerId,
+        slot: usize,
+    ) -> Option<BlockId> {
+        let stack = self.player_state(player).inventory.get(slot)?;
+        let block =
+            self.registries.items.get_from_id(stack.id())?.block.as_ref()?;
+        self.registries.blocks.registry().get_id(block)
     }
 }

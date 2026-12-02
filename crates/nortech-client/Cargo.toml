@@ -15,7 +15,11 @@ nortech-core.workspace = true
 nortech-server.workspace = true
 glam.workspace = true
 
-bevy = { version = "0.20.1", features = ["bevy_dev_tools", "render_dev_tools"] }
+bevy = { version = "0.20.1", features = [
+    "bevy_dev_tools",
+    "render_dev_tools",
+    "debug",
+] }
 clap = { version = "4.6.10", features = ["derive"] }
 const_format = "0.2"
 

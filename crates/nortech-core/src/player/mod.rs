@@ -30,6 +30,14 @@ pub const PLAYER_EYE_HEIGHT: f32 = 1.7;
 
 pub const PLAYER_WIDTH: f32 = 0.6;
 
+pub const HOTBAR_COUNT: u32 = 8;
+
+/// Rows shown when the inventory is open, hotbar included. Each row has
+/// `HOTBAR_COUNT` slots.
+pub const INVENTORY_ROWS: u32 = 4;
+
+pub const INVENTORY_CAPACITY: u32 = INVENTORY_ROWS * HOTBAR_COUNT;
+
 pub fn default_player_inventory() -> Inventory {
-    Inventory::new(8)
+    Inventory::new(INVENTORY_CAPACITY as usize)
 }

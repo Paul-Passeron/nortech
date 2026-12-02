@@ -1,14 +1,11 @@
-use bevy::{
-    dev_tools::fps_overlay::FpsOverlayPlugin,
-    prelude::*,
-    window::{CursorGrabMode, CursorOptions},
-};
+use bevy::{dev_tools::fps_overlay::FpsOverlayPlugin, prelude::*};
 use clap::Parser;
 use nortech_core::{player::PlayerId, registry::Registries};
 
 use crate::{
     cli::CliArgs,
     logging::{LoggingLevel, LoggingPlugin},
+    menus::MenuPlugin,
     net::NetPlugin,
     player::PlayerPlugin,
     registry::RegistryPlugin,
@@ -18,16 +15,19 @@ use crate::{
         textures::BlockTexturesPlugin,
     },
     sets::ClientSetsPlugin,
+    ui::UiPlugin,
     world::{WorldRes, prediction::PendingEdits},
 };
 
 mod cli;
 mod logging;
+mod menus;
 mod net;
 mod player;
 mod registry;
 mod render;
 mod sets;
+mod ui;
 mod world;
 
 #[derive(Event)]
@@ -70,12 +70,8 @@ fn main() {
             RegistryPlugin,
             BlockTexturesPlugin,
             ItemTexturesPlugin,
+            MenuPlugin,
+            UiPlugin,
         ))
-        .add_systems(Startup, cursor_grab)
         .run();
-}
-
-fn cursor_grab(mut cursor_options: Single<&mut CursorOptions>) {
-    cursor_options.visible = false;
-    cursor_options.grab_mode = CursorGrabMode::Locked;
 }

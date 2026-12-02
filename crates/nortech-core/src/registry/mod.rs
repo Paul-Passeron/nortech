@@ -36,7 +36,7 @@ impl fmt::Display for DuplicateName {
 
 impl std::error::Error for DuplicateName {}
 
-/// Name -> id mapping for `T`. Ids are given in registration order, so the
+/// Name <-> id mapping for `T`. Ids are given in registration order, so the
 /// same list of entries always gives the same ids.
 ///
 /// Serialized as the plain list of entries, in id order. Deserializing
