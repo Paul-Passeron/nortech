@@ -1,6 +1,8 @@
 use glam::Vec3;
 use nortech_core::{
     BlockId, BlockPos,
+    aabb::Aabb,
+    player::player_aabb_from_eye_position,
     protocol::{
         BreakBlockMsg, ClientMsg, HelloMsg, PlaceBlockMsg, PlayerMoveMsg,
         WelcomeMsg, transport::ConnectionError,
@@ -67,6 +69,19 @@ impl Server {
         if player_pos.distance(block_center) > self.max_player_reach {
             // The player couldn't reach the block
             return false;
+        }
+
+        if !self.allow_collision_placing {
+            let new_block_aabb =
+                Aabb::new(pos.as_vec3(), pos.as_vec3() + Vec3::ONE);
+
+            for player in self.players() {
+                let pos = self.player_state(player).pos;
+                let bb = player_aabb_from_eye_position(pos);
+                if bb.intersects(&new_block_aabb) {
+                    return false;
+                }
+            }
         }
 
         true

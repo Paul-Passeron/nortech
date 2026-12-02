@@ -108,6 +108,10 @@ fn player_spawns_on_top_of_terrain() {
 /// both clients and the solid block under the spawn.
 fn two_players() -> (Server, ClientId, ClientId, BlockPos) {
     let mut s = Server::default();
+
+    // Allows simulated player to place blocks intersecting its bounding box.
+    s.allow_collision_placing = true;
+
     let a = s.register_client(DummyConnection);
     let b = s.register_client(DummyConnection);
     s.handle(a, HelloMsg { name: "A".into() }.into());
