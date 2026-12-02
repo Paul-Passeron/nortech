@@ -1,9 +1,9 @@
 use bevy::prelude::*;
 use nortech_core::{
     BlockId,
-    items::{InsertResponse, Inventory, ItemMetadata, ItemStack, ItemType},
+    items::Inventory,
+    player::player_aabb_from_eye_position,
     protocol::{BreakBlockMsg, PlaceBlockMsg},
-    raycast::RaycastHitInfo,
 };
 
 use super::targetted_block::TargetedBlockPlugin;
@@ -26,7 +26,6 @@ impl PlaceBreakBlocksPlugin {
     // TODO: Have less arguments to this function
     fn break_and_place_blocks(
         mbs: Res<ButtonInput<MouseButton>>,
-        kbs: Res<ButtonInput<KeyCode>>,
         targeted_block: Res<TargetedBlock>,
         mut connection: ResMut<ClientConnectionRes>,
         mut world: ResMut<WorldRes>,
@@ -35,7 +34,7 @@ impl PlaceBreakBlocksPlugin {
         br: Res<BlockRegistryRes>,
         ir: Res<ItemRegistryRes>,
         player: Single<
-            (&mut InventoryComponent, &PlayerInventoryState),
+            (&mut InventoryComponent, &PlayerInventoryState, &Transform),
             With<Player>,
         >,
     ) {
@@ -46,27 +45,21 @@ impl PlaceBreakBlocksPlugin {
             (info.block, BlockId::AIR, None)
         } else if mbs.just_pressed(MouseButton::Right) {
             let mut player = player.into_inner();
+
+            let target = info.block.facing(info.face);
+            let target_aabb = target.aabb();
+            let bb = player_aabb_from_eye_position(player.2.translation);
+            if bb.intersects(&target_aabb) {
+                return;
+            }
+
             let Some(block_id) =
                 try_place_block(&br, &ir, player.0.as_mut(), player.1, &logger)
             else {
                 return;
             };
-            (
-                info.block.facing(info.face),
-                block_id,
-                Some(player.1.selected_slot()),
-            )
-        } else if kbs.just_pressed(KeyCode::KeyN) {
-            let mut player = player.into_inner();
-            let _ = try_to_insert_block_in_inventory(
-                &world,
-                &br,
-                &ir,
-                player.0.as_mut(),
-                player.1,
-                info,
-            );
-            return;
+
+            (target, block_id, Some(player.1.selected_slot()))
         } else {
             return;
         };
@@ -83,32 +76,6 @@ impl PlaceBreakBlocksPlugin {
             }
         };
     }
-}
-
-fn try_to_insert_block_in_inventory(
-    world: &ResMut<'_, WorldRes>,
-    br: &BlockRegistryRes,
-    ir: &ItemRegistryRes,
-    inventory: &mut Inventory,
-    state: &PlayerInventoryState,
-    info: RaycastHitInfo,
-) -> Option<InsertResponse> {
-    let block = world.world.get_block_or_air(info.block);
-    if block == BlockId::AIR {
-        return None;
-    }
-
-    let item = br.registry().get_from_id(block)?.item.as_ref()?;
-    let item_id = ir.get_id(item)?;
-
-    let stack_to_insert = ItemStack {
-        item: ItemType {
-            id: item_id,
-            metadata: ItemMetadata { stack_size_override: None },
-        },
-        count: 1.try_into().unwrap(),
-    };
-    inventory.insert(ir, state.selected_slot(), stack_to_insert).ok()
 }
 
 fn try_place_block(

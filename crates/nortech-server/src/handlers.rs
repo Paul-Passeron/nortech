@@ -48,7 +48,12 @@ impl Server {
         state.yaw = player_move.yaw;
     }
 
-    pub fn check_break_place(&self, pos: BlockPos, client: ClientId) -> bool {
+    pub fn check_break_place(
+        &self,
+        pos: BlockPos,
+        client: ClientId,
+        wants_to_break: bool,
+    ) -> bool {
         if std::env::var("DISALLOW_PLACE_BREAK").is_ok() {
             return false;
         }
@@ -71,7 +76,7 @@ impl Server {
             return false;
         }
 
-        if !self.allow_collision_placing {
+        if !self.allow_collision_placing && !wants_to_break {
             let new_block_aabb =
                 Aabb::new(pos.as_vec3(), pos.as_vec3() + Vec3::ONE);
 
@@ -92,7 +97,7 @@ impl Server {
         client: ClientId,
         break_block: BreakBlockMsg,
     ) -> bool {
-        if !self.check_break_place(break_block.pos, client) {
+        if !self.check_break_place(break_block.pos, client, true) {
             return false;
         }
         // TODO: How to handle who can break which block with what: tools +
@@ -123,7 +128,7 @@ impl Server {
         place_block: PlaceBlockMsg,
     ) -> Option<BlockId> {
         let PlaceBlockMsg { pos, slot, .. } = place_block;
-        if !self.check_break_place(pos, client) {
+        if !self.check_break_place(pos, client, false) {
             return None;
         }
 

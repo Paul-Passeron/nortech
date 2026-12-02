@@ -3,6 +3,8 @@ use std::ops::{Add, Mul, Sub};
 use glam::{IVec3, UVec3, Vec3, vec3};
 use serde::{Deserialize, Serialize};
 
+use crate::aabb::Aabb;
+
 #[cfg(test)]
 mod test;
 
@@ -120,6 +122,11 @@ impl BlockPos {
 
     pub fn dist(&self, other: Self) -> f32 {
         self.as_vec3().distance(other.as_vec3())
+    }
+
+    pub fn aabb(&self) -> Aabb {
+        let v3 = self.as_vec3();
+        Aabb::new(v3, v3 + Vec3::ONE)
     }
 }
 
