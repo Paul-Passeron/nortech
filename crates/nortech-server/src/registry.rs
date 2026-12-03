@@ -18,6 +18,9 @@ pub enum RegistryError {
     Item(String),
     Block(String),
     BlockEntity(String),
+    UnknownItem(String),
+    UnknownBlock(String),
+    UnknownEntity(String),
 }
 
 pub fn registry_from_ron_file(
@@ -62,11 +65,7 @@ pub fn get_linked_registries(
             if let Some(id) = item_map.get(name) {
                 Some(ItemId(*id as u16))
             } else {
-                eprintln!(
-                    "Missing item `{name}` in block `{}` def.",
-                    block.name
-                );
-                None
+                return Err(RegistryError::UnknownItem(name.clone()));
             }
         } else {
             None
@@ -76,11 +75,7 @@ pub fn get_linked_registries(
             if let Some(id) = entities.get_id(name) {
                 Some(id)
             } else {
-                eprintln!(
-                    "Missing entity `{name}` in block `{}`'s def.",
-                    block.name
-                );
-                None
+                return Err(RegistryError::UnknownEntity(name.clone()));
             }
         } else {
             None
@@ -105,11 +100,7 @@ pub fn get_linked_registries(
             if let Some(id) = block_reg.registry().get_id(name) {
                 Some(id)
             } else {
-                eprintln!(
-                    "Missing block `{name}` in item `{}`'s def.",
-                    item.name
-                );
-                None
+                return Err(RegistryError::UnknownBlock(name.clone()));
             }
         } else {
             None
