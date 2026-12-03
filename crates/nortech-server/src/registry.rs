@@ -23,15 +23,6 @@ pub enum RegistryError {
     UnknownEntity(String),
 }
 
-pub fn registry_from_ron_file(
-    path: impl AsRef<Path>,
-) -> Result<BlockRegistry, RegistryError> {
-    let s = read_to_string(path).map_err(RegistryError::Io)?;
-    let options = ron::Options::default()
-        .with_default_extension(Extensions::IMPLICIT_SOME);
-    options.from_str(&s).map_err(RegistryError::Parse)
-}
-
 pub fn get_linked_registries(
     blocks_path: impl AsRef<Path>,
     items_path: impl AsRef<Path>,
