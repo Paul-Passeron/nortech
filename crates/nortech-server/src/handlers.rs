@@ -2,7 +2,6 @@ use glam::Vec3;
 use nortech_core::{
     BlockId, BlockPos,
     entities::BlockCtx,
-    menu::MenuId,
     player::player_aabb_from_eye_position,
     protocol::{
         BreakBlockMsg, ClientMsg, CloseMenuMsg, HelloMsg, MenuClickMsg,
@@ -12,7 +11,7 @@ use nortech_core::{
 };
 
 use crate::{
-    OpenMenu, Server, Target,
+    Server, Target,
     clients::{ClientId, ClientPhase},
 };
 
@@ -184,23 +183,7 @@ impl Server {
             return;
         };
 
-        let menu = self
-            .menus
-            .keys()
-            .max()
-            .copied()
-            .map(MenuId::next)
-            .unwrap_or(MenuId(0));
-
-        self.menus.insert(
-            menu,
-            OpenMenu { player, pos: use_block.pos, view: view.clone() },
-        );
-        self.player_menus.entry(player).or_default().insert(menu);
-        self.menus_by_pos.entry(use_block.pos).or_default().insert(menu);
-
-        // TODO: remove menus when player disconnects and when blocks are broken
-
+        let menu = self.open_menu(player, use_block.pos, view.clone());
         self.send(Target::Client(client), OpenMenuMsg { menu, view });
     }
 
@@ -220,13 +203,7 @@ impl Server {
         {
             return;
         }
-        let open = self.menus.remove(&close.menu).unwrap();
-        if let Some(menus) = self.player_menus.get_mut(&player) {
-            menus.remove(&close.menu);
-        }
-        if let Some(menus) = self.menus_by_pos.get_mut(&open.pos) {
-            menus.remove(&close.menu);
-        }
+        self.close_menu(close.menu, false);
     }
 
     fn handle_connecting(&mut self, client: ClientId, msg: ClientMsg) {

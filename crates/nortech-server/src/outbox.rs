@@ -110,7 +110,12 @@ impl Server {
     }
 
     pub fn send_to_client(&mut self, msg: ServerMsg, client_id: ClientId) {
-        let result = self.connections.get_mut(&client_id).unwrap().send(msg);
+        // Gone since the message was queued (e.g. a send to it failed
+        // earlier in the same `drain_outbox`).
+        let Some(connection) = self.connections.get_mut(&client_id) else {
+            return;
+        };
+        let result = connection.send(msg);
         match result {
             Ok(()) => (),
             Err(err) => match err {

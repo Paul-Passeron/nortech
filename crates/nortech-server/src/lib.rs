@@ -10,17 +10,15 @@ use glam::Vec3;
 use nortech_core::{
     BlockPos, CHUNK_SIZE, ChunkPos, TICK_PER_SECOND,
     entities::BlockCtx,
-    menu::{MenuId, MenuView},
+    menu::MenuId,
     player::{PLAYER_EYE_HEIGHT, PlayerId},
-    protocol::{
-        ClientMsg, MenuClosedMsg, MenuUpdateMsg, ServerMsg,
-        transport::Connection,
-    },
+    protocol::{ClientMsg, ServerMsg, transport::Connection},
     registry::{Registries, entities::BlockEntityTypeRegistry},
 };
 
 use crate::{
     clients::{ClientId, ClientState, PlayerState},
+    menus::OpenMenu,
     registry::get_linked_registries,
     world::ServerWorld,
     world_gen::{WorldGen, noise_gen::NoiseGen},
@@ -29,6 +27,7 @@ use crate::{
 mod clients;
 mod handlers;
 mod inventory;
+mod menus;
 mod outbox;
 pub mod registry;
 mod streaming;
@@ -46,15 +45,6 @@ pub enum Target {
     /// Every client that has the chunk, except one (usually the one that
     /// caused the message, which gets its own answer).
     HasChunkExcept(ChunkPos, ClientId),
-}
-
-/// A menu the server has open for a player, on the block entity at `pos`.
-struct OpenMenu {
-    player: PlayerId,
-    pos: BlockPos,
-    /// The view last sent to the player, to only send it again when it
-    /// changes.
-    view: MenuView,
 }
 
 pub struct Server {
@@ -86,6 +76,9 @@ pub struct Server {
     menus_by_pos: HashMap<BlockPos, HashSet<MenuId>>,
 
     menus: HashMap<MenuId, OpenMenu>,
+    /// Never reused, so a late message about a closed menu can't be taken
+    /// for one about a newer menu.
+    next_menu_id: MenuId,
 
     // Config
     max_player_reach: f32,
@@ -132,6 +125,7 @@ impl Server {
             player_menus: HashMap::new(),
             menus_by_pos: HashMap::new(),
             menus: HashMap::new(),
+            next_menu_id: MenuId(0),
         };
 
         let greeter = this.registries.blocks.get_id("furnace").unwrap();
@@ -166,46 +160,6 @@ impl Server {
             .current_entities()
             .for_each(|(pos, entity)| entity.tick(&mut BlockCtx::new(pos)));
         self.update_menus();
-    }
-
-    /// Sends each open menu's new view to its player if it changed, and
-    /// closes the menus whose player or block entity is gone.
-    fn update_menus(&mut self) {
-        self.menus.retain(|&menu, open| {
-            let client = self.players.get(&open.player).map(|p| p.client);
-            let view = self.world.mut_entity_at(open.pos).and_then(|entity| {
-                entity.on_use(&mut BlockCtx::new(open.pos), open.player)
-            });
-
-            match (client, view) {
-                (Some(client), Some(view)) => {
-                    if view != open.view {
-                        open.view = view.clone();
-                        self.outbox.push((
-                            Target::Client(client),
-                            MenuUpdateMsg { menu, view }.into(),
-                        ));
-                    }
-                    true
-                }
-                (client, _) => {
-                    if let Some(client) = client {
-                        self.outbox.push((
-                            Target::Client(client),
-                            MenuClosedMsg { menu }.into(),
-                        ));
-                    }
-                    if let Some(menus) = self.player_menus.get_mut(&open.player)
-                    {
-                        menus.remove(&menu);
-                    }
-                    if let Some(menus) = self.menus_by_pos.get_mut(&open.pos) {
-                        menus.remove(&menu);
-                    }
-                    false
-                }
-            }
-        });
     }
 
     pub fn tick(&mut self) {

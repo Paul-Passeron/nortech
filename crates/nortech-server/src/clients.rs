@@ -145,6 +145,9 @@ impl Server {
 
     pub fn disconnect_client(&mut self, client: ClientId) {
         self.connections.remove(&client);
+        if let Some(player) = self.player_of_client(client) {
+            self.close_menus_of(player);
+        }
         if let Some(cs) = self.clients.get_mut(&client) {
             println!("Disconnecting client {client:?}");
             cs.phase = ClientPhase::Disconnected;

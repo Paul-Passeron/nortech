@@ -147,13 +147,18 @@ impl Server {
         self.world.get_block(pos)
     }
 
+    /// Also closes the menus open on the block it replaces.
     pub fn set_block(&mut self, pos: BlockPos, block: BlockId) -> bool {
-        self.world.set_block(
+        let changed = self.world.set_block(
             pos,
             block,
             &self.registries.blocks,
             &self.entities,
-        )
+        );
+        if changed {
+            self.close_menus_at(pos);
+        }
+        changed
     }
 
     pub fn add_chunk_unchecked(&mut self, pos: ChunkPos, chunk: Chunk) {
