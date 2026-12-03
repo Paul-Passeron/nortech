@@ -5,7 +5,7 @@ use nortech_core::{
     registry::{
         DuplicateName, Registries, Registry, RegistryObject,
         blocks::{BlockDef, BlockRegistry, RawBlockDef},
-        entities::BlockEntityTypeRegistry,
+        entities::{BlockEntityTypeEntry, BlockEntityTypeRegistry},
         items::{ItemDef, ItemRegistry, RawItemDef, RawItemRegistry},
     },
 };
@@ -15,9 +15,6 @@ use ron::extensions::Extensions;
 pub enum RegistryError {
     Io(std::io::Error),
     Parse(ron::error::SpannedError),
-    Item(String),
-    Block(String),
-    BlockEntity(String),
     Unknown { registry: String, key: String },
     Duplicate { registry: String, key: String },
 }
@@ -36,9 +33,9 @@ pub fn get_default_entity_registry()
 -> Result<BlockEntityTypeRegistry, RegistryError> {
     let mut entities = BlockEntityTypeRegistry::new();
 
-    entities
-        .insert_entity("greeter", Greeter)
-        .map_err(|err| RegistryError::BlockEntity(err.name))?;
+    entities.insert_entity("greeter", Greeter).map_err(|err| {
+        RegistryError::duplicate::<BlockEntityTypeEntry>(err.name)
+    })?;
 
     Ok(entities)
 }
@@ -85,7 +82,7 @@ pub fn get_linked_registries(
         block_reg
             .registry_mut()
             .insert(block_def)
-            .map_err(|err| RegistryError::Block(err.name))?;
+            .map_err(|err| RegistryError::duplicate::<BlockDef>(err.name))?;
     }
 
     // Fine because item are iterated on in registration order. This means we
@@ -104,7 +101,7 @@ pub fn get_linked_registries(
 
         item_reg
             .insert(item_def)
-            .map_err(|err| RegistryError::Item(err.name))?;
+            .map_err(|err| RegistryError::duplicate::<ItemDef>(err.name))?;
     }
 
     Ok((Registries { blocks: block_reg, items: item_reg }, entities))
