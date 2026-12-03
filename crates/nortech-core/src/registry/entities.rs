@@ -17,7 +17,7 @@ use crate::{
     Serialize,
     Deserialize,
 )]
-pub struct BlockEntityTypeId(pub(crate) u32);
+pub struct BlockEntityTypeId(pub(crate) u16);
 
 pub struct BlockEntityTypeEntry {
     pub name: String,
