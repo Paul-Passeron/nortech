@@ -5,4 +5,5 @@
     (name: "plank", texture: "textures/blocks/plank.png", item: "plank"),
     (name: "iron_ore", texture: "textures/blocks/iron_ore.png", item: "iron_ore"),
     (name: "greeter", texture: "textures/blocks/greeter.png", item: "greeter", entity: "greeter"),
+    (name: "furnace", texture: "textures/blocks/furnace.png", item: "furnace", entity: "furnace"),
 ]

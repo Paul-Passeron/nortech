@@ -7,6 +7,7 @@
     (name: "plank", texture: "textures/blocks/plank.png", block: "plank"),
     (name: "iron_ore", texture: "textures/blocks/iron_ore.png", block: "iron_ore"),
     (name: "greeter", texture: "textures/blocks/greeter.png", block: "greeter"),
+    (name: "furnace", texture: "textures/blocks/furnace.png", block: "furnace"),
 
 
     (name: "iron_ingot", texture: "textures/items/iron_ingot.png"),
