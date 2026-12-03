@@ -29,6 +29,8 @@ impl RegistryError {
     }
 }
 
+// TODO: This will be handled by a central registrar of some kind, so that the
+// game, and potentially mods will be able to register their own entities, ...
 pub fn get_default_entity_registry()
 -> Result<BlockEntityTypeRegistry, RegistryError> {
     let mut entities = BlockEntityTypeRegistry::new();
