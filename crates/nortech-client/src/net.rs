@@ -93,11 +93,12 @@ impl NetPlugin {
     fn drain_server_messages(
         mut commands: Commands,
         mut conn: ResMut<ClientConnectionRes>,
-        mut voxel_world: ResMut<WorldRes>,
+        mut world: ResMut<WorldRes>,
         mut edits: ResMut<PendingEdits>,
         mut inventory: Single<&mut InventoryComponent, With<Player>>,
         registry: Res<ItemRegistryRes>,
         logger: Res<Logger>,
+        mut server_menu: Option<ResMut<ServerMenu>>,
     ) {
         let conn = conn.0.get();
         loop {
@@ -110,25 +111,21 @@ impl NetPlugin {
                             handle_welcome(&mut commands, welcome);
                         }
                         ServerMsg::ChunkData(chunk_data) => {
-                            handle_chunk_data(
-                                &mut voxel_world,
-                                &edits,
-                                chunk_data,
-                            );
+                            handle_chunk_data(&mut world, &edits, chunk_data);
                         }
                         ServerMsg::ChunkUnload(chunk_unload) => {
-                            handle_chunk_unload(&mut voxel_world, chunk_unload);
+                            handle_chunk_unload(&mut world, chunk_unload);
                         }
                         ServerMsg::BlockChanged(block_changed) => {
                             handle_block_changed(
-                                &mut voxel_world,
+                                &mut world,
                                 &edits,
                                 block_changed,
                             );
                         }
                         ServerMsg::EditResult(edit_result) => {
                             handle_edit_result(
-                                &mut voxel_world,
+                                &mut world,
                                 &mut edits,
                                 edit_result,
                                 &logger,
@@ -153,25 +150,22 @@ impl NetPlugin {
                         ServerMsg::OpenMenu(open_menu) => {
                             handle_open_menu(&mut commands, open_menu);
                         }
-                        // Queued so they apply after any `OpenMenu` received
-                        // earlier in the same batch.
                         ServerMsg::MenuUpdate(menu_update) => {
-                            commands.queue(move |world: &mut World| {
-                                if let Err(e) =
-                                    handle_menu_update(world, menu_update)
-                                {
-                                    world.resource::<Logger>().error(e);
-                                }
-                            });
+                            if let Err(e) = handle_menu_update(
+                                server_menu.as_deref_mut(),
+                                menu_update,
+                            ) {
+                                logger.error(e);
+                            }
                         }
                         ServerMsg::MenuClosed(menu_closed) => {
-                            commands.queue(move |world: &mut World| {
-                                if let Err(e) =
-                                    handle_menu_closed(world, menu_closed)
-                                {
-                                    world.resource::<Logger>().error(e);
-                                }
-                            });
+                            if let Err(e) = handle_menu_closed(
+                                &mut commands,
+                                server_menu.as_deref(),
+                                menu_closed,
+                            ) {
+                                logger.error(e);
+                            }
                         }
                     }
                 }
@@ -313,10 +307,10 @@ fn handle_open_menu(commands: &mut Commands, open_menu: OpenMenuMsg) {
 }
 
 fn handle_menu_update(
-    world: &mut World,
+    server_menu: Option<&mut ServerMenu>,
     menu_update: MenuUpdateMsg,
 ) -> Result<(), &'static str> {
-    let Some(mut server_menu) = world.get_resource_mut::<ServerMenu>() else {
+    let Some(server_menu) = server_menu else {
         return Err("Tried to update a menu when none is open");
     };
     if server_menu.id != menu_update.menu {
@@ -327,15 +321,16 @@ fn handle_menu_update(
 }
 
 fn handle_menu_closed(
-    world: &mut World,
+    commands: &mut Commands,
+    server_menu: Option<&ServerMenu>,
     menu_closed: MenuClosedMsg,
 ) -> Result<(), &'static str> {
-    let Some(server_menu) = world.get_resource::<ServerMenu>() else {
+    let Some(server_menu) = server_menu else {
         return Err("Tried to close a menu when none is open");
     };
     if server_menu.id != menu_closed.menu {
         return Err("Tried to close a menu that isn't the one currently open");
     }
-    world.remove_resource::<ServerMenu>();
+    commands.remove_resource::<ServerMenu>();
     Ok(())
 }
