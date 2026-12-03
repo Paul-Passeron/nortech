@@ -212,9 +212,21 @@ impl Server {
     }
 
     fn handle_close_menu(&mut self, client: ClientId, close: CloseMenuMsg) {
-        // TODO: forget this client's open menu if it is `close.menu`.
-        let _ = (client, close);
-        eprintln!("[server] TODO: handle_close_menu {close:?}");
+        let Some(player) = self.player_of_client(client) else {
+            return;
+        };
+        // Only the menu's own player may close it.
+        if self.menus.get(&close.menu).is_none_or(|open| open.player != player)
+        {
+            return;
+        }
+        let open = self.menus.remove(&close.menu).unwrap();
+        if let Some(menus) = self.player_menus.get_mut(&player) {
+            menus.remove(&close.menu);
+        }
+        if let Some(menus) = self.menus_by_pos.get_mut(&open.pos) {
+            menus.remove(&close.menu);
+        }
     }
 
     fn handle_connecting(&mut self, client: ClientId, msg: ClientMsg) {

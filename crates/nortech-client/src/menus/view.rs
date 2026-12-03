@@ -8,10 +8,13 @@ use bevy::{ecs::hierarchy::ChildSpawnerCommands, prelude::*};
 use nortech_core::{
     menu::{MenuElement, MenuId, MenuView},
     player::{HOTBAR_COUNT, INVENTORY_CAPACITY},
+    protocol::CloseMenuMsg,
 };
 
 use crate::{
+    logging::Logger,
     menus::Menu,
+    net::ClientConnectionRes,
     player::Player,
     sets::ClientSet,
     ui::{
@@ -57,7 +60,21 @@ impl MenuViewPlugin {
         next.set(Menu::Server);
     }
 
-    fn forget_on_exit(mut commands: Commands) {
+    /// Still having the `ServerMenu` here means the player closed it (the
+    /// server closing it removes it first), so tell the server.
+    fn forget_on_exit(
+        mut commands: Commands,
+        menu: Option<Res<ServerMenu>>,
+        mut connection: ResMut<ClientConnectionRes>,
+        logger: Res<Logger>,
+    ) {
+        let Some(menu) = menu else {
+            return;
+        };
+        if let Err(err) = connection.send(CloseMenuMsg { menu: menu.id }, logger)
+        {
+            eprintln!("failed to send CloseMenu: {err:?}");
+        }
         commands.remove_resource::<ServerMenu>();
     }
 
