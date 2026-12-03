@@ -113,10 +113,10 @@ impl WorldGen for NoiseGen {
             }
         }
 
-        let stone_id = registry.registry().get_id("stone").unwrap();
-        let dirt_id = registry.registry().get_id("dirt").unwrap();
-        let grass_id = registry.registry().get_id("grass").unwrap();
-        let iron_ore_id = registry.registry().get_id("iron_ore").unwrap();
+        let stone_id = registry.get_id("stone").unwrap();
+        let dirt_id = registry.get_id("dirt").unwrap();
+        let grass_id = registry.get_id("grass").unwrap();
+        let iron_ore_id = registry.get_id("iron_ore").unwrap();
 
         let chunk_bottom = origin.y();
         let chunk_top = origin.y() + CHUNK_SIZE - 1;

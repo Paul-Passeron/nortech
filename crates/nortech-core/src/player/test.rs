@@ -8,7 +8,7 @@ use crate::{
 
 fn world(solid: impl Fn(i32, i32, i32) -> bool) -> World {
     let registry = BlockRegistry::default();
-    let stone = registry.registry().get_id("stone").unwrap();
+    let stone = registry.get_id("stone").unwrap();
 
     let mut world = World::empty();
     for cx in -2..2 {

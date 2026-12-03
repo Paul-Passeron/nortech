@@ -157,7 +157,7 @@ mod tests {
 
     #[test]
     fn empty_chunk_has_no_faces() {
-        let registry = BlockRegistry::new();
+        let registry = BlockRegistry::with_test_blocks();
         let block_textures = BlockTextures::from_registry(&registry);
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
@@ -169,9 +169,10 @@ mod tests {
     #[test]
     fn unknown_block_uses_missing_texture() {
         // Only air is registered, so dirt's id is unknown to this registry.
-        let dirt = BlockRegistry::default().registry().get_id("dirt").unwrap();
-        let registry = BlockRegistry::new();
-        let block_textures = BlockTextures::from_registry(&registry);
+        let registry = BlockRegistry::with_test_blocks();
+        let dirt = registry.get_id("dirt").unwrap();
+        let block_textures =
+            BlockTextures::from_registry(&BlockRegistry::with_air());
 
         let p = LocalPos::new(7, 7, 7);
         let mut world = World::empty();
@@ -190,7 +191,7 @@ mod tests {
         let registry = BlockRegistry::default();
         let block_textures = BlockTextures::from_registry(&registry);
         for name in ["dirt", "stone", "grass"] {
-            let id = registry.registry().get_id(name).unwrap();
+            let id = registry.get_id(name).unwrap();
             let TextureLookup::Some(layer) = block_textures.get(id) else {
                 panic!("{name} should have a texture");
             };
@@ -199,7 +200,7 @@ mod tests {
                 [(layer - MISSING_TEXTURE_LAYER - 1) as usize];
             assert_eq!(
                 Some(path),
-                registry.registry().get(name).unwrap().texture.as_ref()
+                registry.get(name).unwrap().texture.as_ref()
             );
         }
     }
@@ -207,7 +208,7 @@ mod tests {
     #[test]
     fn single_block_has_12_faces() {
         let registry = BlockRegistry::default();
-        let dirt = registry.registry().get_id("dirt").unwrap();
+        let dirt = registry.get_id("dirt").unwrap();
         let block_textures = BlockTextures::from_registry(&registry);
 
         let p = LocalPos::new(7, 7, 7);
@@ -227,7 +228,7 @@ mod tests {
     #[test]
     fn two_contiguous_blocks_have_20_faces() {
         let registry = BlockRegistry::default();
-        let dirt = registry.registry().get_id("dirt").unwrap();
+        let dirt = registry.get_id("dirt").unwrap();
         let block_textures = BlockTextures::from_registry(&registry);
 
         let p1 = LocalPos::new(7, 7, 7);
@@ -245,7 +246,7 @@ mod tests {
     #[test]
     fn two_non_contiguous_blocks_have_24_faces() {
         let registry = BlockRegistry::default();
-        let dirt = registry.registry().get_id("dirt").unwrap();
+        let dirt = registry.get_id("dirt").unwrap();
         let block_textures = BlockTextures::from_registry(&registry);
 
         let p1 = LocalPos::new(7, 7, 7);
@@ -263,7 +264,7 @@ mod tests {
     #[test]
     fn edges_have_faces() {
         let registry = BlockRegistry::default();
-        let dirt = registry.registry().get_id("dirt").unwrap();
+        let dirt = registry.get_id("dirt").unwrap();
         let block_textures = BlockTextures::from_registry(&registry);
 
         for pos in LocalPos::all() {
@@ -283,7 +284,7 @@ mod tests {
 
     fn single_block_mesh() -> MeshData {
         let registry = BlockRegistry::default();
-        let dirt = registry.registry().get_id("dirt").unwrap();
+        let dirt = registry.get_id("dirt").unwrap();
         let block_textures = BlockTextures::from_registry(&registry);
 
         let p = LocalPos::new(7, 7, 7);

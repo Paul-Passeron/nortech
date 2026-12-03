@@ -35,17 +35,11 @@ fn columns_are_air_above_dirt_above_stone() {
             let expected = if y > surface {
                 vec![BlockId::AIR]
             } else if y > surface - DIRT_DEPTH {
-                vec![
-                    r.registry().get_id("dirt").unwrap(),
-                    r.registry().get_id("grass").unwrap(),
-                ]
+                vec![r.get_id("dirt").unwrap(), r.get_id("grass").unwrap()]
             } else if (MIN_IRON_ORE_SPAWN..MAX_IRON_ORE_SPAWN).contains(&y) {
-                vec![
-                    r.registry().get_id("stone").unwrap(),
-                    r.registry().get_id("iron_ore").unwrap(),
-                ]
+                vec![r.get_id("stone").unwrap(), r.get_id("iron_ore").unwrap()]
             } else {
-                vec![r.registry().get_id("stone").unwrap()]
+                vec![r.get_id("stone").unwrap()]
             };
             assert!(expected.contains(&chunk.get(p)));
         }
@@ -56,7 +50,7 @@ fn columns_are_air_above_dirt_above_stone() {
 fn iron_ore_spawns_in_underground_chunks() {
     let mut generator = NoiseGen::new(7);
     let r = registry();
-    let iron_ore = r.registry().get_id("iron_ore").unwrap();
+    let iron_ore = r.get_id("iron_ore").unwrap();
     // y in -48..-32: below any surface, and overlapping the ore band.
     let found = (-2..2).any(|x| {
         (-2..2).any(|z| {

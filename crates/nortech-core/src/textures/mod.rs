@@ -20,7 +20,7 @@ impl BlockTextures {
         let mut paths = Vec::new();
         for block in registry.get_all_blocks() {
             // We know for a fact that it is in the registry
-            let info = registry.registry().get_from_id(block).unwrap();
+            let info = registry.get_from_id(block).unwrap();
 
             // Only bump index if there is a texture
             let texture = info.texture.as_ref().map(|path| {

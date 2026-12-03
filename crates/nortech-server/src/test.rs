@@ -195,7 +195,7 @@ fn placing_uses_the_slot_item_and_consumes_it() {
 
     s.handle(a, PlaceBlockMsg { id: EditId(1), pos, slot: 2 }.into());
 
-    let stone = s.registries.blocks.registry().get_id("stone").unwrap();
+    let stone = s.registries.blocks.get_id("stone").unwrap();
     assert_eq!(s.world.get_block_or_air(pos), stone);
     assert_eq!(slot_count(&s, a, 2), Some(2));
 }

@@ -112,8 +112,7 @@ impl Server {
             allow_collision_placing: false,
         };
 
-        let greeter =
-            this.registries.blocks.registry().get_id("greeter").unwrap();
+        let greeter = this.registries.blocks.get_id("greeter").unwrap();
 
         let pos = ChunkPos::new(0, 0, 0);
         let chunk = this.generator.generate_chunk(pos, &this.registries.blocks);
