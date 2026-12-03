@@ -6,8 +6,8 @@ use nortech_core::{
     protocol::{
         BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg,
         EditResultMsg, HelloMsg, InventorySyncMsg, InventoryUpdateAction,
-        InventoryUpdateMsg, MenuClosedMsg, MenuUpdateMsg, OpenMenuMsg,
-        ServerMsg, WelcomeMsg,
+        InventoryUpdateMsg, MenuClosedMsg, MenuUpdateMsg, ServerMsg,
+        WelcomeMsg,
         channel::channel_pair,
         network::NetworkConnection,
         transport::{Connection, ConnectionError},
@@ -101,6 +101,7 @@ impl NetPlugin {
         mut server_menu: Option<ResMut<ServerMenu>>,
     ) {
         let conn = conn.0.get();
+        let mut new_menu: Option<Option<ServerMenu>> = None;
         loop {
             match conn.try_recv() {
                 Ok(Some(msg)) => {
@@ -146,25 +147,31 @@ impl NetPlugin {
                                 &logger,
                             );
                         }
-                        // TODO: hand these to the menu plugin.
                         ServerMsg::OpenMenu(open_menu) => {
-                            handle_open_menu(&mut commands, open_menu);
+                            new_menu = Some(Some(ServerMenu {
+                                id: open_menu.menu,
+                                view: open_menu.view,
+                            }));
                         }
                         ServerMsg::MenuUpdate(menu_update) => {
-                            if let Err(e) = handle_menu_update(
-                                server_menu.as_deref_mut(),
-                                menu_update,
-                            ) {
-                                logger.error(e);
+                            let menu = match &mut new_menu {
+                                Some(menu) => menu.as_mut(),
+                                None => server_menu.as_deref_mut(),
+                            };
+                            if let Err(e) =
+                                handle_menu_update(menu, menu_update)
+                            {
+                                logger.info(e);
                             }
                         }
                         ServerMsg::MenuClosed(menu_closed) => {
-                            if let Err(e) = handle_menu_closed(
-                                &mut commands,
-                                server_menu.as_deref(),
-                                menu_closed,
-                            ) {
-                                logger.error(e);
+                            let menu = match &new_menu {
+                                Some(menu) => menu.as_ref(),
+                                None => server_menu.as_deref(),
+                            };
+                            match handle_menu_closed(menu, menu_closed) {
+                                Ok(()) => new_menu = Some(None),
+                                Err(e) => logger.info(e),
                             }
                         }
                     }
@@ -186,6 +193,12 @@ impl NetPlugin {
                     }
                 },
             }
+        }
+
+        match new_menu {
+            Some(Some(menu)) => commands.insert_resource(menu),
+            Some(None) => commands.remove_resource::<ServerMenu>(),
+            None => {}
         }
     }
 }
@@ -299,13 +312,6 @@ impl Plugin for NetPlugin {
     }
 }
 
-fn handle_open_menu(commands: &mut Commands, open_menu: OpenMenuMsg) {
-    commands.insert_resource(ServerMenu {
-        id: open_menu.menu,
-        view: open_menu.view,
-    });
-}
-
 fn handle_menu_update(
     server_menu: Option<&mut ServerMenu>,
     menu_update: MenuUpdateMsg,
@@ -320,8 +326,9 @@ fn handle_menu_update(
     Ok(())
 }
 
+/// Checks that `menu_closed` is for `server_menu`, which the caller then
+/// removes.
 fn handle_menu_closed(
-    commands: &mut Commands,
     server_menu: Option<&ServerMenu>,
     menu_closed: MenuClosedMsg,
 ) -> Result<(), &'static str> {
@@ -331,6 +338,5 @@ fn handle_menu_closed(
     if server_menu.id != menu_closed.menu {
         return Err("Tried to close a menu that isn't the one currently open");
     }
-    commands.remove_resource::<ServerMenu>();
     Ok(())
 }
