@@ -3,6 +3,7 @@ use std::{error::Error, fmt};
 use crate::{
     TICK_PER_SECOND,
     entities::{BlockEntity, BlockEntityType},
+    menu::MenuElement,
 };
 
 #[derive(Debug, Clone, Default)]
@@ -27,6 +28,17 @@ impl BlockEntity for GreeterEntity {
         // this doesn't need to account for that, it just writes
         // the bytes it needs knowing that we have a greeter.
         self.tick_count.to_le_bytes().to_vec()
+    }
+
+    fn on_use(
+        &mut self,
+        _ctx: &mut super::BlockCtx<'_>,
+        _by: crate::player::PlayerId,
+    ) -> Option<crate::menu::MenuView> {
+        Some(crate::menu::MenuView {
+            title: "Greeter".to_owned(),
+            elements: vec![MenuElement::Label("Hello, World !".to_owned())],
+        })
     }
 }
 
