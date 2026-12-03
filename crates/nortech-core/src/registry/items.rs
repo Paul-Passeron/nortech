@@ -8,7 +8,7 @@ use crate::{
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ItemId(pub u16);
+pub struct ItemId(pub(crate) u16);
 
 const DEFAULT_DEFAULT_STACK_SIZE_U32: u32 = 64;
 pub const DEFAULT_DEFAULT_STACK_SIZE: NonZeroU32 =
@@ -60,4 +60,13 @@ impl RegistryObject for ItemDef {
     }
 }
 
+impl RegistryObject for RawItemDef {
+    type Id = ItemId;
+
+    fn name(&self) -> &str {
+        &self.name
+    }
+}
+
 pub type ItemRegistry = Registry<ItemDef>;
+pub type RawItemRegistry = Registry<RawItemDef>;

@@ -14,7 +14,7 @@ mod test;
 /// Represents a block. The inner u16 field changes with the kind of block
 /// it represents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct BlockId(pub u16);
+pub struct BlockId(pub(crate) u16);
 
 impl BlockId {
     pub const AIR: Self = Self(0);

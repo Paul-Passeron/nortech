@@ -1,4 +1,4 @@
-use std::marker::PhantomData;
+use std::{error::Error, marker::PhantomData};
 
 use crate::{BlockPos, menu::MenuView, player::PlayerId};
 
@@ -12,6 +12,10 @@ pub struct BlockCtx<'a> {
 impl BlockCtx<'_> {
     pub const fn new(pos: BlockPos) -> Self {
         Self { pos, _phantom: PhantomData }
+    }
+
+    pub const fn pos(&self) -> BlockPos {
+        self.pos
     }
 }
 
@@ -30,5 +34,8 @@ pub trait BlockEntity: Send + 'static {
 
 pub trait BlockEntityType: Send + Sync + 'static {
     fn create(&self) -> Box<dyn BlockEntity>;
-    fn load(&self, bytes: &[u8]) -> Box<dyn BlockEntity>;
+    fn load(
+        &self,
+        bytes: &[u8],
+    ) -> Result<Box<dyn BlockEntity>, Box<dyn Error>>;
 }

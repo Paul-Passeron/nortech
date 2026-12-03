@@ -17,7 +17,7 @@ use crate::{
     Serialize,
     Deserialize,
 )]
-pub struct BlockEntityTypeId(pub u32);
+pub struct BlockEntityTypeId(pub(crate) u16);
 
 pub struct BlockEntityTypeEntry {
     pub name: String,
@@ -54,5 +54,16 @@ impl BlockEntityTypeRegistry {
 
     pub fn create_from_name(&self, name: &str) -> Option<Box<dyn BlockEntity>> {
         Some(self.get(name)?.ty.create())
+    }
+
+    pub fn insert_entity<T: BlockEntityType>(
+        &mut self,
+        name: impl Into<String>,
+        ty: T,
+    ) -> Result<BlockEntityTypeId, BlockEntityTypeEntry> {
+        self.insert(BlockEntityTypeEntry {
+            name: name.into(),
+            ty: Box::new(ty),
+        })
     }
 }

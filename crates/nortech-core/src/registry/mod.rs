@@ -7,7 +7,6 @@ use crate::registry::{blocks::BlockRegistry, items::ItemRegistry};
 pub mod blocks;
 pub mod entities;
 pub mod items;
-pub mod link;
 
 /// Numeric id handed out by a `Registry`, in registration order starting at
 /// 0. Implemented by compact id types like `BlockId`.
