@@ -12,7 +12,10 @@ use nortech_core::{
     entities::BlockCtx,
     menu::{MenuId, MenuView},
     player::{PLAYER_EYE_HEIGHT, PlayerId},
-    protocol::{ClientMsg, ServerMsg, transport::Connection},
+    protocol::{
+        ClientMsg, MenuClosedMsg, MenuUpdateMsg, ServerMsg,
+        transport::Connection,
+    },
     registry::{Registries, entities::BlockEntityTypeRegistry},
 };
 
@@ -45,6 +48,15 @@ pub enum Target {
     HasChunkExcept(ChunkPos, ClientId),
 }
 
+/// A menu the server has open for a player, on the block entity at `pos`.
+struct OpenMenu {
+    player: PlayerId,
+    pos: BlockPos,
+    /// The view last sent to the player, to only send it again when it
+    /// changes.
+    view: MenuView,
+}
+
 pub struct Server {
     // World
     world: ServerWorld,
@@ -71,7 +83,9 @@ pub struct Server {
     next_player_id: u32,
 
     player_menus: HashMap<PlayerId, HashSet<MenuId>>,
-    menus: HashMap<MenuId, MenuView>,
+    menus_by_pos: HashMap<BlockPos, HashSet<MenuId>>,
+
+    menus: HashMap<MenuId, OpenMenu>,
 
     // Config
     max_player_reach: f32,
@@ -116,6 +130,7 @@ impl Server {
             allow_collision_placing: false,
 
             player_menus: HashMap::new(),
+            menus_by_pos: HashMap::new(),
             menus: HashMap::new(),
         };
 
@@ -150,6 +165,47 @@ impl Server {
         self.world
             .current_entities()
             .for_each(|(pos, entity)| entity.tick(&mut BlockCtx::new(pos)));
+        self.update_menus();
+    }
+
+    /// Sends each open menu's new view to its player if it changed, and
+    /// closes the menus whose player or block entity is gone.
+    fn update_menus(&mut self) {
+        self.menus.retain(|&menu, open| {
+            let client = self.players.get(&open.player).map(|p| p.client);
+            let view = self.world.mut_entity_at(open.pos).and_then(|entity| {
+                entity.on_use(&mut BlockCtx::new(open.pos), open.player)
+            });
+
+            match (client, view) {
+                (Some(client), Some(view)) => {
+                    if view != open.view {
+                        open.view = view.clone();
+                        self.outbox.push((
+                            Target::Client(client),
+                            MenuUpdateMsg { menu, view }.into(),
+                        ));
+                    }
+                    true
+                }
+                (client, _) => {
+                    if let Some(client) = client {
+                        self.outbox.push((
+                            Target::Client(client),
+                            MenuClosedMsg { menu }.into(),
+                        ));
+                    }
+                    if let Some(menus) = self.player_menus.get_mut(&open.player)
+                    {
+                        menus.remove(&menu);
+                    }
+                    if let Some(menus) = self.menus_by_pos.get_mut(&open.pos) {
+                        menus.remove(&menu);
+                    }
+                    false
+                }
+            }
+        });
     }
 
     pub fn tick(&mut self) {
