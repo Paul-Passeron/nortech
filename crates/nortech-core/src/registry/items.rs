@@ -60,4 +60,13 @@ impl RegistryObject for ItemDef {
     }
 }
 
+impl RegistryObject for RawItemDef {
+    type Id = ItemId;
+
+    fn name(&self) -> &str {
+        &self.name
+    }
+}
+
 pub type ItemRegistry = Registry<ItemDef>;
+pub type RawItemRegistry = Registry<RawItemDef>;

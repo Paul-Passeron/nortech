@@ -13,6 +13,10 @@ impl BlockCtx<'_> {
     pub const fn new(pos: BlockPos) -> Self {
         Self { pos, _phantom: PhantomData }
     }
+
+    pub const fn pos(&self) -> BlockPos {
+        self.pos
+    }
 }
 
 pub trait BlockEntity: Send + 'static {

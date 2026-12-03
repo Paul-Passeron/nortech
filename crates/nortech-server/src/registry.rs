@@ -1,14 +1,12 @@
-use std::{
-    any::type_name, collections::HashMap, fs::read_to_string, path::Path,
-};
+use std::{any::type_name, fs::read_to_string, path::Path};
 
 use nortech_core::{
     entities::greeter::Greeter,
     registry::{
-        Registries, Registry, RegistryObject,
+        DuplicateName, Registries, Registry, RegistryObject,
         blocks::{BlockDef, BlockRegistry, RawBlockDef},
         entities::BlockEntityTypeRegistry,
-        items::{ItemDef, ItemId, ItemRegistry, RawItemDef},
+        items::{ItemDef, ItemRegistry, RawItemDef, RawItemRegistry},
     },
 };
 use ron::extensions::Extensions;
@@ -21,11 +19,16 @@ pub enum RegistryError {
     Block(String),
     BlockEntity(String),
     Unknown { registry: String, key: String },
+    Duplicate { registry: String, key: String },
 }
 
 impl RegistryError {
     pub fn unknown<T: RegistryObject>(name: impl Into<String>) -> Self {
         Self::Unknown { registry: type_name::<T>().into(), key: name.into() }
+    }
+
+    pub fn duplicate<T: RegistryObject>(name: impl Into<String>) -> Self {
+        Self::Duplicate { registry: type_name::<T>().into(), key: name.into() }
     }
 }
 
@@ -55,22 +58,20 @@ pub fn get_linked_registries(
 ) -> Result<(Registries, BlockEntityTypeRegistry), RegistryError> {
     let blocks: Vec<RawBlockDef> = read_ron(blocks_path)?;
 
-    let items: Vec<RawItemDef> = read_ron(items_path)?;
+    let raw_items: RawItemRegistry =
+        read_ron::<Vec<RawItemDef>>(items_path)?.try_into().map_err(
+            |err: DuplicateName| RegistryError::duplicate::<RawItemDef>(err.0),
+        )?;
 
     // This is fine because items have no hidden ids (unlike blocks, that have
     // AIR as a first element, always)
-    let item_map: HashMap<_, _> = items
-        .iter()
-        .enumerate()
-        .map(|(i, def)| (&def.name, ItemId(i as u16)))
-        .collect();
 
     let mut block_reg = BlockRegistry::new();
     let mut item_reg = ItemRegistry::new();
     let entities = get_default_entity_registry()?;
 
     for block in &blocks {
-        let item = lookup_item_id(&item_map, block)?;
+        let item = lookup_registry(&raw_items, block.item.as_deref())?;
         let entity = lookup_registry(&entities, block.entity.as_deref())?;
 
         let block_def = BlockDef {
@@ -87,7 +88,10 @@ pub fn get_linked_registries(
             .map_err(|err| RegistryError::Block(err.name))?;
     }
 
-    for item in &items {
+    // Fine because item are iterated on in registration order. This means we
+    // don't have to backpatch anything. This can change with changes to the
+    // registry API.
+    for (_, item) in raw_items.iter() {
         let block =
             lookup_registry(block_reg.registry(), item.block.as_deref())?;
 
@@ -117,17 +121,4 @@ fn lookup_registry<T: RegistryObject>(
         return Err(RegistryError::unknown::<T>(name));
     };
     Ok(Some(id))
-}
-
-fn lookup_item_id(
-    item_map: &HashMap<&String, ItemId>,
-    block: &RawBlockDef,
-) -> Result<Option<ItemId>, RegistryError> {
-    let Some(name) = block.item.as_ref() else {
-        return Ok(None);
-    };
-    let Some(id) = item_map.get(name) else {
-        return Err(RegistryError::unknown::<ItemDef>(name.clone()));
-    };
-    Ok(Some(*id))
 }
