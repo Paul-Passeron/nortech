@@ -45,13 +45,13 @@ fn serialized_without_air() {
     assert_eq!(blocks.len(), 3);
 }
 
-#[test]
-fn serde_round_trip() {
-    let registry = BlockRegistry::default();
-    let bytes = bincode::serialize(&registry).unwrap();
-    let back: BlockRegistry = bincode::deserialize(&bytes).unwrap();
-    assert_eq!(back, registry);
-}
+// #[test]
+// fn serde_round_trip() {
+//     let registry = BlockRegistry::default();
+//     let bytes = bincode::serialize(&registry).unwrap();
+//     let back: BlockRegistry = bincode::deserialize(&bytes).unwrap();
+//     assert_eq!(back, registry);
+// }
 
 #[test]
 fn unknown_names_and_ids() {

@@ -2,7 +2,10 @@ use std::num::NonZeroU32;
 
 use serde::{Deserialize, Serialize};
 
-use crate::registry::{Registry, RegistryId, RegistryObject};
+use crate::{
+    BlockId,
+    registry::{Registry, RegistryId, RegistryObject},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ItemId(pub u16);
@@ -16,7 +19,7 @@ const fn get_default_stack_size() -> NonZeroU32 {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ItemDef {
+pub struct RawItemDef {
     pub name: String,
 
     #[serde(default = "get_default_stack_size")]
@@ -28,6 +31,14 @@ pub struct ItemDef {
     #[serde(default)]
     pub block: Option<String>,
 
+    pub texture: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ItemDef {
+    pub name: String,
+    pub default_stack_size: NonZeroU32,
+    pub block: Option<BlockId>,
     pub texture: String,
 }
 

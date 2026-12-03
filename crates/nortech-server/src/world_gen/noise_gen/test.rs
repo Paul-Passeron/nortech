@@ -1,13 +1,15 @@
 use super::*;
-use crate::registry::registry_from_ron_file;
+use crate::registry::get_linked_registries;
 
 /// The registry the server actually uses.
 fn registry() -> BlockRegistry {
-    registry_from_ron_file(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/assets/registries/blocks.ron"
-    ))
+    get_linked_registries(
+        concat!(env!("CARGO_MANIFEST_DIR"), "/assets/registries/blocks.ron"),
+        concat!(env!("CARGO_MANIFEST_DIR"), "/assets/registries/items.ron"),
+    )
     .unwrap()
+    .0
+    .blocks
 }
 
 #[test]

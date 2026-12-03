@@ -2,8 +2,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     BlockId,
-    entities::{BlockEntity, BlockEntityKind},
-    registry::{DuplicateName, Registry, RegistryId, RegistryObject},
+    entities::BlockEntity,
+    registry::{
+        DuplicateName, Registry, RegistryId, RegistryObject,
+        entities::{BlockEntityTypeId, BlockEntityTypeRegistry},
+        items::ItemId,
+    },
 };
 
 #[cfg(test)]
@@ -13,10 +17,8 @@ const fn default_solid() -> bool {
     true
 }
 
-// TOOD: When the game gets there, add more fields, like the hardness of
-// the block, or if it drops or not, ...
 #[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize, Deserialize)]
-pub struct BlockDef {
+pub struct RawBlockDef {
     pub name: String,
 
     #[serde(default = "default_solid")]
@@ -32,7 +34,16 @@ pub struct BlockDef {
     #[serde(default)]
     pub item: Option<String>,
 
-    pub entity: Option<BlockEntityKind>,
+    pub entity: Option<String>,
+}
+
+#[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlockDef {
+    pub name: String,
+    pub solid: bool,
+    pub texture: Option<String>,
+    pub item: Option<ItemId>,
+    pub entity: Option<BlockEntityTypeId>,
 }
 
 impl RegistryId for BlockId {
@@ -99,6 +110,10 @@ impl BlockRegistry {
         &self.0
     }
 
+    pub const fn registry_mut(&mut self) -> &mut Registry<BlockDef> {
+        &mut self.0
+    }
+
     /// Every block id, air included, in id order.
     pub fn get_all_blocks(&self) -> impl Iterator<Item = BlockId> + '_ {
         self.0.ids()
@@ -114,9 +129,13 @@ impl BlockRegistry {
         self.0.iter()
     }
 
-    pub fn get_default_entity(&self, block: BlockId) -> Option<BlockEntity> {
+    pub fn get_default_entity(
+        &self,
+        entities: &BlockEntityTypeRegistry,
+        block: BlockId,
+    ) -> Option<Box<dyn BlockEntity>> {
         let entity_kind = self.registry().get_from_id(block)?.entity?;
-        Some(entity_kind.get_default_state())
+        entities.create_from_id(entity_kind)
     }
 }
 

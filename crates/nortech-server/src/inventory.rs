@@ -30,8 +30,6 @@ impl Server {
         slot: usize,
     ) -> Option<BlockId> {
         let stack = self.player_state(player).inventory.get(slot)?;
-        let block =
-            self.registries.items.get_from_id(stack.id())?.block.as_ref()?;
-        self.registries.blocks.registry().get_id(block)
+        self.registries.items.get_from_id(stack.id())?.block
     }
 }

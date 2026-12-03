@@ -6,6 +6,7 @@ pub mod aabb;
 mod block;
 pub mod entities;
 pub mod items;
+pub mod menu;
 pub mod meshing;
 pub mod player;
 pub mod protocol;
