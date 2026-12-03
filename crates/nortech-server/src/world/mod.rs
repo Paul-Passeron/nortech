@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use nortech_core::{
     BlockId, BlockPos, Chunk, ChunkPos, LocalPos, World, WorldStore,
-    entities::BlockEntity,
+    entities::{BlockCtx, BlockEntity},
     registry::{blocks::BlockRegistry, entities::BlockEntityTypeRegistry},
 };
 
@@ -44,7 +44,9 @@ impl ServerWorld {
         if !self.world.set_block(pos, block) {
             return false;
         }
-        self.remove_entity(pos);
+        if let Some(mut removed) = self.remove_entity(pos) {
+            removed.on_removed(&mut BlockCtx::new(pos));
+        }
         if let Some(entity) = blocks.get_default_entity(entities, block) {
             self.insert_entity(pos, entity);
         }
@@ -58,7 +60,10 @@ impl ServerWorld {
 
     #[inline]
     fn insert_entity(&mut self, pos: BlockPos, entity: Box<dyn BlockEntity>) {
-        let _removed_entity = self.remove_entity(pos);
+        if let Some(mut removed_entity) = self.remove_entity(pos) {
+            removed_entity.as_mut().on_removed(&mut BlockCtx::new(pos));
+        }
+
         self.block_entities
             .entry(pos.chunk())
             .or_default()
@@ -106,7 +111,11 @@ impl ServerWorld {
         blocks: &BlockRegistry,
         entities: &BlockEntityTypeRegistry,
     ) {
-        let _removed_entities = self.block_entities.remove(&pos);
+        if let Some(removed_entities) = self.block_entities.remove(&pos) {
+            for (lpos, mut entity) in removed_entities {
+                entity.as_mut().on_removed(&mut BlockCtx::new(pos + lpos));
+            }
+        }
         LocalPos::all()
             .map(|p| (pos + p, chunk.get(p)))
             .filter_map(|(p, b)| {

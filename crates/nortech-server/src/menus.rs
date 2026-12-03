@@ -1,7 +1,3 @@
-//! Bookkeeping of the menus players have open on block entities: every open,
-//! close and update goes through here so `menus`, `player_menus` and
-//! `menus_by_pos` stay in sync.
-
 use nortech_core::{
     BlockPos,
     entities::BlockCtx,

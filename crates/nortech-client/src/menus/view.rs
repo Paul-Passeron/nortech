@@ -39,7 +39,8 @@ pub struct ServerMenu {
 /// On the slot grid of a `MenuElement::Slots`: its `SlotRef::group`. A click
 /// on one of its `SlotView`s is `SlotRef { group, slot: view.index }`.
 #[derive(Debug, Component, Clone, Copy)]
-pub struct MenuSlotGroup(pub u16);
+#[allow(dead_code)]
+pub struct MenuSlotGroup(pub(crate) u16);
 
 /// Root of the displayed menu. Remembers what it was built from, so that an
 /// update with the same layout only patches values instead of respawning.
@@ -71,7 +72,8 @@ impl MenuViewPlugin {
         let Some(menu) = menu else {
             return;
         };
-        if let Err(err) = connection.send(CloseMenuMsg { menu: menu.id }, logger)
+        if let Err(err) =
+            connection.send(CloseMenuMsg { menu: menu.id }, logger)
         {
             eprintln!("failed to send CloseMenu: {err:?}");
         }

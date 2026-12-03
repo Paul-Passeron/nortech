@@ -6,7 +6,7 @@ use crate::{
     player::PlayerId,
 };
 
-const MAX_PROGRESS: u16 = 256;
+const MAX_PROGRESS: u16 = 100;
 
 #[derive(Debug, Clone, Default)]
 pub struct FurnaceEntity {
@@ -58,7 +58,7 @@ impl BlockEntity for FurnaceEntity {
     }
 
     fn on_removed(&mut self, _ctx: &mut BlockCtx<'_>) {
-        // TODO: drop contents
+        eprintln!("Furnace removed");
     }
 }
 
