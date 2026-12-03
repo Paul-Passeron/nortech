@@ -1,3 +1,5 @@
+use std::{error::Error, fmt};
+
 use super::BlockEntity;
 use crate::{TICK_PER_SECOND, entities::BlockEntityType};
 
@@ -26,13 +28,29 @@ impl BlockEntity for GreeterEntity {
     }
 }
 
+#[derive(Debug)]
+struct WrongByteLen(pub usize);
+
+impl fmt::Display for WrongByteLen {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "wrong byte len: got {}", self.0)
+    }
+}
+
+impl Error for WrongByteLen {}
+
 impl BlockEntityType for Greeter {
     fn create(&self) -> Box<dyn BlockEntity> {
         Box::new(GreeterEntity::default())
     }
 
-    fn load(&self, bytes: &[u8]) -> Box<dyn BlockEntity> {
-        let tick_count = u64::from_le_bytes(bytes.try_into().unwrap());
-        Box::new(GreeterEntity { tick_count })
+    fn load(
+        &self,
+        bytes: &[u8],
+    ) -> Result<Box<dyn BlockEntity>, Box<dyn Error>> {
+        let tick_count = u64::from_le_bytes(
+            bytes.try_into().map_err(|_| WrongByteLen(bytes.len()))?,
+        );
+        Ok(Box::new(GreeterEntity { tick_count }))
     }
 }

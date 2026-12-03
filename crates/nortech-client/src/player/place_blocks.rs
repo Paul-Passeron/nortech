@@ -25,6 +25,7 @@ pub struct PlaceBreakBlocksPlugin;
 
 impl PlaceBreakBlocksPlugin {
     // TODO: Have less arguments to this function
+    #[allow(clippy::too_many_arguments)]
     fn break_and_place_blocks(
         mbs: Res<ButtonInput<MouseButton>>,
         targeted_block: Res<TargetedBlock>,
