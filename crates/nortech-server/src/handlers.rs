@@ -1,10 +1,12 @@
 use glam::Vec3;
 use nortech_core::{
     BlockId, BlockPos,
+    entities::BlockCtx,
     player::player_aabb_from_eye_position,
     protocol::{
-        BreakBlockMsg, ClientMsg, HelloMsg, PlaceBlockMsg, PlayerMoveMsg,
-        WelcomeMsg, transport::ConnectionError,
+        BreakBlockMsg, ClientMsg, CloseMenuMsg, HelloMsg, MenuClickMsg,
+        OpenMenuMsg, PlaceBlockMsg, PlayerMoveMsg, UseBlockMsg, WelcomeMsg,
+        transport::ConnectionError,
     },
 };
 
@@ -158,6 +160,52 @@ impl Server {
         self.finish_edit(client, place_block.id, place_block.pos, placed);
     }
 
+    fn handle_use_block(&mut self, client: ClientId, use_block: UseBlockMsg) {
+        let Some(player) = self.player_of_client(client) else {
+            return;
+        };
+
+        let state = self.player_state(player);
+
+        let block_center = use_block.pos.as_vec3() + Vec3::ONE / 2.0;
+        let dist = state.pos.distance(block_center);
+        if dist > self.max_player_reach {
+            return;
+        }
+
+        let Some(entity) = self.world.mut_entity_at(use_block.pos) else {
+            return;
+        };
+
+        let Some(view) =
+            entity.on_use(&mut BlockCtx::new(use_block.pos), player)
+        else {
+            return;
+        };
+
+        let menu = self.open_menu(player, use_block.pos, view.clone());
+        self.send(Target::Client(client), OpenMenuMsg { menu, view });
+    }
+
+    fn handle_menu_click(&mut self, client: ClientId, click: MenuClickMsg) {
+        // TODO: drop it unless `click.menu` is this client's open menu, then
+        // hand it to the block entity behind that menu.
+        let _ = (client, click);
+        eprintln!("[server] TODO: handle_menu_click {click:?}");
+    }
+
+    fn handle_close_menu(&mut self, client: ClientId, close: CloseMenuMsg) {
+        let Some(player) = self.player_of_client(client) else {
+            return;
+        };
+        // Only the menu's own player may close it.
+        if self.menus.get(&close.menu).is_none_or(|open| open.player != player)
+        {
+            return;
+        }
+        self.close_menu(close.menu, false);
+    }
+
     fn handle_connecting(&mut self, client: ClientId, msg: ClientMsg) {
         if let ClientMsg::Hello(hello_msg) = msg {
             self.handle_hello(client, hello_msg);
@@ -175,6 +223,15 @@ impl Server {
             }
             ClientMsg::PlaceBlock(place_block_msg) => {
                 self.handle_place_block(client, place_block_msg);
+            }
+            ClientMsg::UseBlock(use_block_msg) => {
+                self.handle_use_block(client, use_block_msg);
+            }
+            ClientMsg::MenuClick(menu_click_msg) => {
+                self.handle_menu_click(client, menu_click_msg);
+            }
+            ClientMsg::CloseMenu(close_menu_msg) => {
+                self.handle_close_menu(client, close_menu_msg);
             }
             ClientMsg::Bye(_) => self.handle_bye(client),
         }

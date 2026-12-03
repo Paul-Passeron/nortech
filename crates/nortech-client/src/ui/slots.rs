@@ -30,6 +30,12 @@ pub struct SlotView {
 #[relationship_target(relationship = SlotView)]
 pub struct SlotViews(Vec<Entity>);
 
+/// Stacks shown by `SlotView`s that point at this entity, for slots that
+/// don't belong to a local inventory (e.g. a server menu's slots).
+/// `SlotView`s can point at either this or an `InventoryComponent`.
+#[derive(Debug, Component, Default, PartialEq, Eq)]
+pub struct SlotStacks(pub Vec<Option<ItemStack>>);
+
 /// Item icon, child of a `SlotView`.
 #[derive(Debug, Component)]
 pub struct SlotIcon;
@@ -119,25 +125,36 @@ type CountQuery<'w, 's> = Query<
 impl SlotsPlugin {
     /// Redraws the slot views whose inventory changed, and the new ones.
     pub fn refresh_slot_views(
-        inventories: Query<(Ref<InventoryComponent>, &SlotViews)>,
+        sources_views: Query<(
+            Option<Ref<InventoryComponent>>,
+            Option<Ref<SlotStacks>>,
+            &SlotViews,
+        )>,
         new_views: Query<Entity, Added<SlotView>>,
         views: Query<(&SlotView, &Children)>,
-        sources: Query<&InventoryComponent>,
+        sources: Query<(Option<&InventoryComponent>, Option<&SlotStacks>)>,
         mut icons: IconQuery,
         mut counts: CountQuery,
         textures: Res<ItemTextures>,
     ) {
         let mut stale: Vec<Entity> = new_views.iter().collect();
-        for (inventory, slot_views) in &inventories {
-            if inventory.is_changed() || textures.is_changed() {
+        for (inventory, stacks, slot_views) in &sources_views {
+            let changed = inventory.is_some_and(|i| i.is_changed())
+                || stacks.is_some_and(|s| s.is_changed());
+            if changed || textures.is_changed() {
                 stale.extend(slot_views.iter());
             }
         }
 
         for view in stale {
             let Ok((view, children)) = views.get(view) else { continue };
-            let Ok(inventory) = sources.get(view.source) else { continue };
-            let stack = inventory.get(view.index);
+            let stack = match sources.get(view.source) {
+                Ok((Some(inventory), _)) => inventory.get(view.index),
+                Ok((None, Some(stacks))) => {
+                    stacks.0.get(view.index).and_then(Option::as_ref)
+                }
+                _ => continue,
+            };
             for child in children.iter() {
                 if let Ok((image, visibility)) = icons.get_mut(child) {
                     Self::update_icon(stack, image, visibility, &textures);

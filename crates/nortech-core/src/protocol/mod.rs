@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     BlockId, BlockPos, Chunk, ChunkPos,
     items::{Inventory, ItemStack},
+    menu::{ClickButton, MenuId, MenuView, SlotRef},
     player::PlayerId,
     registry::Registries,
 };
@@ -46,6 +47,29 @@ messages! {
             pub id: EditId,
             pub pos: BlockPos,
             pub slot: usize,
+        },
+
+        /// Right click on the block at `pos`: open its menu, flip its lever,
+        /// ... Unlike `PlaceBlock` it isn't predicted, the client waits for
+        /// the server (an `OpenMenu`, a `BlockChanged`, or nothing).
+        #[derive(Copy, PartialEq, Eq)]
+        UseBlock(UseBlockMsg) {
+            pub pos: BlockPos,
+        },
+
+        /// Click on a slot of the open menu `menu`. Dropped by the server if
+        /// `menu` isn't the menu this client has open.
+        #[derive(Copy, PartialEq, Eq)]
+        MenuClick(MenuClickMsg) {
+            pub menu: MenuId,
+            pub slot: SlotRef,
+            pub button: ClickButton,
+        },
+
+        /// The player closed `menu` (Escape, E, ...).
+        #[derive(Copy, PartialEq, Eq)]
+        CloseMenu(CloseMenuMsg) {
+            pub menu: MenuId,
         },
 
         #[derive(Copy, PartialEq, Eq)]
@@ -98,7 +122,29 @@ messages! {
         #[derive(PartialEq, Eq)]
         InventorySync(InventorySyncMsg) {
             pub inventory: Inventory,
-        }
+        },
+
+        /// Opens a menu, replacing the one already open if any.
+        #[derive(PartialEq, Eq)]
+        OpenMenu(OpenMenuMsg) {
+            pub menu: MenuId,
+            pub view: MenuView,
+        },
+
+        /// New contents for the open menu `menu`. Ignored by the client if
+        /// that menu isn't open anymore.
+        #[derive(PartialEq, Eq)]
+        MenuUpdate(MenuUpdateMsg) {
+            pub menu: MenuId,
+            pub view: MenuView,
+        },
+
+        /// The server closed `menu`: its block was broken, the player walked
+        /// away, ... Not sent back as an answer to the client's `CloseMenu`.
+        #[derive(Copy, PartialEq, Eq)]
+        MenuClosed(MenuClosedMsg) {
+            pub menu: MenuId,
+        },
     }
 }
 

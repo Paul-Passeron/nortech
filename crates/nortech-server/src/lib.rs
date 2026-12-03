@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashMap, HashSet},
     path::PathBuf,
     sync::mpsc::Receiver,
     thread,
@@ -10,6 +10,7 @@ use glam::Vec3;
 use nortech_core::{
     BlockPos, CHUNK_SIZE, ChunkPos, TICK_PER_SECOND,
     entities::BlockCtx,
+    menu::MenuId,
     player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{ClientMsg, ServerMsg, transport::Connection},
     registry::{Registries, entities::BlockEntityTypeRegistry},
@@ -17,6 +18,7 @@ use nortech_core::{
 
 use crate::{
     clients::{ClientId, ClientState, PlayerState},
+    menus::OpenMenu,
     registry::get_linked_registries,
     world::ServerWorld,
     world_gen::{WorldGen, noise_gen::NoiseGen},
@@ -25,6 +27,7 @@ use crate::{
 mod clients;
 mod handlers;
 mod inventory;
+mod menus;
 mod outbox;
 pub mod registry;
 mod streaming;
@@ -69,6 +72,14 @@ pub struct Server {
     players: BTreeMap<PlayerId, PlayerState>,
     next_player_id: u32,
 
+    player_menus: HashMap<PlayerId, HashSet<MenuId>>,
+    menus_by_pos: HashMap<BlockPos, HashSet<MenuId>>,
+
+    menus: HashMap<MenuId, OpenMenu>,
+    /// Never reused, so a late message about a closed menu can't be taken
+    /// for one about a newer menu.
+    next_menu_id: MenuId,
+
     // Config
     max_player_reach: f32,
     player_chunk_load_count: u32,
@@ -110,9 +121,14 @@ impl Server {
             // calculates from the center of the block.
             max_player_reach: 6.0,
             allow_collision_placing: false,
+
+            player_menus: HashMap::new(),
+            menus_by_pos: HashMap::new(),
+            menus: HashMap::new(),
+            next_menu_id: MenuId(0),
         };
 
-        let greeter = this.registries.blocks.get_id("greeter").unwrap();
+        let greeter = this.registries.blocks.get_id("furnace").unwrap();
 
         let pos = ChunkPos::new(0, 0, 0);
         let chunk = this.generator.generate_chunk(pos, &this.registries.blocks);
@@ -143,6 +159,7 @@ impl Server {
         self.world
             .current_entities()
             .for_each(|(pos, entity)| entity.tick(&mut BlockCtx::new(pos)));
+        self.update_menus();
     }
 
     pub fn tick(&mut self) {

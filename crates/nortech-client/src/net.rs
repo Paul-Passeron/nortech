@@ -6,7 +6,8 @@ use nortech_core::{
     protocol::{
         BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg,
         EditResultMsg, HelloMsg, InventorySyncMsg, InventoryUpdateAction,
-        InventoryUpdateMsg, ServerMsg, WelcomeMsg,
+        InventoryUpdateMsg, MenuClosedMsg, MenuUpdateMsg, ServerMsg,
+        WelcomeMsg,
         channel::channel_pair,
         network::NetworkConnection,
         transport::{Connection, ConnectionError},
@@ -18,6 +19,7 @@ use nortech_server::{Server, run_server, world_gen::noise_gen::NoiseGen};
 use crate::{
     Welcomed,
     logging::Logger,
+    menus::view::ServerMenu,
     player::{Player, inventory::InventoryComponent},
     registry::ItemRegistryRes,
     sets::ClientSet,
@@ -96,8 +98,10 @@ impl NetPlugin {
         mut inventory: Single<&mut InventoryComponent, With<Player>>,
         registry: Res<ItemRegistryRes>,
         logger: Res<Logger>,
+        mut server_menu: Option<ResMut<ServerMenu>>,
     ) {
         let conn = conn.0.get();
+        let mut new_menu: Option<Option<ServerMenu>> = None;
         loop {
             match conn.try_recv() {
                 Ok(Some(msg)) => {
@@ -143,6 +147,33 @@ impl NetPlugin {
                                 &logger,
                             );
                         }
+                        ServerMsg::OpenMenu(open_menu) => {
+                            new_menu = Some(Some(ServerMenu {
+                                id: open_menu.menu,
+                                view: open_menu.view,
+                            }));
+                        }
+                        ServerMsg::MenuUpdate(menu_update) => {
+                            let menu = match &mut new_menu {
+                                Some(menu) => menu.as_mut(),
+                                None => server_menu.as_deref_mut(),
+                            };
+                            if let Err(e) =
+                                handle_menu_update(menu, menu_update)
+                            {
+                                logger.info(e);
+                            }
+                        }
+                        ServerMsg::MenuClosed(menu_closed) => {
+                            let menu = match &new_menu {
+                                Some(menu) => menu.as_ref(),
+                                None => server_menu.as_deref(),
+                            };
+                            match handle_menu_closed(menu, menu_closed) {
+                                Ok(()) => new_menu = Some(None),
+                                Err(e) => logger.info(e),
+                            }
+                        }
                     }
                 }
                 Ok(None) => break,
@@ -162,6 +193,12 @@ impl NetPlugin {
                     }
                 },
             }
+        }
+
+        match new_menu {
+            Some(Some(menu)) => commands.insert_resource(menu),
+            Some(None) => commands.remove_resource::<ServerMenu>(),
+            None => {}
         }
     }
 }
@@ -273,4 +310,33 @@ impl Plugin for NetPlugin {
             Self::drain_server_messages.in_set(ClientSet::Receive),
         );
     }
+}
+
+fn handle_menu_update(
+    server_menu: Option<&mut ServerMenu>,
+    menu_update: MenuUpdateMsg,
+) -> Result<(), &'static str> {
+    let Some(server_menu) = server_menu else {
+        return Err("Tried to update a menu when none is open");
+    };
+    if server_menu.id != menu_update.menu {
+        return Err("Tried to update a menu that isn't the one currently open");
+    }
+    server_menu.view = menu_update.view;
+    Ok(())
+}
+
+/// Checks that `menu_closed` is for `server_menu`, which the caller then
+/// removes.
+fn handle_menu_closed(
+    server_menu: Option<&ServerMenu>,
+    menu_closed: MenuClosedMsg,
+) -> Result<(), &'static str> {
+    let Some(server_menu) = server_menu else {
+        return Err("Tried to close a menu when none is open");
+    };
+    if server_menu.id != menu_closed.menu {
+        return Err("Tried to close a menu that isn't the one currently open");
+    }
+    Ok(())
 }

@@ -2,6 +2,7 @@ use std::{error::Error, marker::PhantomData};
 
 use crate::{BlockPos, menu::MenuView, player::PlayerId};
 
+pub mod furnace;
 pub mod greeter;
 
 pub struct BlockCtx<'a> {
