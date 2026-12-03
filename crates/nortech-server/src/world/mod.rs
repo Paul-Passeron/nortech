@@ -110,12 +110,14 @@ impl ServerWorld {
 
     pub fn current_entities(
         &mut self,
-    ) -> impl Iterator<Item = (BlockPos, &mut Box<dyn BlockEntity>)> {
+    ) -> impl Iterator<Item = (BlockPos, &mut dyn BlockEntity)> {
         self.block_entities
             .iter_mut()
             .filter(|(pos, _)| self.world.is_loaded(**pos))
             .flat_map(|(bpos, entities)| {
-                entities.iter_mut().map(|(pos, entity)| (*bpos + *pos, entity))
+                entities
+                    .iter_mut()
+                    .map(|(pos, entity)| (*bpos + *pos, entity.as_mut()))
             })
     }
 }
