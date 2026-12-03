@@ -24,14 +24,8 @@ impl Server {
             return None;
         }
         let player = self.player_of_client(client)?;
-        let item = self
-            .registries
-            .blocks
-            .registry()
-            .get_from_id(old_block)?
-            .item
-            .as_ref()?;
-        let item_id = self.registries.items.get_id(item)?;
+        let item_id =
+            self.registries.blocks.registry().get_from_id(old_block)?.item?;
         let item_type = ItemType {
             id: item_id,
             metadata: ItemMetadata { stack_size_override: None },

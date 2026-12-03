@@ -2,8 +2,11 @@ use std::{num::NonZeroU32, sync::Arc};
 
 use serde::{Deserialize, Serialize};
 
-use crate::registry::items::{
-    DEFAULT_DEFAULT_STACK_SIZE, ItemDef, ItemId, ItemRegistry,
+use crate::{
+    BlockId,
+    registry::items::{
+        DEFAULT_DEFAULT_STACK_SIZE, ItemDef, ItemId, ItemRegistry,
+    },
 };
 
 #[cfg(test)]
@@ -261,7 +264,7 @@ impl ItemDef {
     }
 
     #[must_use]
-    pub fn for_block(self, name: impl Into<String>) -> Self {
+    pub fn for_block(self, name: impl Into<BlockId>) -> Self {
         Self { block: Some(name.into()), ..self }
     }
 }

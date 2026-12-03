@@ -16,7 +16,7 @@ use crate::{
         movement::PhysicalTranslation,
         targetted_block::TargetedBlock,
     },
-    registry::{BlockRegistryRes, ItemRegistryRes},
+    registry::ItemRegistryRes,
     sets::ClientSet,
     world::{WorldRes, prediction::PendingEdits},
 };
@@ -32,7 +32,6 @@ impl PlaceBreakBlocksPlugin {
         mut world: ResMut<WorldRes>,
         mut edits: ResMut<PendingEdits>,
         logger: Res<Logger>,
-        br: Res<BlockRegistryRes>,
         ir: Res<ItemRegistryRes>,
         player: Single<
             (
@@ -59,7 +58,7 @@ impl PlaceBreakBlocksPlugin {
             }
 
             let Some(block_id) =
-                try_place_block(&br, &ir, player.0.as_mut(), player.1, &logger)
+                try_place_block(&ir, player.0.as_mut(), player.1, &logger)
             else {
                 return;
             };
@@ -84,7 +83,6 @@ impl PlaceBreakBlocksPlugin {
 }
 
 fn try_place_block(
-    br: &BlockRegistryRes,
     ir: &ItemRegistryRes,
     inventory: &mut Inventory,
     state: &PlayerInventoryState,
@@ -92,8 +90,7 @@ fn try_place_block(
 ) -> Option<BlockId> {
     let slot = state.selected_slot();
     let stack_in_hand = inventory.get(slot)?;
-    let block = ir.def(stack_in_hand.id()).block.as_ref()?.as_str();
-    let block_id = br.registry().get_id(block)?;
+    let block_id = ir.def(stack_in_hand.id()).block?;
     match inventory.extract(slot, 1) {
         Ok(extracted) => {
             if extracted.removed.is_none() {

@@ -9,14 +9,15 @@ use std::{
 use glam::Vec3;
 use nortech_core::{
     BlockPos, CHUNK_SIZE, ChunkPos, TICK_PER_SECOND,
+    entities::BlockCtx,
     player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{ClientMsg, ServerMsg, transport::Connection},
-    registry::Registries,
+    registry::{Registries, entities::BlockEntityTypeRegistry},
 };
 
 use crate::{
     clients::{ClientId, ClientState, PlayerState},
-    registry::{plain_registry_from_ron_file, registry_from_ron_file},
+    registry::get_linked_registries,
     world::ServerWorld,
     world_gen::{WorldGen, noise_gen::NoiseGen},
 };
@@ -52,6 +53,9 @@ pub struct Server {
     wanted_chunks_changed: bool,
 
     registries: Registries,
+    // Keeping entity registry separate, as only the server needs to know about
+    // it
+    entities: BlockEntityTypeRegistry,
 
     // Clients
     clients: BTreeMap<ClientId, ClientState>,
@@ -74,22 +78,25 @@ pub struct Server {
 
 impl Server {
     pub fn new<T: WorldGen + 'static>(generator: T) -> Self {
-        let blocks = registry_from_ron_file(PathBuf::from(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/assets/registries/blocks.ron"
-        )))
+        let (registries, entities) = get_linked_registries(
+            PathBuf::from(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/assets/registries/blocks.ron"
+            )),
+            PathBuf::from(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/assets/registries/items.ron"
+            )),
+        )
         .unwrap();
-        let items = plain_registry_from_ron_file(PathBuf::from(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/assets/registries/items.ron"
-        )))
-        .unwrap();
+
         let mut this = Self {
             world: ServerWorld::empty(),
             generator: Box::new(generator),
             wanted_chunks_changed: false,
 
-            registries: Registries { blocks, items },
+            registries,
+            entities,
 
             clients: BTreeMap::new(),
             next_client_id: 0,
@@ -122,6 +129,7 @@ impl Server {
             BlockPos::new(1, height, 1),
             greeter,
             &this.registries.blocks,
+            &this.entities,
         );
 
         this
@@ -135,7 +143,7 @@ impl Server {
     pub fn tick_entities(&mut self) {
         self.world
             .current_entities()
-            .for_each(|(pos, entity)| entity.tick(pos));
+            .for_each(|(pos, entity)| entity.tick(&mut BlockCtx::new(pos)));
     }
 
     pub fn tick(&mut self) {

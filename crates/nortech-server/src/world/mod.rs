@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 
 use nortech_core::{
     BlockId, BlockPos, Chunk, ChunkPos, LocalPos, World, WorldStore,
-    entities::BlockEntity, registry::blocks::BlockRegistry,
+    entities::BlockEntity,
+    registry::{blocks::BlockRegistry, entities::BlockEntityTypeRegistry},
 };
 
 use crate::Server;
@@ -12,7 +13,8 @@ mod test;
 
 pub struct ServerWorld {
     world: World,
-    block_entities: BTreeMap<ChunkPos, BTreeMap<LocalPos, BlockEntity>>,
+    block_entities:
+        BTreeMap<ChunkPos, BTreeMap<LocalPos, Box<dyn BlockEntity>>>,
 }
 
 impl ServerWorld {
@@ -36,24 +38,26 @@ impl ServerWorld {
         &mut self,
         pos: BlockPos,
         block: BlockId,
-        registry: &BlockRegistry,
-    ) {
+        blocks: &BlockRegistry,
+        entities: &BlockEntityTypeRegistry,
+    ) -> bool {
         if !self.world.set_block(pos, block) {
-            return;
+            return false;
         }
         self.remove_entity(pos);
-        if let Some(entity) = registry.get_default_entity(block) {
+        if let Some(entity) = blocks.get_default_entity(entities, block) {
             self.insert_entity(pos, entity);
         }
+        true
     }
 
     #[inline]
-    fn remove_entity(&mut self, pos: BlockPos) -> Option<BlockEntity> {
+    fn remove_entity(&mut self, pos: BlockPos) -> Option<Box<dyn BlockEntity>> {
         self.block_entities.get_mut(&pos.chunk())?.remove(&pos.local())
     }
 
     #[inline]
-    fn insert_entity(&mut self, pos: BlockPos, entity: BlockEntity) {
+    fn insert_entity(&mut self, pos: BlockPos, entity: Box<dyn BlockEntity>) {
         let _removed_entity = self.remove_entity(pos);
         self.block_entities
             .entry(pos.chunk())
@@ -63,8 +67,11 @@ impl ServerWorld {
 
     #[inline]
     #[allow(unused)]
-    fn entity_at(&self, pos: BlockPos) -> Option<&BlockEntity> {
-        self.block_entities.get(&pos.chunk())?.get(&pos.local())
+    fn entity_at(&self, pos: BlockPos) -> Option<&dyn BlockEntity> {
+        self.block_entities
+            .get(&pos.chunk())?
+            .get(&pos.local())
+            .map(AsRef::as_ref)
     }
 
     pub fn chunks(&self) -> impl Iterator<Item = (ChunkPos, &Chunk)> {
@@ -84,23 +91,26 @@ impl ServerWorld {
         &mut self,
         pos: ChunkPos,
         chunk: Chunk,
-        registry: &BlockRegistry,
+        blocks: &BlockRegistry,
+        entities: &BlockEntityTypeRegistry,
     ) {
         let _removed_entities = self.block_entities.remove(&pos);
         LocalPos::all()
             .map(|p| (pos + p, chunk.get(p)))
-            .filter_map(|(p, b)| Some((p, registry.get_default_entity(b)?)))
+            .filter_map(|(p, b)| {
+                Some((p, blocks.get_default_entity(entities, b)?))
+            })
             .for_each(|(p, e)| self.insert_entity(p, e));
-        self.world.add_chunk_unchecked(pos, chunk)
+        self.world.add_chunk_unchecked(pos, chunk);
     }
 
-    pub fn store(&self) -> &WorldStore {
+    pub const fn store(&self) -> &WorldStore {
         self.world.store()
     }
 
     pub fn current_entities(
         &mut self,
-    ) -> impl Iterator<Item = (BlockPos, &mut BlockEntity)> {
+    ) -> impl Iterator<Item = (BlockPos, &mut Box<dyn BlockEntity>)> {
         self.block_entities
             .iter_mut()
             .filter(|(pos, _)| self.world.is_loaded(**pos))
@@ -123,11 +133,21 @@ impl Server {
         self.world.get_block(pos)
     }
 
-    pub fn set_block(&mut self, pos: BlockPos, block: BlockId) {
-        self.world.set_block(pos, block, &self.registries.blocks);
+    pub fn set_block(&mut self, pos: BlockPos, block: BlockId) -> bool {
+        self.world.set_block(
+            pos,
+            block,
+            &self.registries.blocks,
+            &self.entities,
+        )
     }
 
     pub fn add_chunk_unchecked(&mut self, pos: ChunkPos, chunk: Chunk) {
-        self.world.add_chunk_unchecked(pos, chunk, &self.registries.blocks);
+        self.world.add_chunk_unchecked(
+            pos,
+            chunk,
+            &self.registries.blocks,
+            &self.entities,
+        );
     }
 }

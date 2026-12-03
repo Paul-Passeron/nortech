@@ -1,47 +1,34 @@
-use serde::{Deserialize, Serialize};
+use std::marker::PhantomData;
 
-use crate::{BlockPos, TICK_PER_SECOND};
+use crate::{BlockPos, menu::MenuView, player::PlayerId};
 
-#[derive(Debug, Clone, Default)]
-pub struct GreeterState {
-    pub tick_count: u64,
+pub mod greeter;
+
+pub struct BlockCtx<'a> {
+    pos: BlockPos,
+    _phantom: PhantomData<&'a ()>,
 }
 
-#[derive(Debug, Clone)]
-pub enum BlockEntity {
-    Greeter(GreeterState),
-}
-
-#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, Serialize, Deserialize)]
-pub enum BlockEntityKind {
-    Greeter,
-}
-
-impl BlockEntityKind {
-    pub fn get_default_state(self) -> BlockEntity {
-        match self {
-            BlockEntityKind::Greeter => {
-                BlockEntity::Greeter(GreeterState::default())
-            }
-        }
+impl BlockCtx<'_> {
+    pub const fn new(pos: BlockPos) -> Self {
+        Self { pos, _phantom: PhantomData }
     }
 }
 
-impl GreeterState {
-    pub fn tick(&mut self, pos: BlockPos) {
-        // TODO: This should take some input and return / mutate something
-        println!(
-            "Hello from greeter ! pos = {pos:?}, time = {:.2}",
-            self.tick_count as f32 / TICK_PER_SECOND as f32
-        );
-        self.tick_count = self.tick_count.wrapping_add(1);
+pub trait BlockEntity: Send + 'static {
+    fn tick(&mut self, ctx: &mut BlockCtx<'_>);
+    fn on_use(
+        &mut self,
+        _ctx: &mut BlockCtx<'_>,
+        _by: PlayerId,
+    ) -> Option<MenuView> {
+        None
     }
+    fn on_removed(&mut self, _ctx: &mut BlockCtx<'_>) {} // drop contents
+    fn save(&self) -> Vec<u8>;
 }
 
-impl BlockEntity {
-    pub fn tick(&mut self, pos: BlockPos) {
-        match self {
-            BlockEntity::Greeter(greeter_state) => greeter_state.tick(pos),
-        }
-    }
+pub trait BlockEntityType: Send + Sync + 'static {
+    fn create(&self) -> Box<dyn BlockEntity>;
+    fn load(&self, bytes: &[u8]) -> Box<dyn BlockEntity>;
 }
