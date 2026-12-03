@@ -1,10 +1,12 @@
 use glam::Vec3;
 use nortech_core::{
     BlockId, BlockPos,
+    entities::BlockCtx,
+    menu::MenuId,
     player::player_aabb_from_eye_position,
     protocol::{
         BreakBlockMsg, ClientMsg, CloseMenuMsg, HelloMsg, MenuClickMsg,
-        PlaceBlockMsg, PlayerMoveMsg, UseBlockMsg, WelcomeMsg,
+        MenuUpdateMsg, PlaceBlockMsg, PlayerMoveMsg, UseBlockMsg, WelcomeMsg,
         transport::ConnectionError,
     },
 };
@@ -160,11 +162,40 @@ impl Server {
     }
 
     fn handle_use_block(&mut self, client: ClientId, use_block: UseBlockMsg) {
-        // TODO: reach check, then call the block entity's `on_use` at
-        // `use_block.pos`. If it wants a menu, give it a fresh `MenuId`,
-        // remember (menu, pos) for this client and send `OpenMenu`.
-        let _ = (client, use_block);
-        eprintln!("[server] TODO: handle_use_block {use_block:?}");
+        let Some(player) = self.player_of_client(client) else {
+            return;
+        };
+
+        let state = self.player_state(player);
+
+        let block_center = use_block.pos.as_vec3() + Vec3::ONE / 2.0;
+        let dist = state.pos.distance(block_center);
+        if dist > self.max_player_reach {
+            return;
+        }
+
+        let Some(entity) = self.world.mut_entity_at(use_block.pos) else {
+            return;
+        };
+
+        let Some(view) =
+            entity.on_use(&mut BlockCtx::new(use_block.pos), player)
+        else {
+            return;
+        };
+
+        let menu = self
+            .menus
+            .keys()
+            .max()
+            .copied()
+            .map(MenuId::next)
+            .unwrap_or(MenuId(0));
+
+        self.menus.insert(menu, view.clone());
+        self.player_menus.entry(player).or_default().insert(menu);
+
+        self.send(Target::Client(client), MenuUpdateMsg { menu, view });
     }
 
     fn handle_menu_click(&mut self, client: ClientId, click: MenuClickMsg) {

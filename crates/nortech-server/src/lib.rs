@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashMap, HashSet},
     path::PathBuf,
     sync::mpsc::Receiver,
     thread,
@@ -10,6 +10,7 @@ use glam::Vec3;
 use nortech_core::{
     BlockPos, CHUNK_SIZE, ChunkPos, TICK_PER_SECOND,
     entities::BlockCtx,
+    menu::{MenuId, MenuView},
     player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{ClientMsg, ServerMsg, transport::Connection},
     registry::{Registries, entities::BlockEntityTypeRegistry},
@@ -69,6 +70,9 @@ pub struct Server {
     players: BTreeMap<PlayerId, PlayerState>,
     next_player_id: u32,
 
+    player_menus: HashMap<PlayerId, HashSet<MenuId>>,
+    menus: HashMap<MenuId, MenuView>,
+
     // Config
     max_player_reach: f32,
     player_chunk_load_count: u32,
@@ -110,6 +114,9 @@ impl Server {
             // calculates from the center of the block.
             max_player_reach: 6.0,
             allow_collision_placing: false,
+
+            player_menus: HashMap::new(),
+            menus: HashMap::new(),
         };
 
         let greeter = this.registries.blocks.get_id("furnace").unwrap();

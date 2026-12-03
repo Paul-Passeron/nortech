@@ -67,11 +67,23 @@ impl ServerWorld {
 
     #[inline]
     #[allow(unused)]
-    fn entity_at(&self, pos: BlockPos) -> Option<&dyn BlockEntity> {
+    pub fn entity_at(&self, pos: BlockPos) -> Option<&dyn BlockEntity> {
         self.block_entities
             .get(&pos.chunk())?
             .get(&pos.local())
             .map(AsRef::as_ref)
+    }
+
+    #[inline]
+    #[allow(unused)]
+    pub fn mut_entity_at(
+        &mut self,
+        pos: BlockPos,
+    ) -> Option<&mut dyn BlockEntity> {
+        self.block_entities
+            .get_mut(&pos.chunk())?
+            .get_mut(&pos.local())
+            .map(AsMut::as_mut)
     }
 
     pub fn chunks(&self) -> impl Iterator<Item = (ChunkPos, &Chunk)> {

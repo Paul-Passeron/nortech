@@ -7,7 +7,17 @@ use crate::items::ItemStack;
 /// meant for a menu that was closed meanwhile can be told apart and dropped.
 /// Only compared for equality, so wrapping around is fine.
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize,
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Default,
+    Serialize,
+    Deserialize,
 )]
 pub struct MenuId(pub u32);
 
@@ -33,8 +43,15 @@ pub struct MenuView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MenuElement {
     /// A grid of slots. Clicks on it are addressed with a `SlotRef`.
-    Slots { colums: u8, stacks: Vec<Option<ItemStack>> },
-    Progress { value: u16, max: u16, kind: ProgressKind },
+    Slots {
+        colums: u8,
+        stacks: Vec<Option<ItemStack>>,
+    },
+    Progress {
+        value: u16,
+        max: u16,
+        kind: ProgressKind,
+    },
     Label(String),
     /// Elements laid out left to right.
     Row(Vec<MenuElement>),
