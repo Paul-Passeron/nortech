@@ -62,9 +62,6 @@ pub fn get_linked_registries(
             |err: DuplicateName| RegistryError::duplicate::<RawItemDef>(err.0),
         )?;
 
-    // This is fine because items have no hidden ids (unlike blocks, that have
-    // AIR as a first element, always)
-
     let mut block_reg = BlockRegistry::with_air();
     let mut item_reg = ItemRegistry::new();
     let entities = get_default_entity_registry()?;
