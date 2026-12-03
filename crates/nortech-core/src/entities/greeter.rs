@@ -14,12 +14,7 @@ pub struct GreeterEntity {
 pub struct Greeter;
 
 impl BlockEntity for GreeterEntity {
-    fn tick(&mut self, ctx: &mut super::BlockCtx<'_>) {
-        println!(
-            "Hello from greeter ! pos = {:?}, time = {:.2}",
-            ctx.pos,
-            self.tick_count as f32 / TICK_PER_SECOND as f32
-        );
+    fn tick(&mut self, _ctx: &mut super::BlockCtx<'_>) {
         self.tick_count = self.tick_count.wrapping_add(1);
     }
 
@@ -37,7 +32,13 @@ impl BlockEntity for GreeterEntity {
     ) -> Option<crate::menu::MenuView> {
         Some(crate::menu::MenuView {
             title: "Greeter".to_owned(),
-            elements: vec![MenuElement::Label("Hello, World !".to_owned())],
+            elements: vec![
+                MenuElement::Label(format!("Hello, World !")),
+                MenuElement::Label(format!(
+                    "Time is {:.2}",
+                    self.tick_count as f32 / TICK_PER_SECOND as f32
+                )),
+            ],
         })
     }
 }
