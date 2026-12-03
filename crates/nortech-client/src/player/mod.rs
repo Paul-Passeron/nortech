@@ -81,7 +81,7 @@ impl PlayerPlugin {
         std::mem::swap(&mut block_r.0, &mut welcome.registries.blocks);
         logger.info(format!(
             "Loaded block registry with {} entries.",
-            block_r.0.count()
+            block_r.0.len()
         ));
 
         std::mem::swap(&mut item_r.0, &mut welcome.registries.items);

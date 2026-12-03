@@ -5,7 +5,7 @@ use super::*;
 fn setup() -> (World, BlockPos, BlockId) {
     let mut world = World::empty();
     world.add_chunk_unchecked(ChunkPos::new(0, 0, 0), Chunk::empty());
-    let stone = BlockRegistry::default().registry().get_id("stone").unwrap();
+    let stone = BlockRegistry::default().get_id("stone").unwrap();
     (world, BlockPos::new(3, 4, 5), stone)
 }
 
@@ -62,7 +62,7 @@ fn late_answer_does_not_overwrite_newer_prediction() {
 #[test]
 fn others_changes_wait_for_our_answer() {
     let (mut world, pos, stone) = setup();
-    let dirt = BlockRegistry::default().registry().get_id("dirt").unwrap();
+    let dirt = BlockRegistry::default().get_id("dirt").unwrap();
     let mut edits = PendingEdits::default();
     let id = edits.predict(&mut world, pos, stone);
 

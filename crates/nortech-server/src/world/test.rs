@@ -25,17 +25,16 @@ fn block(name: &str, entity: Option<BlockEntityTypeId>) -> BlockDef {
 fn registry() -> (BlockRegistry, BlockEntityTypeRegistry, BlockId, BlockId) {
     let mut block_registry = BlockRegistry::new();
     let block_entity_registry = get_default_entity_registry().ok().unwrap();
-    block_registry.registry_mut().insert(block("stone", None)).unwrap();
+    block_registry.insert(block("stone", None)).unwrap();
     block_registry
-        .registry_mut()
         .insert(block(
             "greeter",
             Some(block_entity_registry.get_id("greeter").unwrap()),
         ))
         .unwrap();
 
-    let stone = block_registry.registry().get_id("stone").unwrap();
-    let greeter = block_registry.registry().get_id("greeter").unwrap();
+    let stone = block_registry.get_id("stone").unwrap();
+    let greeter = block_registry.get_id("greeter").unwrap();
     (block_registry, block_entity_registry, stone, greeter)
 }
 

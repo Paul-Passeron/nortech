@@ -4,7 +4,7 @@ use crate::{
     BlockId,
     entities::BlockEntity,
     registry::{
-        DuplicateName, Registry, RegistryId, RegistryObject,
+        Registry, RegistryId, RegistryObject,
         entities::{BlockEntityTypeId, BlockEntityTypeRegistry},
         items::ItemId,
     },
@@ -64,69 +64,91 @@ impl RegistryObject for BlockDef {
     }
 }
 
-/// Block registry. Air is always registered first, so its id is
-/// `BlockId::AIR`.
-///
-/// Serialized as the list of blocks *without* air, which is the format of the
-/// registry file. Deserializing adds air back first.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "Vec<BlockDef>", into = "Vec<BlockDef>")]
-pub struct BlockRegistry(pub(crate) Registry<BlockDef>);
+impl RegistryObject for RawBlockDef {
+    type Id = BlockId;
 
-impl TryFrom<Vec<BlockDef>> for BlockRegistry {
-    type Error = DuplicateName;
-
-    fn try_from(blocks: Vec<BlockDef>) -> Result<Self, Self::Error> {
-        let mut this = Self::new();
-        this.0.extend(blocks)?;
-        Ok(this)
+    fn name(&self) -> &str {
+        &self.name
     }
 }
 
-impl From<BlockRegistry> for Vec<BlockDef> {
-    fn from(registry: BlockRegistry) -> Self {
-        // Air is added back by `BlockRegistry::new` when deserializing.
-        Self::from(registry.0).into_iter().skip(1).collect()
+/// Name of the block that is always registered first, with id `BlockId::AIR`.
+pub const AIR_NAME: &str = "air";
+
+impl RawBlockDef {
+    pub fn air() -> Self {
+        Self {
+            name: AIR_NAME.into(),
+            solid: false,
+            texture: None,
+            item: None,
+            entity: None,
+        }
+    }
+}
+
+impl BlockDef {
+    pub fn air() -> Self {
+        Self {
+            name: AIR_NAME.into(),
+            solid: false,
+            texture: None,
+            item: None,
+            entity: None,
+        }
+    }
+}
+
+/// Registry containing only `air`, so it gets id `BlockId::AIR`.
+fn registry_with_air<T: RegistryObject<Id = BlockId>>(air: T) -> Registry<T> {
+    let mut registry = Registry::new();
+    let id = registry
+        .insert(air)
+        .unwrap_or_else(|_| unreachable!("registry is empty"));
+    debug_assert_eq!(id, BlockId::AIR);
+    registry
+}
+
+impl RawBlockRegistry {
+    /// Returns a raw registry containing only air.
+    pub fn with_air() -> Self {
+        registry_with_air(RawBlockDef::air())
+    }
+}
+
+pub type BlockRegistry = Registry<BlockDef>;
+pub type RawBlockRegistry = Registry<RawBlockDef>;
+
+impl Default for BlockRegistry {
+    fn default() -> Self {
+        Self::with_test_blocks()
     }
 }
 
 impl BlockRegistry {
     /// Returns a registry containing only air.
-    pub fn new() -> Self {
-        let mut this = Self(Registry::new());
-        let air = BlockDef {
-            name: "air".into(),
-            solid: false,
-            texture: None,
-            item: None,
-            entity: None,
-        };
-        let id = this.0.insert(air).unwrap();
-        debug_assert_eq!(id, BlockId::AIR);
+    pub fn with_air() -> Self {
+        registry_with_air(BlockDef::air())
+    }
+
+    /// Air, dirt, stone and grass. For tests and tools that need a few real
+    /// blocks without loading a pack.
+    pub fn with_test_blocks() -> Self {
+        let mut this = Self::with_air();
+        for (name, texture) in [
+            ("dirt", "textures/blocks/dirt.png"),
+            ("stone", "textures/blocks/stone.png"),
+            ("grass", "textures/blocks/grass.png"),
+        ] {
+            this.insert(regular_block(name, texture))
+                .unwrap_or_else(|_| unreachable!("names are distinct"));
+        }
         this
-    }
-
-    pub const fn registry(&self) -> &Registry<BlockDef> {
-        &self.0
-    }
-
-    pub const fn registry_mut(&mut self) -> &mut Registry<BlockDef> {
-        &mut self.0
     }
 
     /// Every block id, air included, in id order.
     pub fn get_all_blocks(&self) -> impl Iterator<Item = BlockId> + '_ {
-        self.0.ids()
-    }
-
-    /// Number of blocks registered, including air.
-    pub const fn count(&self) -> usize {
-        self.0.len()
-    }
-
-    /// Every block with its id, air included, in id order.
-    pub fn iter(&self) -> impl Iterator<Item = (BlockId, &BlockDef)> + '_ {
-        self.0.iter()
+        self.ids()
     }
 
     pub fn get_default_entity(
@@ -134,7 +156,7 @@ impl BlockRegistry {
         entities: &BlockEntityTypeRegistry,
         block: BlockId,
     ) -> Option<Box<dyn BlockEntity>> {
-        let entity_kind = self.registry().get_from_id(block)?.entity?;
+        let entity_kind = self.get_from_id(block)?.entity?;
         entities.create_from_id(entity_kind)
     }
 }
@@ -149,21 +171,5 @@ fn regular_block(
         texture: Some(texture.into()),
         item: None,
         entity: None,
-    }
-}
-
-impl Default for BlockRegistry {
-    fn default() -> Self {
-        let mut this = Self::new();
-        this.0
-            .insert(regular_block("dirt", "textures/blocks/dirt.png"))
-            .unwrap();
-        this.0
-            .insert(regular_block("stone", "textures/blocks/stone.png"))
-            .unwrap();
-        this.0
-            .insert(regular_block("grass", "textures/blocks/grass.png"))
-            .unwrap();
-        this
     }
 }

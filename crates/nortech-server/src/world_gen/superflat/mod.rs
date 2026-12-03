@@ -64,9 +64,7 @@ impl WorldGen for Superflat {
             Chunk::from_function(|local| {
                 self.slice[local.y() as usize]
                     .as_ref()
-                    .map_or(BlockId::AIR, |name| {
-                        registry.registry().get_id(name).unwrap()
-                    })
+                    .map_or(BlockId::AIR, |name| registry.get_id(name).unwrap())
             })
         }
     }

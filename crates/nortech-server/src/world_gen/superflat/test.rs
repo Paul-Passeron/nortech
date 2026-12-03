@@ -8,8 +8,8 @@ fn default_is_dirt_under_grass() {
     assert_eq!(generator.surface_height(0, 0), 7);
 
     let registry = BlockRegistry::default();
-    let dirt = registry.registry().get_id("dirt").unwrap();
-    let grass = registry.registry().get_id("grass").unwrap();
+    let dirt = registry.get_id("dirt").unwrap();
+    let grass = registry.get_id("grass").unwrap();
     let chunk = generator.generate_chunk(ChunkPos::new(0, 0, 0), &registry);
     for p in LocalPos::all() {
         let expected = match p.y() {

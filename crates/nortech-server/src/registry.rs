@@ -65,7 +65,7 @@ pub fn get_linked_registries(
     // This is fine because items have no hidden ids (unlike blocks, that have
     // AIR as a first element, always)
 
-    let mut block_reg = BlockRegistry::new();
+    let mut block_reg = BlockRegistry::with_air();
     let mut item_reg = ItemRegistry::new();
     let entities = get_default_entity_registry()?;
 
@@ -82,7 +82,6 @@ pub fn get_linked_registries(
         };
 
         block_reg
-            .registry_mut()
             .insert(block_def)
             .map_err(|err| RegistryError::duplicate::<BlockDef>(err.name))?;
     }
@@ -91,8 +90,7 @@ pub fn get_linked_registries(
     // don't have to backpatch anything. This can change with changes to the
     // registry API.
     for (_, item) in raw_items.iter() {
-        let block =
-            lookup_registry(block_reg.registry(), item.block.as_deref())?;
+        let block = lookup_registry(&block_reg, item.block.as_deref())?;
 
         let item_def = ItemDef {
             name: item.name.clone(),

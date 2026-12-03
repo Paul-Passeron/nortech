@@ -11,8 +11,8 @@ fn try_set_then_get(w: &mut World, pos: BlockPos, block: BlockId) {
 #[test]
 fn set_then_get_returns_the_same_block() {
     let registry = BlockRegistry::default();
-    let dirt = registry.registry().get_id("dirt").unwrap();
-    let stone = registry.registry().get_id("stone").unwrap();
+    let dirt = registry.get_id("dirt").unwrap();
+    let stone = registry.get_id("stone").unwrap();
     let mut w = World::empty();
 
     w.add_chunk(BlockPos::new(0, 0, 0).chunk(), Chunk::empty()).ok().unwrap();
@@ -53,8 +53,8 @@ fn blocks_in_unloaded_chunks_are_air() {
 #[test]
 fn unloaded_chunks_keep_their_blocks() {
     let registry = BlockRegistry::default();
-    let dirt = registry.registry().get_id("dirt").unwrap();
-    let stone = registry.registry().get_id("stone").unwrap();
+    let dirt = registry.get_id("dirt").unwrap();
+    let stone = registry.get_id("stone").unwrap();
 
     let mut w = World::empty();
     let pos = BlockPos::new(3, 4, 5);
@@ -86,7 +86,7 @@ fn only_generated_chunks_can_be_loaded() {
 #[test]
 fn removed_chunks_leave_store_and_loaded_set() {
     let registry = BlockRegistry::default();
-    let dirt = registry.registry().get_id("dirt").unwrap();
+    let dirt = registry.get_id("dirt").unwrap();
 
     let mut w = World::empty();
     let pos = BlockPos::new(0, 0, 0);
@@ -104,9 +104,9 @@ fn removed_chunks_leave_store_and_loaded_set() {
 #[test]
 fn chunk_serde_roundtrip() {
     let registry = BlockRegistry::default();
-    let dirt = registry.registry().get_id("dirt").unwrap();
-    let stone = registry.registry().get_id("stone").unwrap();
-    let grass = registry.registry().get_id("grass").unwrap();
+    let dirt = registry.get_id("dirt").unwrap();
+    let stone = registry.get_id("stone").unwrap();
+    let grass = registry.get_id("grass").unwrap();
 
     let pattern = [BlockId::AIR, dirt, stone, grass];
     let chunk =
@@ -123,7 +123,7 @@ fn chunk_serde_roundtrip() {
 #[test]
 fn chunk_deserialize_rejects_wrong_block_count() {
     let registry = BlockRegistry::default();
-    let dirt = registry.registry().get_id("dirt").unwrap();
+    let dirt = registry.get_id("dirt").unwrap();
 
     let bytes = bincode::serialize(&vec![dirt; 3]).unwrap();
     assert!(bincode::deserialize::<Chunk>(&bytes).is_err());

@@ -116,12 +116,6 @@ impl<T: RegistryObject> Registry<T> {
     }
 }
 
-impl<T: RegistryObject> Default for Registry<T> {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl<T: RegistryObject> TryFrom<Vec<T>> for Registry<T> {
     type Error = DuplicateName;
 
