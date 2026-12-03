@@ -55,4 +55,15 @@ impl BlockEntityTypeRegistry {
     pub fn create_from_name(&self, name: &str) -> Option<Box<dyn BlockEntity>> {
         Some(self.get(name)?.ty.create())
     }
+
+    pub fn insert_entity<T: BlockEntityType>(
+        &mut self,
+        name: impl Into<String>,
+        ty: T,
+    ) -> Result<BlockEntityTypeId, BlockEntityTypeEntry> {
+        self.insert(BlockEntityTypeEntry {
+            name: name.into(),
+            ty: Box::new(ty),
+        })
+    }
 }
