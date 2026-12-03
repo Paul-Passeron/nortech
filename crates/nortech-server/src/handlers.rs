@@ -3,8 +3,9 @@ use nortech_core::{
     BlockId, BlockPos,
     player::player_aabb_from_eye_position,
     protocol::{
-        BreakBlockMsg, ClientMsg, HelloMsg, PlaceBlockMsg, PlayerMoveMsg,
-        WelcomeMsg, transport::ConnectionError,
+        BreakBlockMsg, ClientMsg, CloseMenuMsg, HelloMsg, MenuClickMsg,
+        PlaceBlockMsg, PlayerMoveMsg, UseBlockMsg, WelcomeMsg,
+        transport::ConnectionError,
     },
 };
 
@@ -158,6 +159,27 @@ impl Server {
         self.finish_edit(client, place_block.id, place_block.pos, placed);
     }
 
+    fn handle_use_block(&mut self, client: ClientId, use_block: UseBlockMsg) {
+        // TODO: reach check, then call the block entity's `on_use` at
+        // `use_block.pos`. If it wants a menu, give it a fresh `MenuId`,
+        // remember (menu, pos) for this client and send `OpenMenu`.
+        let _ = (client, use_block);
+        eprintln!("[server] TODO: handle_use_block {use_block:?}");
+    }
+
+    fn handle_menu_click(&mut self, client: ClientId, click: MenuClickMsg) {
+        // TODO: drop it unless `click.menu` is this client's open menu, then
+        // hand it to the block entity behind that menu.
+        let _ = (client, click);
+        eprintln!("[server] TODO: handle_menu_click {click:?}");
+    }
+
+    fn handle_close_menu(&mut self, client: ClientId, close: CloseMenuMsg) {
+        // TODO: forget this client's open menu if it is `close.menu`.
+        let _ = (client, close);
+        eprintln!("[server] TODO: handle_close_menu {close:?}");
+    }
+
     fn handle_connecting(&mut self, client: ClientId, msg: ClientMsg) {
         if let ClientMsg::Hello(hello_msg) = msg {
             self.handle_hello(client, hello_msg);
@@ -175,6 +197,15 @@ impl Server {
             }
             ClientMsg::PlaceBlock(place_block_msg) => {
                 self.handle_place_block(client, place_block_msg);
+            }
+            ClientMsg::UseBlock(use_block_msg) => {
+                self.handle_use_block(client, use_block_msg);
+            }
+            ClientMsg::MenuClick(menu_click_msg) => {
+                self.handle_menu_click(client, menu_click_msg);
+            }
+            ClientMsg::CloseMenu(close_menu_msg) => {
+                self.handle_close_menu(client, close_menu_msg);
             }
             ClientMsg::Bye(_) => self.handle_bye(client),
         }

@@ -6,7 +6,8 @@ use nortech_core::{
     protocol::{
         BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg,
         EditResultMsg, HelloMsg, InventorySyncMsg, InventoryUpdateAction,
-        InventoryUpdateMsg, ServerMsg, WelcomeMsg,
+        InventoryUpdateMsg, MenuClosedMsg, MenuUpdateMsg, OpenMenuMsg,
+        ServerMsg, WelcomeMsg,
         channel::channel_pair,
         network::NetworkConnection,
         transport::{Connection, ConnectionError},
@@ -143,6 +144,16 @@ impl NetPlugin {
                                 &logger,
                             );
                         }
+                        // TODO: hand these to the menu plugin.
+                        ServerMsg::OpenMenu(open_menu) => {
+                            handle_open_menu(open_menu, &logger);
+                        }
+                        ServerMsg::MenuUpdate(menu_update) => {
+                            handle_menu_update(menu_update, &logger);
+                        }
+                        ServerMsg::MenuClosed(menu_closed) => {
+                            handle_menu_closed(menu_closed, &logger);
+                        }
                     }
                 }
                 Ok(None) => break,
@@ -273,4 +284,16 @@ impl Plugin for NetPlugin {
             Self::drain_server_messages.in_set(ClientSet::Receive),
         );
     }
+}
+
+fn handle_open_menu(open_menu: OpenMenuMsg, logger: &Logger) {
+    logger.warn(format!("TODO: handle open_menu: {open_menu:?}"));
+}
+
+fn handle_menu_update(menu_update: MenuUpdateMsg, logger: &Logger) {
+    logger.warn(format!("TODO: handle menu_update: {menu_update:?}"));
+}
+
+fn handle_menu_closed(menu_closed: MenuClosedMsg, logger: &Logger) {
+    logger.warn(format!("TODO: handle menu_closed: {menu_closed:?}"));
 }
