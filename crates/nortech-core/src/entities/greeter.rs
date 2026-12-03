@@ -1,7 +1,9 @@
 use std::{error::Error, fmt};
 
-use super::BlockEntity;
-use crate::{TICK_PER_SECOND, entities::BlockEntityType};
+use crate::{
+    TICK_PER_SECOND,
+    entities::{BlockEntity, BlockEntityType},
+};
 
 #[derive(Debug, Clone, Default)]
 pub struct GreeterEntity {
