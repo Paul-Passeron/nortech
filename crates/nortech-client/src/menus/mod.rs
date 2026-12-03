@@ -3,9 +3,13 @@ use bevy::{
     window::{CursorGrabMode, CursorOptions},
 };
 
-use crate::{menus::inventory::InventoryMenuPlugin, sets::ClientSet};
+use crate::{
+    menus::{inventory::InventoryMenuPlugin, view::MenuViewPlugin},
+    sets::ClientSet,
+};
 
 mod inventory;
+pub mod view;
 
 pub struct MenuPlugin;
 
@@ -15,6 +19,8 @@ pub enum Menu {
     None,
     Inventory,
     Pause,
+    /// A menu sent by the server (`view::ServerMenu`).
+    Server,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -55,7 +61,9 @@ impl MenuPlugin {
         match (menu.get(), e, escape) {
             (Menu::None, true, _) => next.set(Menu::Inventory),
             (Menu::None, _, true) => next.set(Menu::Pause),
-            (Menu::Inventory, true, _) | (_, _, true) => next.set(Menu::None),
+            (Menu::Inventory | Menu::Server, true, _) | (_, _, true) => {
+                next.set(Menu::None);
+            }
             _ => {}
         }
     }
@@ -63,7 +71,7 @@ impl MenuPlugin {
 
 impl Plugin for MenuPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(InventoryMenuPlugin)
+        app.add_plugins((InventoryMenuPlugin, MenuViewPlugin))
             .insert_state(Menu::None)
             .add_computed_state::<InMenu>()
             .add_systems(OnExit(Menu::None), Self::release_cursor)

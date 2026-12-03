@@ -2,10 +2,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::items::ItemStack;
 
-/// Names one open menu of one client. Handed out by the server when it sends
-/// `OpenMenu`, and echoed back in `MenuClick` / `CloseMenu` so that a click
-/// meant for a menu that was closed meanwhile can be told apart and dropped.
-/// Only compared for equality, so wrapping around is fine.
+/// Handed out by the server when it sends `OpenMenu`, and echoed back in
+/// `MenuClick` / `CloseMenu` so that a click meant for a menu that was closed
+/// meanwhile can be told apart and dropped. Only compared for equality, so
+/// wrapping around is fine.
 #[derive(
     Debug,
     Clone,
