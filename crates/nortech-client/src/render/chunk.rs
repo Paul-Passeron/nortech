@@ -64,18 +64,30 @@ impl ChunkRenderPlugin {
         query: Query<(Entity, &ChunkMesh)>,
         textures: Res<BlockTexturesRes>,
     ) {
-        if world.chunks_to_mesh.is_empty() {
+        if world.chunks_to_mesh.is_empty() && world.chunks_received.is_empty()
+        {
             return;
         }
-        let to_mesh = std::mem::take(&mut world.chunks_to_mesh);
+        let edited = std::mem::take(&mut world.chunks_to_mesh);
+        let received = std::mem::take(&mut world.chunks_received);
+        let meshed: HashSet<ChunkPos> =
+            query.iter().map(|(_, chunk)| chunk.0).collect();
+
         let mut to_mesh_and_neighbours = HashSet::new();
-        for pos in to_mesh {
+        for pos in edited {
             to_mesh_and_neighbours.insert(pos);
             for neighbour in Self::neighbouring_chunks(pos) {
-                if !world.world.is_loaded(neighbour) {
-                    continue;
+                if world.world.is_loaded(neighbour) {
+                    to_mesh_and_neighbours.insert(neighbour);
                 }
-                to_mesh_and_neighbours.insert(neighbour);
+            }
+        }
+        for pos in received {
+            to_mesh_and_neighbours.insert(pos);
+            for neighbour in Self::neighbouring_chunks(pos) {
+                if meshed.contains(&neighbour) {
+                    to_mesh_and_neighbours.insert(neighbour);
+                }
             }
         }
 

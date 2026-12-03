@@ -286,10 +286,18 @@ fn handle_chunk_data(
     edits: &PendingEdits,
     chunk_data: ChunkDataMsg,
 ) {
-    world.world.add_chunk_unchecked(chunk_data.pos, chunk_data.chunk);
+    let pos = chunk_data.pos;
+    // Replacing a loaded chunk can turn blocks into air, uncovering faces of
+    // neighbours without a mesh: treat it like an edit.
+    let was_loaded = world.world.is_loaded(pos);
+    world.world.add_chunk_unchecked(pos, chunk_data.chunk);
     // The snapshot may predate our pending edits in this chunk.
-    edits.reapply(&mut world.world, chunk_data.pos);
-    world.chunks_to_mesh.push(chunk_data.pos);
+    edits.reapply(&mut world.world, pos);
+    if was_loaded {
+        world.chunks_to_mesh.push(pos);
+    } else {
+        world.chunks_received.push(pos);
+    }
 }
 
 fn handle_welcome(commands: &mut Commands, welcome: WelcomeMsg) {
