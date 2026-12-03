@@ -19,6 +19,7 @@ use nortech_server::{Server, run_server, world_gen::noise_gen::NoiseGen};
 use crate::{
     Welcomed,
     logging::Logger,
+    menus::view::ServerMenu,
     player::{Player, inventory::InventoryComponent},
     registry::ItemRegistryRes,
     sets::ClientSet,
@@ -92,7 +93,7 @@ impl NetPlugin {
     fn drain_server_messages(
         mut commands: Commands,
         mut conn: ResMut<ClientConnectionRes>,
-        mut world: ResMut<WorldRes>,
+        mut voxel_world: ResMut<WorldRes>,
         mut edits: ResMut<PendingEdits>,
         mut inventory: Single<&mut InventoryComponent, With<Player>>,
         registry: Res<ItemRegistryRes>,
@@ -109,21 +110,25 @@ impl NetPlugin {
                             handle_welcome(&mut commands, welcome);
                         }
                         ServerMsg::ChunkData(chunk_data) => {
-                            handle_chunk_data(&mut world, &edits, chunk_data);
+                            handle_chunk_data(
+                                &mut voxel_world,
+                                &edits,
+                                chunk_data,
+                            );
                         }
                         ServerMsg::ChunkUnload(chunk_unload) => {
-                            handle_chunk_unload(&mut world, chunk_unload);
+                            handle_chunk_unload(&mut voxel_world, chunk_unload);
                         }
                         ServerMsg::BlockChanged(block_changed) => {
                             handle_block_changed(
-                                &mut world,
+                                &mut voxel_world,
                                 &edits,
                                 block_changed,
                             );
                         }
                         ServerMsg::EditResult(edit_result) => {
                             handle_edit_result(
-                                &mut world,
+                                &mut voxel_world,
                                 &mut edits,
                                 edit_result,
                                 &logger,
@@ -146,13 +151,27 @@ impl NetPlugin {
                         }
                         // TODO: hand these to the menu plugin.
                         ServerMsg::OpenMenu(open_menu) => {
-                            handle_open_menu(open_menu, &logger);
+                            handle_open_menu(&mut commands, open_menu);
                         }
+                        // Queued so they apply after any `OpenMenu` received
+                        // earlier in the same batch.
                         ServerMsg::MenuUpdate(menu_update) => {
-                            handle_menu_update(menu_update, &logger);
+                            commands.queue(move |world: &mut World| {
+                                if let Err(e) =
+                                    handle_menu_update(world, menu_update)
+                                {
+                                    world.resource::<Logger>().error(e);
+                                }
+                            });
                         }
                         ServerMsg::MenuClosed(menu_closed) => {
-                            handle_menu_closed(menu_closed, &logger);
+                            commands.queue(move |world: &mut World| {
+                                if let Err(e) =
+                                    handle_menu_closed(world, menu_closed)
+                                {
+                                    world.resource::<Logger>().error(e);
+                                }
+                            });
                         }
                     }
                 }
@@ -286,14 +305,37 @@ impl Plugin for NetPlugin {
     }
 }
 
-fn handle_open_menu(open_menu: OpenMenuMsg, logger: &Logger) {
-    logger.warn(format!("TODO: handle open_menu: {open_menu:?}"));
+fn handle_open_menu(commands: &mut Commands, open_menu: OpenMenuMsg) {
+    commands.insert_resource(ServerMenu {
+        id: open_menu.menu,
+        view: open_menu.view,
+    });
 }
 
-fn handle_menu_update(menu_update: MenuUpdateMsg, logger: &Logger) {
-    logger.warn(format!("TODO: handle menu_update: {menu_update:?}"));
+fn handle_menu_update(
+    world: &mut World,
+    menu_update: MenuUpdateMsg,
+) -> Result<(), &'static str> {
+    let Some(mut server_menu) = world.get_resource_mut::<ServerMenu>() else {
+        return Err("Tried to update a menu when none is open");
+    };
+    if server_menu.id != menu_update.menu {
+        return Err("Tried to update a menu that isn't the one currently open");
+    }
+    server_menu.view = menu_update.view;
+    Ok(())
 }
 
-fn handle_menu_closed(menu_closed: MenuClosedMsg, logger: &Logger) {
-    logger.warn(format!("TODO: handle menu_closed: {menu_closed:?}"));
+fn handle_menu_closed(
+    world: &mut World,
+    menu_closed: MenuClosedMsg,
+) -> Result<(), &'static str> {
+    let Some(server_menu) = world.get_resource::<ServerMenu>() else {
+        return Err("Tried to close a menu when none is open");
+    };
+    if server_menu.id != menu_closed.menu {
+        return Err("Tried to close a menu that isn't the one currently open");
+    }
+    world.remove_resource::<ServerMenu>();
+    Ok(())
 }

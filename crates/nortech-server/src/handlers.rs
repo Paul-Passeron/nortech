@@ -6,7 +6,7 @@ use nortech_core::{
     player::player_aabb_from_eye_position,
     protocol::{
         BreakBlockMsg, ClientMsg, CloseMenuMsg, HelloMsg, MenuClickMsg,
-        MenuUpdateMsg, PlaceBlockMsg, PlayerMoveMsg, UseBlockMsg, WelcomeMsg,
+        OpenMenuMsg, PlaceBlockMsg, PlayerMoveMsg, UseBlockMsg, WelcomeMsg,
         transport::ConnectionError,
     },
 };
@@ -195,7 +195,7 @@ impl Server {
         self.menus.insert(menu, view.clone());
         self.player_menus.entry(player).or_default().insert(menu);
 
-        self.send(Target::Client(client), MenuUpdateMsg { menu, view });
+        self.send(Target::Client(client), OpenMenuMsg { menu, view });
     }
 
     fn handle_menu_click(&mut self, client: ClientId, click: MenuClickMsg) {
