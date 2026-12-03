@@ -5,8 +5,9 @@ use nortech_core::{
     items::{Inventory, ItemMetadata, ItemStack, ItemType},
     player::INVENTORY_CAPACITY,
     protocol::{
-        BlockChangedMsg, BreakBlockMsg, EditId, EditResultMsg, HelloMsg,
-        PlaceBlockMsg, PlayerMoveMsg, transport::ConnectionError,
+        BlockChangedMsg, BreakBlockMsg, CloseMenuMsg, EditId, EditResultMsg,
+        HelloMsg, PlaceBlockMsg, PlayerMoveMsg, UseBlockMsg,
+        transport::ConnectionError,
     },
 };
 
@@ -240,4 +241,88 @@ fn refused_placement_keeps_the_item() {
     s.handle(a, PlaceBlockMsg { id: EditId(1), pos: ground, slot: 0 }.into());
 
     assert_eq!(slot_count(&s, a, 0), Some(5));
+}
+
+/// `two_players`, with a furnace next to the spawn that `a` opened.
+fn furnace_open_by_a() -> (Server, ClientId, ClientId, BlockPos, MenuId) {
+    let (mut s, a, b, ground) = two_players();
+    let furnace = above(ground);
+    let id = s.registries.blocks.get_id("furnace").unwrap();
+    assert!(s.set_block(furnace, id));
+    s.outbox.clear();
+
+    s.handle(a, UseBlockMsg { pos: furnace }.into());
+    let menu = s
+        .outbox
+        .iter()
+        .find_map(|(target, msg)| match msg {
+            ServerMsg::OpenMenu(m) if *target == Target::Client(a) => {
+                Some(m.menu)
+            }
+            _ => None,
+        })
+        .expect("using the furnace opens a menu");
+    (s, a, b, furnace, menu)
+}
+
+fn closed_for(s: &Server, client: ClientId, menu: MenuId) -> bool {
+    s.outbox.iter().any(|(target, msg)| {
+        *target == Target::Client(client)
+            && matches!(msg, ServerMsg::MenuClosed(m) if m.menu == menu)
+    })
+}
+
+#[test]
+fn breaking_the_block_closes_its_menu() {
+    let (mut s, a, b, furnace, menu) = furnace_open_by_a();
+    s.outbox.clear();
+
+    s.handle(b, BreakBlockMsg { id: EditId(0), pos: furnace }.into());
+
+    assert!(closed_for(&s, a, menu), "{:?}", s.outbox);
+    assert!(s.menus.is_empty());
+    assert!(s.player_menus.is_empty());
+    assert!(s.menus_by_pos.is_empty());
+}
+
+#[test]
+fn closing_from_the_client_forgets_the_menu_silently() {
+    let (mut s, a, _, _, menu) = furnace_open_by_a();
+    s.outbox.clear();
+
+    s.handle(a, CloseMenuMsg { menu }.into());
+
+    assert!(!closed_for(&s, a, menu));
+    assert!(s.menus.is_empty());
+}
+
+#[test]
+fn other_players_cannot_close_a_menu() {
+    let (mut s, _, b, _, menu) = furnace_open_by_a();
+
+    s.handle(b, CloseMenuMsg { menu }.into());
+
+    assert!(s.menus.contains_key(&menu));
+}
+
+#[test]
+fn disconnecting_forgets_the_players_menus() {
+    let (mut s, a, _, _, _) = furnace_open_by_a();
+
+    s.disconnect_client(a);
+    // Must not try to send updates to the gone client.
+    s.tick();
+
+    assert!(s.menus.is_empty());
+    assert!(s.player_menus.is_empty());
+}
+
+#[test]
+fn opening_another_menu_replaces_the_first() {
+    let (mut s, a, _, furnace, first) = furnace_open_by_a();
+
+    s.handle(a, UseBlockMsg { pos: furnace }.into());
+
+    assert!(!s.menus.contains_key(&first));
+    assert_eq!(s.menus.len(), 1);
 }
