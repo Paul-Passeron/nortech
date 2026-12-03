@@ -10,9 +10,9 @@ use crate::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ItemId(pub u16);
 
-const _DEFAULT_DEFAULT_STACK_SIZE: u32 = 64;
+const DEFAULT_DEFAULT_STACK_SIZE_U32: u32 = 64;
 pub const DEFAULT_DEFAULT_STACK_SIZE: NonZeroU32 =
-    NonZeroU32::new(_DEFAULT_DEFAULT_STACK_SIZE).unwrap();
+    NonZeroU32::new(DEFAULT_DEFAULT_STACK_SIZE_U32).unwrap();
 
 const fn get_default_stack_size() -> NonZeroU32 {
     DEFAULT_DEFAULT_STACK_SIZE

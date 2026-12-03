@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use nortech_core::{
     BlockId, BlockPos, Chunk, ChunkPos,
     entities::greeter::Greeter,
@@ -63,7 +65,7 @@ fn world(
 }
 
 fn entity_count(world: &ServerWorld) -> usize {
-    world.block_entities.values().map(|chunk| chunk.len()).sum()
+    world.block_entities.values().map(BTreeMap::len).sum()
 }
 
 #[test]

@@ -40,14 +40,15 @@ impl ServerWorld {
         block: BlockId,
         blocks: &BlockRegistry,
         entities: &BlockEntityTypeRegistry,
-    ) {
+    ) -> bool {
         if !self.world.set_block(pos, block) {
-            return;
+            return false;
         }
         self.remove_entity(pos);
         if let Some(entity) = blocks.get_default_entity(entities, block) {
             self.insert_entity(pos, entity);
         }
+        true
     }
 
     #[inline]
@@ -70,7 +71,7 @@ impl ServerWorld {
         self.block_entities
             .get(&pos.chunk())?
             .get(&pos.local())
-            .map(|val| val.as_ref())
+            .map(AsRef::as_ref)
     }
 
     pub fn chunks(&self) -> impl Iterator<Item = (ChunkPos, &Chunk)> {
@@ -100,10 +101,10 @@ impl ServerWorld {
                 Some((p, blocks.get_default_entity(entities, b)?))
             })
             .for_each(|(p, e)| self.insert_entity(p, e));
-        self.world.add_chunk_unchecked(pos, chunk)
+        self.world.add_chunk_unchecked(pos, chunk);
     }
 
-    pub fn store(&self) -> &WorldStore {
+    pub const fn store(&self) -> &WorldStore {
         self.world.store()
     }
 
@@ -132,13 +133,13 @@ impl Server {
         self.world.get_block(pos)
     }
 
-    pub fn set_block(&mut self, pos: BlockPos, block: BlockId) {
+    pub fn set_block(&mut self, pos: BlockPos, block: BlockId) -> bool {
         self.world.set_block(
             pos,
             block,
             &self.registries.blocks,
             &self.entities,
-        );
+        )
     }
 
     pub fn add_chunk_unchecked(&mut self, pos: ChunkPos, chunk: Chunk) {

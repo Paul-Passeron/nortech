@@ -59,30 +59,28 @@ pub fn get_linked_registries(
 
     for block in &blocks {
         let item = if let Some(name) = block.item.as_ref() {
-            match item_map.get(name) {
-                Some(id) => Some(ItemId(*id as u16)),
-                None => {
-                    eprintln!(
-                        "Missing item `{name}` in block `{}` def.",
-                        block.name
-                    );
-                    None
-                }
+            if let Some(id) = item_map.get(name) {
+                Some(ItemId(*id as u16))
+            } else {
+                eprintln!(
+                    "Missing item `{name}` in block `{}` def.",
+                    block.name
+                );
+                None
             }
         } else {
             None
         };
 
         let entity = if let Some(name) = block.entity.as_ref() {
-            match entities.get_id(name) {
-                Some(id) => Some(id),
-                None => {
-                    eprintln!(
-                        "Missing entity `{name}` in block `{}`'s def.",
-                        block.name
-                    );
-                    None
-                }
+            if let Some(id) = entities.get_id(name) {
+                Some(id)
+            } else {
+                eprintln!(
+                    "Missing entity `{name}` in block `{}`'s def.",
+                    block.name
+                );
+                None
             }
         } else {
             None

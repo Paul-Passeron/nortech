@@ -9,8 +9,8 @@ pub struct BlockCtx<'a> {
     _phantom: PhantomData<&'a ()>,
 }
 
-impl<'a> BlockCtx<'a> {
-    pub fn new(pos: BlockPos) -> Self {
+impl BlockCtx<'_> {
+    pub const fn new(pos: BlockPos) -> Self {
         Self { pos, _phantom: PhantomData }
     }
 }
