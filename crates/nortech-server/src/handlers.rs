@@ -5,10 +5,9 @@ use nortech_core::{
     menu::SlotRef,
     player::player_aabb_from_eye_position,
     protocol::{
-        BreakBlockMsg, ClientMsg, CloseMenuMsg, HelloMsg, InventorySyncMsg,
-        MenuClickMsg,
-        OpenMenuMsg, PlaceBlockMsg, PlayerMoveMsg, UseBlockMsg, WelcomeMsg,
-        transport::ConnectionError,
+        BreakBlockMsg, ClientMsg, CloseMenuMsg, HeldSyncMsg, HelloMsg,
+        InventorySyncMsg, MenuClickMsg, OpenMenuMsg, PlaceBlockMsg,
+        PlayerMoveMsg, UseBlockMsg, WelcomeMsg, transport::ConnectionError,
     },
 };
 
@@ -206,6 +205,8 @@ impl Server {
         }
         let (player, pos) = (menu.player, menu.pos);
         let Some(state) = self.players.get_mut(&player) else { return };
+        let previous_held = state.held.clone();
+
         match click.slot {
             SlotRef::Menu(slot) => {
                 let Some((world, entity)) =
@@ -224,6 +225,13 @@ impl Server {
                     click.button,
                     &mut state.held,
                 );
+                let new_held = state.held.clone();
+                if previous_held != new_held {
+                    self.send(
+                        Target::Client(client),
+                        HeldSyncMsg { held: new_held },
+                    );
+                }
             }
             SlotRef::Player(slot) => {
                 let Ok(res) = state.inventory.click_slot(
@@ -236,7 +244,17 @@ impl Server {
                 };
                 state.held = res.held;
                 let inventory = state.inventory.clone();
-                self.send(Target::Client(client), InventorySyncMsg { inventory });
+                let new_held = state.held.clone();
+                if previous_held != new_held {
+                    self.send(
+                        Target::Client(client),
+                        HeldSyncMsg { held: new_held },
+                    );
+                }
+                self.send(
+                    Target::Client(client),
+                    InventorySyncMsg { inventory },
+                );
             }
         }
     }

@@ -145,6 +145,12 @@ messages! {
         MenuClosed(MenuClosedMsg) {
             pub menu: MenuId,
         },
+
+        /// What the player holds on the cursor.
+        #[derive(PartialEq, Eq)]
+        HeldSync(HeldSyncMsg) {
+            pub held: Option<ItemStack>,
+        },
     }
 }
 
