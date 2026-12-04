@@ -139,16 +139,27 @@ impl FurnaceEntity {
     }
 
     fn output_is_full(&self, ctx: &BlockCtx) -> bool {
-        self.output().is_some_and(|val| {
-            Inventory::get_stack_size(&ctx.registries.items, &val.item)
-                == val.count()
-                && self
-                    .inventory
-                    .slot_acceptance(FurnaceSlot::Output.index())
-                    .is_some_and(|acceptance| {
-                        acceptance.count >= val.count.get() as usize
-                    })
-        })
+        let Some(output) = self.output() else {
+            return false;
+        };
+        let stack_size =
+            Inventory::get_stack_size(&ctx.registries.items, &output.item);
+
+        if output.count() != stack_size {
+            return false;
+        }
+
+        let Some(acceptance) =
+            self.inventory.slot_acceptance(FurnaceSlot::Output.index())
+        else {
+            return false;
+        };
+
+        if acceptance.count < output.count.get() as usize {
+            return false;
+        }
+
+        true
     }
 }
 
