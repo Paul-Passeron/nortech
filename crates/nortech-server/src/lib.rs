@@ -8,11 +8,11 @@ use std::{
 
 use glam::Vec3;
 use nortech_core::{
-    BlockPos, CHUNK_SIZE, ChunkPos, TICK_PER_SECOND,
-    entities::BlockCtx,
+    BlockId, BlockPos, CHUNK_SIZE, ChunkPos, TICK_PER_SECOND,
+    entities::{BlockCtx, WorldCmd},
     menu::MenuId,
     player::{PLAYER_EYE_HEIGHT, PlayerId},
-    protocol::{ClientMsg, ServerMsg, transport::Connection},
+    protocol::{BlockChangedMsg, ClientMsg, ServerMsg, transport::Connection},
     registry::{Registries, entities::BlockEntityTypeRegistry},
 };
 
@@ -37,6 +37,8 @@ pub mod world_gen;
 #[cfg(test)]
 mod test;
 
+pub const MAX_WORLD_CMD_PER_TICK: u32 = 4096;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Target {
     Client(ClientId),
@@ -49,7 +51,7 @@ pub enum Target {
 
 pub struct Server {
     // World
-    world: ServerWorld,
+    pub(crate) world: ServerWorld,
     generator: Box<dyn WorldGen>,
     /// Set when the chunks players want changed outside of streaming (a
     /// client left), so the loaded chunks must be recomputed.
@@ -79,6 +81,9 @@ pub struct Server {
     /// Never reused, so a late message about a closed menu can't be taken
     /// for one about a newer menu.
     next_menu_id: MenuId,
+
+    // world cmds
+    cmds: Vec<WorldCmd>,
 
     // Config
     max_player_reach: f32,
@@ -126,6 +131,7 @@ impl Server {
             menus_by_pos: HashMap::new(),
             menus: HashMap::new(),
             next_menu_id: MenuId(0),
+            cmds: Vec::new(),
         };
 
         let greeter = this.registries.blocks.get_id("furnace").unwrap();
@@ -143,8 +149,9 @@ impl Server {
         this.world.set_block(
             BlockPos::new(1, height, 1),
             greeter,
-            &this.registries.blocks,
             &this.entities,
+            &this.registries,
+            &mut this.cmds,
         );
 
         this
@@ -156,16 +163,57 @@ impl Server {
     }
 
     pub fn tick_entities(&mut self) {
-        self.world
-            .current_entities()
-            .for_each(|(_pos, entity)| entity.tick(&mut BlockCtx::new()));
+        let (world, entities) = self.world.current_entities_and_world();
+        entities.for_each(|(pos, entity)| {
+            entity.tick(&mut BlockCtx::new(
+                pos,
+                world,
+                &self.registries,
+                &mut self.cmds,
+            ))
+        });
         self.update_menus();
+    }
+
+    pub fn drain_world_commands(&mut self) {
+        for _ in 0..MAX_WORLD_CMD_PER_TICK {
+            let Some(cmd) = self.cmds.try_remove(0) else { return };
+            self.apply_world_cmd(cmd);
+        }
+    }
+
+    pub fn apply_world_cmd(&mut self, cmd: WorldCmd) {
+        match cmd {
+            WorldCmd::BreakBlock { pos } => {
+                if self.world.get_block_or_air(pos) == BlockId::AIR {
+                    return;
+                }
+                if self.set_block(pos, BlockId::AIR) {
+                    self.send(
+                        Target::HasChunk(pos.chunk()),
+                        BlockChangedMsg { pos, block: BlockId::AIR },
+                    );
+                }
+            }
+            WorldCmd::PlaceBlock { block, pos } => {
+                if self.world.get_block(pos) != Some(BlockId::AIR) {
+                    return;
+                }
+                if self.set_block(pos, block) {
+                    self.send(
+                        Target::HasChunk(pos.chunk()),
+                        BlockChangedMsg { pos, block },
+                    );
+                }
+            }
+        }
     }
 
     pub fn tick(&mut self) {
         self.handle_messages();
         self.load_and_unload_chunks_around_players();
         self.tick_entities();
+        self.drain_world_commands();
         self.drain_outbox();
     }
 }

@@ -84,9 +84,19 @@ impl Server {
     pub(crate) fn update_menus(&mut self) {
         let mut gone = Vec::new();
         for (&menu, open) in &mut self.menus {
-            let Some(view) =
-                self.world.mut_entity_at(open.pos).and_then(|entity| {
-                    entity.on_use(&mut BlockCtx::new(), open.player)
+            let Some(view) = self
+                .world
+                .mut_entity_at_and_world(open.pos)
+                .and_then(|(world, entity)| {
+                    entity.on_use(
+                        &mut BlockCtx::new(
+                            open.pos,
+                            world,
+                            &self.registries,
+                            &mut self.cmds,
+                        ),
+                        open.player,
+                    )
                 })
             else {
                 gone.push(menu);

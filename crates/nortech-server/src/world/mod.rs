@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use nortech_core::{
     BlockId, BlockPos, Chunk, ChunkPos, LocalPos, World, WorldStore,
-    entities::{BlockCtx, BlockEntity},
-    registry::{blocks::BlockRegistry, entities::BlockEntityTypeRegistry},
+    entities::{BlockCtx, BlockEntity, WorldCmd},
+    registry::{Registries, entities::BlockEntityTypeRegistry},
 };
 
 use crate::Server;
@@ -22,6 +22,10 @@ impl ServerWorld {
         Self { world: World::empty(), block_entities: BTreeMap::new() }
     }
 
+    pub fn world(&self) -> &World {
+        &self.world
+    }
+
     pub fn is_loaded(&self, chunk: ChunkPos) -> bool {
         self.world.is_loaded(chunk)
     }
@@ -38,17 +42,25 @@ impl ServerWorld {
         &mut self,
         pos: BlockPos,
         block: BlockId,
-        blocks: &BlockRegistry,
         entities: &BlockEntityTypeRegistry,
+        registries: &Registries,
+        cmds: &mut Vec<WorldCmd>,
     ) -> bool {
         if !self.world.set_block(pos, block) {
             return false;
         }
         if let Some(mut removed) = self.remove_entity(pos) {
-            removed.on_removed(&mut BlockCtx::new());
+            removed.on_removed(&mut BlockCtx::new(
+                pos,
+                self.world(),
+                registries,
+                cmds,
+            ));
         }
-        if let Some(entity) = blocks.get_default_entity(entities, block) {
-            self.insert_entity(pos, entity);
+        if let Some(entity) =
+            registries.blocks.get_default_entity(entities, block)
+        {
+            self.insert_entity(pos, entity, registries, cmds);
         }
         true
     }
@@ -59,9 +71,20 @@ impl ServerWorld {
     }
 
     #[inline]
-    fn insert_entity(&mut self, pos: BlockPos, entity: Box<dyn BlockEntity>) {
+    fn insert_entity(
+        &mut self,
+        pos: BlockPos,
+        entity: Box<dyn BlockEntity>,
+        registries: &Registries,
+        cmds: &mut Vec<WorldCmd>,
+    ) {
         if let Some(mut removed_entity) = self.remove_entity(pos) {
-            removed_entity.as_mut().on_removed(&mut BlockCtx::new());
+            removed_entity.as_mut().on_removed(&mut BlockCtx::new(
+                pos,
+                &self.world,
+                registries,
+                cmds,
+            ));
         }
 
         self.block_entities
@@ -81,14 +104,14 @@ impl ServerWorld {
 
     #[inline]
     #[allow(unused)]
-    pub fn mut_entity_at(
+    pub fn mut_entity_at_and_world(
         &mut self,
         pos: BlockPos,
-    ) -> Option<&mut dyn BlockEntity> {
+    ) -> Option<(&World, &mut dyn BlockEntity)> {
         self.block_entities
             .get_mut(&pos.chunk())?
             .get_mut(&pos.local())
-            .map(AsMut::as_mut)
+            .map(|val| (&self.world, val.as_mut()))
     }
 
     pub fn chunks(&self) -> impl Iterator<Item = (ChunkPos, &Chunk)> {
@@ -108,20 +131,24 @@ impl ServerWorld {
         &mut self,
         pos: ChunkPos,
         chunk: Chunk,
-        blocks: &BlockRegistry,
         entities: &BlockEntityTypeRegistry,
+        registries: &Registries,
+        cmds: &mut Vec<WorldCmd>,
     ) {
+        let mut block_ctx =
+            BlockCtx::new(pos.origin(), &self.world, registries, cmds);
         if let Some(removed_entities) = self.block_entities.remove(&pos) {
-            for (_lpos, mut entity) in removed_entities {
-                entity.as_mut().on_removed(&mut BlockCtx::new());
+            for (lpos, mut entity) in removed_entities {
+                block_ctx.pos = pos + lpos;
+                entity.as_mut().on_removed(&mut block_ctx);
             }
         }
         LocalPos::all()
             .map(|p| (pos + p, chunk.get(p)))
             .filter_map(|(p, b)| {
-                Some((p, blocks.get_default_entity(entities, b)?))
+                Some((p, registries.blocks.get_default_entity(entities, b)?))
             })
-            .for_each(|(p, e)| self.insert_entity(p, e));
+            .for_each(|(p, e)| self.insert_entity(p, e, registries, cmds));
         self.world.add_chunk_unchecked(pos, chunk);
     }
 
@@ -129,6 +156,23 @@ impl ServerWorld {
         self.world.store()
     }
 
+    pub fn current_entities_and_world(
+        &mut self,
+    ) -> (&World, impl Iterator<Item = (BlockPos, &mut dyn BlockEntity)>) {
+        (
+            &self.world,
+            self.block_entities
+                .iter_mut()
+                .filter(|(pos, _)| self.world.is_loaded(**pos))
+                .flat_map(|(bpos, entities)| {
+                    entities
+                        .iter_mut()
+                        .map(|(pos, entity)| (*bpos + *pos, entity.as_mut()))
+                }),
+        )
+    }
+
+    #[allow(unused)]
     pub fn current_entities(
         &mut self,
     ) -> impl Iterator<Item = (BlockPos, &mut dyn BlockEntity)> {
@@ -161,8 +205,9 @@ impl Server {
         let changed = self.world.set_block(
             pos,
             block,
-            &self.registries.blocks,
             &self.entities,
+            &self.registries,
+            &mut self.cmds,
         );
         if changed {
             self.close_menus_at(pos);
@@ -174,8 +219,9 @@ impl Server {
         self.world.add_chunk_unchecked(
             pos,
             chunk,
-            &self.registries.blocks,
             &self.entities,
+            &self.registries,
+            &mut self.cmds,
         );
     }
 }
