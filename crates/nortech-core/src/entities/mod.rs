@@ -1,22 +1,72 @@
-use std::{error::Error, marker::PhantomData};
+use std::error::Error;
 
-use crate::{menu::MenuView, player::PlayerId};
+use crate::{
+    BlockId, BlockPos, World, menu::MenuView, player::PlayerId,
+    registry::Registries,
+};
 
 pub mod furnace;
 pub mod greeter;
 
 pub struct BlockCtx<'a> {
-    _phantom: PhantomData<&'a ()>,
+    pub pos: BlockPos,
+    pub world: &'a World,
+    pub registries: &'a Registries,
+    cmds: &'a mut Vec<WorldCmd>,
 }
 
-impl BlockCtx<'_> {
-    pub const fn new() -> Self {
-        Self { _phantom: PhantomData }
+pub enum WorldCmd {
+    /// Breaks a block, if any at `pos`
+    BreakBlock { pos: BlockPos },
+
+    /// Places `block` at `pos` if the containing chunk is loaded. `block` ==
+    /// `BlockId::AIR` is not accepted, and will simply be discarded
+    PlaceBlock { block: BlockId, pos: BlockPos },
+}
+
+impl<'a> BlockCtx<'a> {
+    pub const fn new(
+        pos: BlockPos,
+        world: &'a World,
+        registries: &'a Registries,
+        cmds: &'a mut Vec<WorldCmd>,
+    ) -> Self {
+        Self { pos, world, registries, cmds }
+    }
+
+    /// Appends a break block command, to be ran in the current tick. If the
+    /// block cannot be placed according to the current state of the world,
+    /// `false` is returned and the command isn't sent. Open question: should we
+    /// really do that, or allow commands that seem erroneous, but will be fine
+    /// due to command queuing.
+    pub fn break_block(&mut self, pos: BlockPos) -> bool {
+        if !self.world.is_loaded(pos.chunk()) {
+            return false;
+        }
+        if self.world.get_block_or_air(pos) == BlockId::AIR {
+            return false;
+        }
+        self.cmds.push(WorldCmd::BreakBlock { pos });
+        true
+    }
+
+    /// Appends a place block command, returns `false` if the current state
+    /// of the world allows it.
+    pub fn place_block(&mut self, block: BlockId, pos: BlockPos) -> bool {
+        if !self.world.is_loaded(pos.chunk()) {
+            return false;
+        }
+        if self.world.get_block_or_air(pos) != BlockId::AIR {
+            return false;
+        }
+        self.cmds.push(WorldCmd::PlaceBlock { block, pos });
+        true
     }
 }
 
 pub trait BlockEntity: Send + 'static {
     fn tick(&mut self, ctx: &mut BlockCtx<'_>);
+
     fn on_use(
         &mut self,
         _ctx: &mut BlockCtx<'_>,
@@ -24,7 +74,9 @@ pub trait BlockEntity: Send + 'static {
     ) -> Option<MenuView> {
         None
     }
-    fn on_removed(&mut self, _ctx: &mut BlockCtx<'_>) {} // drop contents
+
+    fn on_removed(&mut self, _ctx: &mut BlockCtx<'_>) {}
+
     fn save(&self) -> Vec<u8>;
 }
 

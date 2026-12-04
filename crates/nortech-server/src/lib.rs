@@ -9,7 +9,7 @@ use std::{
 use glam::Vec3;
 use nortech_core::{
     BlockPos, CHUNK_SIZE, ChunkPos, TICK_PER_SECOND,
-    entities::BlockCtx,
+    entities::{BlockCtx, WorldCmd},
     menu::MenuId,
     player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{ClientMsg, ServerMsg, transport::Connection},
@@ -49,7 +49,7 @@ pub enum Target {
 
 pub struct Server {
     // World
-    world: ServerWorld,
+    pub(crate) world: ServerWorld,
     generator: Box<dyn WorldGen>,
     /// Set when the chunks players want changed outside of streaming (a
     /// client left), so the loaded chunks must be recomputed.
@@ -79,6 +79,9 @@ pub struct Server {
     /// Never reused, so a late message about a closed menu can't be taken
     /// for one about a newer menu.
     next_menu_id: MenuId,
+
+    // world cmds
+    cmds: Vec<WorldCmd>,
 
     // Config
     max_player_reach: f32,
@@ -126,6 +129,7 @@ impl Server {
             menus_by_pos: HashMap::new(),
             menus: HashMap::new(),
             next_menu_id: MenuId(0),
+            cmds: Vec::new(),
         };
 
         let greeter = this.registries.blocks.get_id("furnace").unwrap();
@@ -143,8 +147,9 @@ impl Server {
         this.world.set_block(
             BlockPos::new(1, height, 1),
             greeter,
-            &this.registries.blocks,
             &this.entities,
+            &this.registries,
+            &mut this.cmds,
         );
 
         this
@@ -156,9 +161,15 @@ impl Server {
     }
 
     pub fn tick_entities(&mut self) {
-        self.world
-            .current_entities()
-            .for_each(|(_pos, entity)| entity.tick(&mut BlockCtx::new()));
+        let (world, entities) = self.world.current_entities_and_world();
+        entities.for_each(|(pos, entity)| {
+            entity.tick(&mut BlockCtx::new(
+                pos,
+                world,
+                &self.registries,
+                &mut self.cmds,
+            ))
+        });
         self.update_menus();
     }
 

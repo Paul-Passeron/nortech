@@ -173,11 +173,21 @@ impl Server {
             return;
         }
 
-        let Some(entity) = self.world.mut_entity_at(use_block.pos) else {
+        let Some((world, entity)) =
+            self.world.mut_entity_at_and_world(use_block.pos)
+        else {
             return;
         };
 
-        let Some(view) = entity.on_use(&mut BlockCtx::new(), player) else {
+        let Some(view) = entity.on_use(
+            &mut BlockCtx::new(
+                use_block.pos,
+                world,
+                &self.registries,
+                &mut self.cmds,
+            ),
+            player,
+        ) else {
             return;
         };
 
