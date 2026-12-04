@@ -1,7 +1,7 @@
 use super::BlockCtx;
 use crate::{
     entities::{BlockEntity, BlockEntityType},
-    items::{Inventory, ItemMetadata, ItemStack, ItemType},
+    items::{Inventory, ItemMetadata, ItemStack, ItemType, SlotRule},
     menu::{ClickButton, MenuElement, MenuView, ProgressKind, SlotRef},
     player::PlayerId,
     protocol::MenuClickMsg,
@@ -21,7 +21,10 @@ pub struct FurnaceEntity {
 
 impl Default for FurnaceEntity {
     fn default() -> Self {
-        let inventory = Inventory::new(INVENTORY_SIZE);
+        let inventory = Inventory::new(INVENTORY_SIZE).with_slot_rule(
+            FurnaceSlot::Output.index(),
+            SlotRule::CannotInsertByClick,
+        );
         Self { inventory, progress: Default::default(), opened: false }
     }
 }
