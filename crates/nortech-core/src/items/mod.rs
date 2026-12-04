@@ -31,17 +31,24 @@ pub struct ItemStack {
     pub count: NonZeroU32,
 }
 
+/// How much a slot can hold, on top of the item's own stack size: a slot
+/// holds at most `min(stack size, count)` items.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct SlotAcceptance {
     pub count: usize,
 }
 
 impl Default for SlotAcceptance {
+    /// No limit beyond the item's stack size, which can be larger than
+    /// `DEFAULT_DEFAULT_STACK_SIZE` (see `ItemMetadata::stack_size_override`).
     fn default() -> Self {
-        Self { count: DEFAULT_DEFAULT_STACK_SIZE.get() as usize }
+        Self { count: usize::MAX }
     }
 }
 
+/// Who may put items in a slot. Only restricts the player: `insert` and
+/// `extract` are what the game itself uses (e.g. a furnace filling its
+/// output), so they don't check it. Click handling must.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SlotRule {
     Any,
@@ -102,76 +109,87 @@ impl Inventory {
         self.slots.len()
     }
 
+    /// Sets the rule of `slot`.
+    ///
+    /// # Panics
+    ///
+    /// If `slot` is out of bounds.
+    #[must_use]
+    pub fn with_slot_rule(mut self, slot: usize, rule: SlotRule) -> Self {
+        let mut rules = self.slot_rules.to_vec();
+        rules[slot] = rule;
+        self.slot_rules = rules.into();
+        self
+    }
+
+    /// Sets the acceptance of `slot`.
+    ///
+    /// # Panics
+    ///
+    /// If `slot` is out of bounds.
+    #[must_use]
+    pub fn with_slot_acceptance(
+        mut self,
+        slot: usize,
+        acceptance: SlotAcceptance,
+    ) -> Self {
+        let mut acceptances = self.slot_acceptance.to_vec();
+        acceptances[slot] = acceptance;
+        self.slot_acceptance = acceptances.into();
+        self
+    }
+
+    pub fn slot_rule(&self, slot: usize) -> Option<SlotRule> {
+        self.slot_rules.get(slot).copied()
+    }
+
+    pub fn slot_acceptance(&self, slot: usize) -> Option<SlotAcceptance> {
+        self.slot_acceptance.get(slot).copied()
+    }
+
     fn get_stack_size(registry: &ItemRegistry, item: &ItemType) -> NonZeroU32 {
         item.metadata
             .stack_size_override
             .unwrap_or_else(|| registry.default_stack_size(item.id))
     }
 
+    /// Puts `stack` in `slot`, merging with what's there if it's the same
+    /// item. What doesn't fit (stack size, slot acceptance, or a different
+    /// item already there) is returned as `leftover`.
     pub fn insert(
         &mut self,
         registry: &ItemRegistry,
         slot: usize,
         stack: ItemStack,
     ) -> InventoryResult<InsertResponse> {
-        let stack_size = Self::get_stack_size(registry, &stack.item);
         if self.slot_count() <= slot {
             return Err(InventoryError::InvalidSlot {
                 max: self.slot_count(),
                 got: slot,
             });
         }
-        let slot_opt = &self.slots[slot];
-        let leftover = match slot_opt {
-            Some(current) => {
-                if current.item == stack.item {
-                    let wanted_stack_size =
-                        current.count.saturating_add(stack.count.get());
-                    if wanted_stack_size <= stack_size {
-                        self.slots
-                            .get_mut(slot)
-                            .unwrap()
-                            .as_mut()
-                            .unwrap()
-                            .count = wanted_stack_size;
-                        None
-                    } else {
-                        self.slots
-                            .get_mut(slot)
-                            .unwrap()
-                            .as_mut()
-                            .unwrap()
-                            .count = stack_size;
-                        let leftover_count = NonZeroU32::try_from(
-                            wanted_stack_size.get() - stack_size.get(),
-                        )
-                        .unwrap();
-                        Some(ItemStack {
-                            item: stack.item,
-                            count: leftover_count,
-                        })
-                    }
-                } else {
-                    Some(stack)
-                }
-            }
-            None => {
-                if stack.count <= stack_size {
-                    self.slots[slot] = Some(stack);
-                    None
-                } else {
-                    self.slots[slot] = Some(ItemStack {
-                        item: stack.item.clone(),
-                        count: stack_size,
-                    });
-                    let leftover_count = NonZeroU32::try_from(
-                        stack.count.get() - stack_size.get(),
-                    )
-                    .unwrap();
-                    Some(ItemStack { item: stack.item, count: leftover_count })
-                }
-            }
+        let current = self.slots[slot].as_ref();
+        if current.is_some_and(|current| current.item != stack.item) {
+            return Ok(InsertResponse { leftover: Some(stack) });
+        }
+
+        let stack_size = Self::get_stack_size(registry, &stack.item).get();
+        let accepted =
+            u32::try_from(self.slot_acceptance[slot].count).unwrap_or(u32::MAX);
+        let capacity = stack_size.min(accepted);
+        let current_count = current.map_or(0, |current| current.count.get());
+        // Saturating: the slot may already hold more than it now accepts.
+        let moved =
+            capacity.saturating_sub(current_count).min(stack.count.get());
+        let Some(new_count) = NonZeroU32::new(current_count + moved) else {
+            // Nothing there and nothing accepted.
+            return Ok(InsertResponse { leftover: Some(stack) });
         };
+
+        let leftover = NonZeroU32::new(stack.count.get() - moved)
+            .map(|count| ItemStack { item: stack.item.clone(), count });
+        self.slots[slot] =
+            Some(ItemStack { item: stack.item, count: new_count });
         Ok(InsertResponse { leftover })
     }
 
