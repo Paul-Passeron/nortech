@@ -124,6 +124,7 @@ type CountQuery<'w, 's> = Query<
 
 impl SlotsPlugin {
     /// Redraws the slot views whose inventory changed, and the new ones.
+    #[allow(clippy::type_complexity)]
     pub fn refresh_slot_views(
         sources_views: Query<(
             Option<Ref<InventoryComponent>>,

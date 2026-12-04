@@ -86,7 +86,7 @@ impl Server {
         for (&menu, open) in &mut self.menus {
             let Some(view) =
                 self.world.mut_entity_at(open.pos).and_then(|entity| {
-                    entity.on_use(&mut BlockCtx::new(open.pos), open.player)
+                    entity.on_use(&mut BlockCtx::new(), open.player)
                 })
             else {
                 gone.push(menu);

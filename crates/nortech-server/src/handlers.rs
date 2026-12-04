@@ -177,9 +177,7 @@ impl Server {
             return;
         };
 
-        let Some(view) =
-            entity.on_use(&mut BlockCtx::new(use_block.pos), player)
-        else {
+        let Some(view) = entity.on_use(&mut BlockCtx::new(), player) else {
             return;
         };
 

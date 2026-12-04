@@ -1,9 +1,11 @@
 use std::{error::Error, fmt};
 
+use super::BlockCtx;
 use crate::{
     TICK_PER_SECOND,
     entities::{BlockEntity, BlockEntityType},
-    menu::MenuElement,
+    menu::{MenuElement, MenuView},
+    player::PlayerId,
 };
 
 #[derive(Debug, Clone, Default)]
@@ -14,7 +16,7 @@ pub struct GreeterEntity {
 pub struct Greeter;
 
 impl BlockEntity for GreeterEntity {
-    fn tick(&mut self, _ctx: &mut super::BlockCtx<'_>) {
+    fn tick(&mut self, _ctx: &mut BlockCtx<'_>) {
         self.tick_count = self.tick_count.wrapping_add(1);
     }
 
@@ -27,13 +29,13 @@ impl BlockEntity for GreeterEntity {
 
     fn on_use(
         &mut self,
-        _ctx: &mut super::BlockCtx<'_>,
-        _by: crate::player::PlayerId,
-    ) -> Option<crate::menu::MenuView> {
-        Some(crate::menu::MenuView {
+        _ctx: &mut BlockCtx<'_>,
+        _by: PlayerId,
+    ) -> Option<MenuView> {
+        Some(MenuView {
             title: "Greeter".to_owned(),
             elements: vec![
-                MenuElement::Label(format!("Hello, World !")),
+                MenuElement::Label("Hello, World !".to_owned()),
                 MenuElement::Label(format!(
                     "Time is {:.2}",
                     self.tick_count as f32 / TICK_PER_SECOND as f32

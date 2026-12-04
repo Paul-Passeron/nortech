@@ -20,7 +20,7 @@ fn world_with_block() -> WorldRes {
             },
         ),
     );
-    WorldRes { world, chunks_to_mesh: Vec::new() }
+    WorldRes { world, ..WorldRes::new() }
 }
 
 #[test]

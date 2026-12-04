@@ -150,8 +150,10 @@ impl Plugin for BlockTexturesPlugin {
         .add_systems(
             Update,
             (
-                rebuild_block_textures
-                    .run_if(resource_changed::<BlockRegistryRes>),
+                rebuild_block_textures.run_if(
+                    resource_changed::<BlockRegistryRes>
+                        .and_then(not(resource_added::<BlockRegistryRes>)),
+                ),
                 build_texture_array
                     .run_if(resource_exists::<PendingBlockTextures>),
             )

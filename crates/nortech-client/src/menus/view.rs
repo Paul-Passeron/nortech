@@ -73,7 +73,7 @@ impl MenuViewPlugin {
             return;
         };
         if let Err(err) =
-            connection.send(CloseMenuMsg { menu: menu.id }, logger)
+            connection.send(CloseMenuMsg { menu: menu.id }, &logger)
         {
             eprintln!("failed to send CloseMenu: {err:?}");
         }
