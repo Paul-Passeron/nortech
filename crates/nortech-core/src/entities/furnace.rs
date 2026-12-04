@@ -1,7 +1,7 @@
 use super::BlockCtx;
 use crate::{
     entities::{BlockEntity, BlockEntityType},
-    items::{Inventory, ItemStack, SlotRule},
+    items::{Inventory, ItemMetadata, ItemStack, ItemType, SlotRule},
     menu::{MenuElement, MenuView, ProgressKind},
     player::PlayerId,
 };
@@ -12,7 +12,7 @@ const INVENTORY_SIZE: usize = 2;
 #[derive(Debug, Clone)]
 pub struct FurnaceEntity {
     inventory: Inventory,
-    // TODO: Have a real recipe system. This is just to try it out
+
     progress: u16,
 }
 
@@ -35,11 +35,43 @@ pub enum FurnaceSlot {
 }
 
 impl BlockEntity for FurnaceEntity {
-    fn tick(&mut self, _ctx: &mut BlockCtx<'_>) {
-        if self.progress == MAX_PROGRESS {
-            self.progress = 0;
-        } else {
+    fn tick(&mut self, ctx: &mut BlockCtx<'_>) {
+        if self.input().is_none() && self.progress == 0 {
+            return;
+        }
+
+        if self.progress != 0 {
             self.progress += 1;
+        }
+
+        let ingot = ctx.registries.items.get_id("iron_ingot").unwrap();
+        let iron_ore = ctx.registries.items.get_id("iron_ore").unwrap();
+
+        if self.progress >= MAX_PROGRESS {
+            if self.output_is_full(ctx) {
+                return;
+            }
+            self.progress = 0;
+            let stack = ItemStack {
+                item: ItemType {
+                    id: ingot,
+                    metadata: ItemMetadata { stack_size_override: None },
+                },
+                count: 1.try_into().unwrap(),
+            };
+            let _ = self.inventory.insert(
+                &ctx.registries.items,
+                FurnaceSlot::Output.index(),
+                stack,
+            );
+            return;
+        }
+        if self.progress == 0 {
+            if !self.input().is_some_and(|input| input.id() == iron_ore) {
+                return;
+            }
+            self.progress += 1;
+            let _ = self.inventory.extract(FurnaceSlot::Input.index(), 1);
         }
     }
 
@@ -104,6 +136,13 @@ impl FurnaceEntity {
 
     fn get_stack(&self, slot: FurnaceSlot) -> Option<&ItemStack> {
         self.inventory.get(slot.index())
+    }
+
+    fn output_is_full(&self, ctx: &BlockCtx) -> bool {
+        self.output().is_some_and(|val| {
+            Inventory::get_stack_size(&ctx.registries.items, &val.item)
+                == val.count()
+        })
     }
 }
 
