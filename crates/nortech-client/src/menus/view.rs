@@ -51,6 +51,8 @@ struct MenuViewRoot {
     groups: Vec<Entity>,
     /// Fill entity of each `Progress` element, in reading order.
     fills: Vec<Entity>,
+    /// Text entity of each `Label` element, in reading order.
+    labels: Vec<Entity>,
 }
 
 pub struct MenuViewPlugin;
@@ -121,12 +123,14 @@ impl MenuViewPlugin {
 
     /// Spawns the menu, or brings the one on screen up to date with
     /// `ServerMenu`.
+    #[allow(clippy::too_many_arguments)]
     fn sync(
         mut commands: Commands,
         menu: Option<Res<ServerMenu>>,
         mut root: Query<(Entity, &mut MenuViewRoot)>,
         mut stacks: Query<&mut SlotStacks>,
         mut nodes: Query<&mut Node>,
+        mut texts: Query<&mut Text>,
         player: Single<Entity, With<Player>>,
         mut next: ResMut<NextState<Menu>>,
     ) {
@@ -148,7 +152,7 @@ impl MenuViewPlugin {
                         &menu.view.elements,
                     ) =>
             {
-                patch(&menu.view, &built, &mut stacks, &mut nodes);
+                patch(&menu.view, &built, &mut stacks, &mut nodes, &mut texts);
                 built.view = menu.view.clone();
             }
             current => {
@@ -178,8 +182,8 @@ impl Plugin for MenuViewPlugin {
 }
 
 /// Whether `b` can be shown by patching the values of a tree built for `a`:
-/// same elements, same slot counts, same texts. Only stacks and progress
-/// values may differ.
+/// same elements, same slot counts. Only stacks, progress values and label
+/// texts may differ.
 fn same_layout(a: &[MenuElement], b: &[MenuElement]) -> bool {
     a.len() == b.len()
         && a.iter().zip(b).all(|pair| match pair {
@@ -191,38 +195,43 @@ fn same_layout(a: &[MenuElement], b: &[MenuElement]) -> bool {
                 MenuElement::Progress { max: m1, kind: k1, .. },
                 MenuElement::Progress { max: m2, kind: k2, .. },
             ) => m1 == m2 && k1 == k2,
-            (MenuElement::Label(l1), MenuElement::Label(l2)) => l1 == l2,
+            (MenuElement::Label(_), MenuElement::Label(_)) => true,
             (MenuElement::Row(r1), MenuElement::Row(r2)) => same_layout(r1, r2),
             _ => false,
         })
 }
 
-/// Every `Slots` and `Progress` of `elements`, in reading order.
+/// Every `Slots`, `Progress` and `Label` of `elements`, in reading order.
 fn walk<'a>(
     elements: &'a [MenuElement],
     on_slots: &mut impl FnMut(&'a MenuElement),
     on_progress: &mut impl FnMut(&'a MenuElement),
+    on_label: &mut impl FnMut(&'a MenuElement),
 ) {
     for element in elements {
         match element {
             MenuElement::Slots { .. } => on_slots(element),
             MenuElement::Progress { .. } => on_progress(element),
-            MenuElement::Label(_) => {}
-            MenuElement::Row(row) => walk(row, on_slots, on_progress),
+            MenuElement::Label(_) => on_label(element),
+            MenuElement::Row(row) => {
+                walk(row, on_slots, on_progress, on_label);
+            }
         }
     }
 }
 
-/// Writes the stacks and progress values of `view` into the tree of `built`,
-/// which has the same layout.
+/// Writes the stacks, progress values and label texts of `view` into the tree
+/// of `built`, which has the same layout.
 fn patch(
     view: &MenuView,
     built: &MenuViewRoot,
     stacks: &mut Query<&mut SlotStacks>,
     nodes: &mut Query<&mut Node>,
+    texts: &mut Query<&mut Text>,
 ) {
     let mut groups = built.groups.iter();
     let mut fills = built.fills.iter();
+    let mut labels = built.labels.iter();
     walk(
         &view.elements,
         &mut |element| {
@@ -252,12 +261,25 @@ fn patch(
                 }
             }
         },
+        &mut |element| {
+            let (MenuElement::Label(new), Some(&label)) =
+                (element, labels.next())
+            else {
+                return;
+            };
+            if let Ok(mut text) = texts.get_mut(label)
+                && text.0 != *new
+            {
+                text.0.clone_from(new);
+            }
+        },
     );
 }
 
 fn spawn(commands: &mut Commands, menu: &ServerMenu, player: Entity) {
     let mut groups = Vec::new();
     let mut fills = Vec::new();
+    let mut labels = Vec::new();
     let width = HOTBAR_COUNT as usize;
 
     let mut root = commands.spawn((
@@ -275,7 +297,13 @@ fn spawn(commands: &mut Commands, menu: &ServerMenu, player: Entity) {
                 },
                 TextColor(Color::WHITE),
             ));
-            spawn_elements(panel, &menu.view.elements, &mut groups, &mut fills);
+            spawn_elements(
+                panel,
+                &menu.view.elements,
+                &mut groups,
+                &mut fills,
+                &mut labels,
+            );
         });
         // The player's own inventory, below the menu, as in the inventory
         // menu.
@@ -291,6 +319,7 @@ fn spawn(commands: &mut Commands, menu: &ServerMenu, player: Entity) {
         view: menu.view.clone(),
         groups,
         fills,
+        labels,
     });
 }
 
@@ -299,6 +328,7 @@ fn spawn_elements(
     elements: &[MenuElement],
     groups: &mut Vec<Entity>,
     fills: &mut Vec<Entity>,
+    labels: &mut Vec<Entity>,
 ) {
     for element in elements {
         match element {
@@ -337,12 +367,13 @@ fn spawn_elements(
                     });
             }
             MenuElement::Label(text) => {
-                parent
+                let label = parent
                     .spawn((Text::new(text.clone()), TextColor(Color::WHITE)));
+                labels.push(label.id());
             }
             MenuElement::Row(row) => {
                 parent.spawn(widgets::row()).with_children(|row_parent| {
-                    spawn_elements(row_parent, row, groups, fills);
+                    spawn_elements(row_parent, row, groups, fills, labels);
                 });
             }
         }
