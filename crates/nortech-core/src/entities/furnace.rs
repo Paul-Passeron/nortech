@@ -56,10 +56,6 @@ impl BlockEntity for FurnaceEntity {
             ])],
         })
     }
-
-    fn on_removed(&mut self, _ctx: &mut BlockCtx<'_>) {
-        eprintln!("Furnace removed");
-    }
 }
 
 impl BlockEntityType for Furnace {
