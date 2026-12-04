@@ -160,7 +160,10 @@ impl Inventory {
         self.slot_acceptance.get(slot).copied()
     }
 
-    fn get_stack_size(registry: &ItemRegistry, item: &ItemType) -> NonZeroU32 {
+    pub fn get_stack_size(
+        registry: &ItemRegistry,
+        item: &ItemType,
+    ) -> NonZeroU32 {
         item.metadata
             .stack_size_override
             .unwrap_or_else(|| registry.default_stack_size(item.id))
