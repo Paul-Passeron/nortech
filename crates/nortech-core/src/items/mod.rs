@@ -31,19 +31,28 @@ pub struct ItemStack {
     pub count: NonZeroU32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct SlotAcceptance {
     pub count: usize,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+impl Default for SlotAcceptance {
+    fn default() -> Self {
+        Self { count: DEFAULT_DEFAULT_STACK_SIZE.get() as usize }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SlotRule {
     Any,
+    CannotInsertByClick, // e.g. for outputs
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Inventory {
     slots: Box<[Option<ItemStack>]>,
     slot_rules: Arc<[SlotRule]>,
+    slot_acceptance: Arc<[SlotAcceptance]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -83,6 +92,9 @@ impl Inventory {
         Self {
             slots: (0..size).map(|_| None).collect(),
             slot_rules: (0..size).map(|_| SlotRule::Any).collect(),
+            slot_acceptance: (0..size)
+                .map(|_| SlotAcceptance::default())
+                .collect(),
         }
     }
 
