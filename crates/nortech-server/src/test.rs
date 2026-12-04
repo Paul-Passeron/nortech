@@ -2,6 +2,7 @@ use std::{assert_matches, collections::HashSet};
 
 use nortech_core::{
     BlockId, BlockPos,
+    entities::{BlockEntity, BlockEntityType},
     items::{Inventory, ItemMetadata, ItemStack, ItemType},
     player::INVENTORY_CAPACITY,
     protocol::{
@@ -9,6 +10,7 @@ use nortech_core::{
         HelloMsg, PlaceBlockMsg, PlayerMoveMsg, UseBlockMsg,
         transport::ConnectionError,
     },
+    registry::blocks::BlockDef,
 };
 
 use super::*;
@@ -325,4 +327,73 @@ fn opening_another_menu_replaces_the_first() {
 
     assert!(!s.menus.contains_key(&first));
     assert_eq!(s.menus.len(), 1);
+}
+
+/// Block entity that places its block back when removed.
+struct Respawning;
+
+impl BlockEntity for Respawning {
+    fn tick(&mut self, _ctx: &mut BlockCtx<'_>) {}
+
+    fn on_removed(&mut self, ctx: &mut BlockCtx<'_>) {
+        let block = ctx.registries.blocks.get_id("respawning").unwrap();
+        ctx.place_block(block, ctx.pos);
+    }
+
+    fn save(&self) -> Vec<u8> {
+        Vec::new()
+    }
+}
+
+impl BlockEntityType for Respawning {
+    fn create(&self) -> Box<dyn BlockEntity> {
+        Box::new(Self)
+    }
+
+    fn load(
+        &self,
+        _bytes: &[u8],
+    ) -> Result<Box<dyn BlockEntity>, Box<dyn std::error::Error>> {
+        Ok(Box::new(Self))
+    }
+}
+
+#[test]
+fn block_placed_by_a_world_command_is_sent_to_every_client() {
+    let (mut s, a, _, ground) = two_players();
+    let entity =
+        s.entities.insert_entity("respawning", Respawning).ok().unwrap();
+    s.registries
+        .blocks
+        .insert(BlockDef {
+            name: "respawning".into(),
+            solid: true,
+            texture: None,
+            item: None,
+            entity: Some(entity),
+        })
+        .unwrap();
+    let respawning = s.registries.blocks.get_id("respawning").unwrap();
+    s.change_block(ground, respawning);
+    s.outbox.clear();
+
+    let id = EditId(1);
+    s.handle(a, BreakBlockMsg { id, pos: ground }.into());
+    // The rest of `tick`, minus `drain_outbox` so the messages stay visible.
+    s.tick_entities();
+    s.drain_world_commands();
+
+    assert_eq!(s.world.get_block_or_air(ground), respawning);
+    let answer = s.outbox.iter().position(|(target, msg)| {
+        *target == Target::Client(a)
+            && matches!(msg, ServerMsg::EditResult(m) if m.id == id)
+    });
+    let change = BlockChangedMsg { pos: ground, block: respawning };
+    let placed_back = s.outbox.iter().position(|(target, msg)| {
+        *target == Target::HasChunk(ground.chunk())
+            && matches!(msg, ServerMsg::BlockChanged(m) if *m == change)
+    });
+    // The breaker must get the change after its edit answer, or the answer
+    // (air) would overwrite it on the client.
+    assert!(answer.unwrap() < placed_back.unwrap());
 }
