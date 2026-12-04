@@ -1,8 +1,8 @@
 use std::error::Error;
 
 use crate::{
-    BlockId, BlockPos, World, menu::MenuView, player::PlayerId,
-    protocol::MenuClickMsg, registry::Registries,
+    BlockId, BlockPos, World, items::ItemStack, menu::MenuView,
+    player::PlayerId, protocol::MenuClickMsg, registry::Registries,
 };
 
 pub mod furnace;
@@ -77,7 +77,12 @@ pub trait BlockEntity: Send + 'static {
 
     fn on_removed(&mut self, _ctx: &mut BlockCtx<'_>) {}
 
-    fn on_menu_click(&mut self, _ctx: &mut BlockCtx<'_>, _click: MenuClickMsg) {
+    fn on_menu_click(
+        &mut self,
+        _ctx: &mut BlockCtx<'_>,
+        _click: MenuClickMsg,
+        _held: &mut Option<ItemStack>,
+    ) {
     }
 
     fn save(&self) -> Vec<u8>;

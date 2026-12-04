@@ -88,7 +88,12 @@ impl BlockEntity for FurnaceEntity {
         })
     }
 
-    fn on_menu_click(&mut self, _ctx: &mut BlockCtx<'_>, click: MenuClickMsg) {
+    fn on_menu_click(
+        &mut self,
+        _ctx: &mut BlockCtx<'_>,
+        click: MenuClickMsg,
+        held: &mut Option<ItemStack>,
+    ) {
         // TODO: This only handles removing from the menu. Don't really know
         // how / where to keep the current "held" stack by the player.
 
@@ -99,29 +104,31 @@ impl BlockEntity for FurnaceEntity {
         let Some(slot) = Self::slot(&click.slot) else {
             return;
         };
-        let Some(current_stack) = self.get_stack(slot) else { return };
-        let extract_ammount = match click.button {
-            ClickButton::Primary => current_stack.count.get(),
-            ClickButton::Secondary => {
-                (current_stack.count.get() as f32 / 2.0).ceil() as u32
+        if held.is_none() {
+            let Some(current_stack) = self.get_stack(slot) else { return };
+            let extract_ammount = match click.button {
+                ClickButton::Primary => current_stack.count.get(),
+                ClickButton::Secondary => {
+                    (current_stack.count.get() as f32 / 2.0).ceil() as u32
+                }
+            };
+            // Not possible, I think ?
+            if extract_ammount == 0 {
+                return;
             }
-        };
-        // Not possible, I think ?
-        if extract_ammount == 0 {
-            return;
+
+            let Ok(response) =
+                self.inventory.extract(slot.index(), extract_ammount)
+            else {
+                return;
+            };
+
+            let Some(removed) = response.removed else { return };
+
+            println!("Removed from furnace: {removed:?}");
+        } else {
+            println!("Handle held item")
         }
-
-        let Ok(response) =
-            self.inventory.extract(slot.index(), extract_ammount)
-        else {
-            return;
-        };
-
-        let Some(removed) = response.removed else { return };
-
-        println!(
-            "Removed from furnace: {removed:?} ! TODO: Let that be player's \"held\" item"
-        );
     }
 }
 

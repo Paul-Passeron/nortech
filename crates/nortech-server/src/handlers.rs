@@ -215,6 +215,8 @@ impl Server {
                 &mut self.cmds,
             ),
             click,
+            // TODO: populate + handle that
+            &mut None,
         );
     }
 
