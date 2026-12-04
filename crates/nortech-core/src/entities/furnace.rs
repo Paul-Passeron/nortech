@@ -4,7 +4,10 @@ use crate::{
     items::{Inventory, ItemMetadata, ItemStack, ItemType, SlotRule},
     menu::{MenuElement, MenuView, ProgressKind},
     player::PlayerId,
-    registry::recipes::{Recipe, RecipeId, smelting::SmeltingRecipe},
+    registry::{
+        Registries,
+        recipes::{Recipe, RecipeId, smelting::SmeltingRecipe},
+    },
 };
 
 const INVENTORY_SIZE: usize = 2;
@@ -37,74 +40,24 @@ pub enum FurnaceSlot {
 
 impl BlockEntity for FurnaceEntity {
     fn tick(&mut self, ctx: &mut BlockCtx<'_>) {
-        if self.input().is_none() && self.progress == 0 {
-            self.current_recipe = None;
-        }
-        if self.input().is_none() && self.current_recipe.is_none() {
+        let registries = ctx.registries;
+
+        let Some(recipe_id) = self.current_recipe else {
+            self.try_start(registries);
+            return;
+        };
+
+        let recipe = Self::smelting_recipe(registries, recipe_id)
+            .expect("a furnace that is smelting always has a valid recipe");
+
+        self.progress = (self.progress + 1).min(recipe.processing_time);
+        if self.progress < recipe.processing_time {
             return;
         }
 
-        if self.input().is_some() && self.current_recipe.is_none() {
-            let Some(matching_recipe) = self.get_matching_recipe(ctx) else {
-                return;
-            };
-            self.current_recipe = Some(matching_recipe);
-        }
-
-        let Some(current_recipe_id) = self.current_recipe else {
-            unreachable!()
-        };
-        let Some(Recipe::Smelting(current_recipe)) =
-            ctx.registries.recipes.get_from_id(current_recipe_id)
-        else {
-            unreachable!()
-        };
-
-        if self.progress == 0 {
-            let Some(input) = self.input() else {
-                return;
-            };
-            if current_recipe.input.1 > input.count() {
-                return;
-            }
-
-            let _ = self.inventory.extract(
-                FurnaceSlot::Input.index(),
-                current_recipe.input.1.get(),
-            );
-            self.progress += 1;
-        } else {
-            if self.progress == current_recipe.processing_time {
-                self.progress = 0;
-
-                let stack = ItemStack {
-                    item: ItemType {
-                        id: current_recipe.output.0,
-                        metadata: ItemMetadata { stack_size_override: None },
-                    },
-                    count: current_recipe.output.1,
-                };
-
-                if !self
-                    .inventory
-                    .preview_insert(
-                        &ctx.registries.items,
-                        FurnaceSlot::Output.index(),
-                        stack.clone(),
-                    )
-                    .is_ok_and(|out| out.leftover.is_none())
-                {
-                    return;
-                }
-
-                let _ = self.inventory.insert(
-                    &ctx.registries.items,
-                    FurnaceSlot::Output.index(),
-                    stack,
-                );
-            } else {
-                self.progress += 1;
-            }
+        if self.try_output(registries, recipe) {
+            self.progress = 0;
+            self.current_recipe = None;
         }
     }
 
@@ -118,7 +71,7 @@ impl BlockEntity for FurnaceEntity {
         ctx: &mut BlockCtx<'_>,
         _by: PlayerId,
     ) -> Option<MenuView> {
-        let max_progress = self.max_progress(ctx).unwrap_or(1);
+        let max_progress = self.max_progress(ctx.registries).unwrap_or(1);
         Some(MenuView {
             title: "Furnace".into(),
             elements: vec![MenuElement::Row(vec![
@@ -148,19 +101,6 @@ impl BlockEntity for FurnaceEntity {
     fn inventory_mut(&mut self) -> Option<&mut Inventory> {
         Some(&mut self.inventory)
     }
-
-    fn on_inventory_changed(&mut self, ctx: &mut BlockCtx<'_>) {
-        if self.input().is_none() && self.progress == 0 {
-            self.current_recipe = None;
-            return;
-        }
-
-        // TODO: figure out if that's the right move in regard to where progress
-        // is
-        if let Some(new_recipe) = self.get_matching_recipe(ctx) {
-            self.current_recipe = Some(new_recipe);
-        }
-    }
 }
 
 impl FurnaceSlot {
@@ -185,16 +125,55 @@ impl FurnaceEntity {
         self.inventory.get(slot.index())
     }
 
-    fn get_matching_recipe(&self, ctx: &BlockCtx<'_>) -> Option<RecipeId> {
+    fn try_start(&mut self, registries: &Registries) {
+        let Some(recipe_id) = self.get_matching_recipe(registries) else {
+            return;
+        };
+        let recipe = Self::smelting_recipe(registries, recipe_id)
+            .expect("matched recipe ids come from the registry");
+
+        let _ = self
+            .inventory
+            .extract(FurnaceSlot::Input.index(), recipe.input.1.get());
+        self.current_recipe = Some(recipe_id);
+        self.progress = 1;
+    }
+
+    fn try_output(
+        &mut self,
+        registries: &Registries,
+        recipe: &SmeltingRecipe,
+    ) -> bool {
+        let stack = ItemStack {
+            item: ItemType {
+                id: recipe.output.0,
+                metadata: ItemMetadata { stack_size_override: None },
+            },
+            count: recipe.output.1,
+        };
+        let output = FurnaceSlot::Output.index();
+
+        let fits = self
+            .inventory
+            .preview_insert(&registries.items, output, stack.clone())
+            .is_ok_and(|out| out.leftover.is_none());
+        if !fits {
+            return false;
+        }
+
+        let _ = self.inventory.insert(&registries.items, output, stack);
+        true
+    }
+
+    fn get_matching_recipe(&self, registries: &Registries) -> Option<RecipeId> {
         let input = self.input()?;
 
-        let mut smelting_recipes = ctx.registries.recipes.iter().filter_map(
-            |(id, entry)| match entry {
+        let mut smelting_recipes =
+            registries.recipes.iter().filter_map(|(id, entry)| match entry {
                 Recipe::Smelting(smelting_recipe) => {
                     Some((id, smelting_recipe))
                 }
-            },
-        );
+            });
 
         smelting_recipes.find_map(|(id, recipe)| {
             Self::is_matching_recipe(input, recipe).then_some(id)
@@ -202,22 +181,20 @@ impl FurnaceEntity {
     }
 
     fn is_matching_recipe(input: &ItemStack, recipe: &SmeltingRecipe) -> bool {
-        if recipe.input.0 != input.id() {
-            return false;
-        }
-        if recipe.input.1 > input.count() {
-            return false;
-        }
-        true
+        recipe.input.0 == input.id() && recipe.input.1 <= input.count()
     }
 
-    fn max_progress(&self, ctx: &BlockCtx<'_>) -> Option<u16> {
-        let recipe_id = self.current_recipe?;
-        let Some(Recipe::Smelting(recipe)) =
-            ctx.registries.recipes.get_from_id(recipe_id)
-        else {
-            return None;
-        };
+    fn smelting_recipe(
+        registries: &Registries,
+        id: RecipeId,
+    ) -> Option<&SmeltingRecipe> {
+        match registries.recipes.get_from_id(id)? {
+            Recipe::Smelting(recipe) => Some(recipe),
+        }
+    }
+
+    fn max_progress(&self, registries: &Registries) -> Option<u16> {
+        let recipe = Self::smelting_recipe(registries, self.current_recipe?)?;
         Some(recipe.processing_time)
     }
 }
