@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use glam::Vec3;
 use nortech_core::{
     ChunkPos,
-    items::Inventory,
+    items::{Inventory, ItemStack},
     player::{PlayerId, default_player_inventory},
     protocol::{ClientMsg, ServerMsg, transport::Connection},
 };
@@ -36,6 +36,7 @@ pub struct PlayerState {
     pub pitch: f32,
 
     pub inventory: Inventory,
+    pub held: Option<ItemStack>,
 }
 
 impl Server {
@@ -101,6 +102,7 @@ impl Server {
             yaw: 0.0,
             pitch: 0.0,
             inventory: default_player_inventory(&self.registries.items),
+            held: None,
         };
         let player_id = PlayerId(self.next_player_id);
         self.next_player_id += 1;

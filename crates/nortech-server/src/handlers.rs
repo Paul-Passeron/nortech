@@ -2,9 +2,11 @@ use glam::Vec3;
 use nortech_core::{
     BlockId, BlockPos,
     entities::BlockCtx,
+    menu::SlotRef,
     player::player_aabb_from_eye_position,
     protocol::{
-        BreakBlockMsg, ClientMsg, CloseMenuMsg, HelloMsg, MenuClickMsg,
+        BreakBlockMsg, ClientMsg, CloseMenuMsg, HelloMsg, InventorySyncMsg,
+        MenuClickMsg,
         OpenMenuMsg, PlaceBlockMsg, PlayerMoveMsg, UseBlockMsg, WelcomeMsg,
         transport::ConnectionError,
     },
@@ -201,23 +203,42 @@ impl Server {
         };
         if self.client_of_player(menu.player) != client {
             return;
-        };
-        let Some((world, entity)) =
-            self.world.mut_entity_at_and_world(menu.pos)
-        else {
-            return;
-        };
-        entity.on_menu_click(
-            &mut BlockCtx::new(
-                menu.pos,
-                world,
-                &self.registries,
-                &mut self.cmds,
-            ),
-            click,
-            // TODO: populate + handle that
-            &mut None,
-        );
+        }
+        let (player, pos) = (menu.player, menu.pos);
+        let Some(state) = self.players.get_mut(&player) else { return };
+        match click.slot {
+            SlotRef::Menu(slot) => {
+                let Some((world, entity)) =
+                    self.world.mut_entity_at_and_world(pos)
+                else {
+                    return;
+                };
+                entity.on_menu_click(
+                    &mut BlockCtx::new(
+                        pos,
+                        world,
+                        &self.registries,
+                        &mut self.cmds,
+                    ),
+                    slot,
+                    click.button,
+                    &mut state.held,
+                );
+            }
+            SlotRef::Player(slot) => {
+                let Ok(res) = state.inventory.click_slot(
+                    slot.into(),
+                    click.button,
+                    state.held.clone(),
+                    &self.registries.items,
+                ) else {
+                    return;
+                };
+                state.held = res.held;
+                let inventory = state.inventory.clone();
+                self.send(Target::Client(client), InventorySyncMsg { inventory });
+            }
+        }
     }
 
     fn handle_close_menu(&mut self, client: ClientId, close: CloseMenuMsg) {

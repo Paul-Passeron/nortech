@@ -86,6 +86,7 @@ impl MenuViewPlugin {
         mut click: On<PointerClick>,
         views: Query<&SlotView>,
         groups: Query<&MenuSlotGroup>,
+        players: Query<(), With<Player>>,
         menu: Option<Res<ServerMenu>>,
         mut connection: ResMut<ClientConnectionRes>,
         logger: Res<Logger>,
@@ -96,22 +97,23 @@ impl MenuViewPlugin {
             return;
         };
         click.propagate(false);
-        let (Ok(group), Some(menu)) = (groups.get(view.source), menu) else {
-            return;
-        };
+        let Some(menu) = menu else { return };
         let button = match click.button {
             PointerButton::Primary => ClickButton::Primary,
             PointerButton::Secondary => ClickButton::Secondary,
             PointerButton::Middle => return,
         };
-        let Ok(slot) = u16::try_from(view.index) else {
+        let Ok(index) = u16::try_from(view.index) else {
             return;
         };
-        let msg = MenuClickMsg {
-            menu: menu.id,
-            slot: SlotRef { group: group.0, slot },
-            button,
+        let slot = if let Ok(group) = groups.get(view.source) {
+            SlotRef::Menu(group.0 + index)
+        } else if players.contains(view.source) {
+            SlotRef::Player(index)
+        } else {
+            return;
         };
+        let msg = MenuClickMsg { menu: menu.id, slot, button };
         if let Err(err) = connection.send(msg, &logger) {
             logger.error(format!("failed to send MenuClick: {err:?}"));
         }
@@ -182,9 +184,9 @@ fn same_layout(a: &[MenuElement], b: &[MenuElement]) -> bool {
     a.len() == b.len()
         && a.iter().zip(b).all(|pair| match pair {
             (
-                MenuElement::Slots { colums: c1, stacks: s1 },
-                MenuElement::Slots { colums: c2, stacks: s2 },
-            ) => c1 == c2 && s1.len() == s2.len(),
+                MenuElement::Slots { colums: c1, first: f1, stacks: s1 },
+                MenuElement::Slots { colums: c2, first: f2, stacks: s2 },
+            ) => c1 == c2 && f1 == f2 && s1.len() == s2.len(),
             (
                 MenuElement::Progress { max: m1, kind: k1, .. },
                 MenuElement::Progress { max: m2, kind: k2, .. },
@@ -300,12 +302,12 @@ fn spawn_elements(
 ) {
     for element in elements {
         match element {
-            MenuElement::Slots { colums, stacks } => {
+            MenuElement::Slots { colums, first, stacks } => {
                 // The grid is its own slots' source: its `SlotStacks` is
                 // what they show.
                 let mut grid = parent.spawn((
                     SlotStacks(stacks.clone()),
-                    MenuSlotGroup(groups.len() as u16),
+                    MenuSlotGroup(*first),
                 ));
                 let id = grid.id();
                 let columns = usize::from(*colums).max(1);

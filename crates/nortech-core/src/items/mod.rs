@@ -75,7 +75,7 @@ pub struct ExtractResponse {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ClickSlotResponse {
-    held: Option<ItemStack>,
+    pub held: Option<ItemStack>,
 }
 
 struct SlotLogicRes {

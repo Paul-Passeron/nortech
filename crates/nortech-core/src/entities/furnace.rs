@@ -2,9 +2,8 @@ use super::BlockCtx;
 use crate::{
     entities::{BlockEntity, BlockEntityType},
     items::{Inventory, ItemMetadata, ItemStack, ItemType, SlotRule},
-    menu::{ClickButton, MenuElement, MenuView, ProgressKind, SlotRef},
+    menu::{MenuElement, MenuView, ProgressKind},
     player::PlayerId,
-    protocol::MenuClickMsg,
     registry::items::DEFAULT_DEFAULT_STACK_SIZE,
 };
 
@@ -76,6 +75,7 @@ impl BlockEntity for FurnaceEntity {
             elements: vec![MenuElement::Row(vec![
                 MenuElement::Slots {
                     colums: 1,
+                    first: FurnaceSlot::Input.index() as u16,
                     stacks: vec![self.input().cloned()],
                 },
                 MenuElement::Progress {
@@ -85,53 +85,19 @@ impl BlockEntity for FurnaceEntity {
                 },
                 MenuElement::Slots {
                     colums: 1,
+                    first: FurnaceSlot::Output.index() as u16,
                     stacks: vec![self.output().cloned()],
                 },
             ])],
         })
     }
 
-    fn on_menu_click(
-        &mut self,
-        _ctx: &mut BlockCtx<'_>,
-        click: MenuClickMsg,
-        held: &mut Option<ItemStack>,
-    ) {
-        // TODO: This only handles removing from the menu. Don't really know
-        // how / where to keep the current "held" stack by the player.
+    fn inventory(&self) -> Option<&Inventory> {
+        Some(&self.inventory)
+    }
 
-        // TODO: I think that these operations are very common and should be
-        // extracted into common helpers, as the inventory and different menus
-        // will definitely need to use them
-
-        let Some(slot) = Self::slot(&click.slot) else {
-            return;
-        };
-        if held.is_none() {
-            let Some(current_stack) = self.get_stack(slot) else { return };
-            let extract_ammount = match click.button {
-                ClickButton::Primary => current_stack.count.get(),
-                ClickButton::Secondary => {
-                    (current_stack.count.get() as f32 / 2.0).ceil() as u32
-                }
-            };
-            // Not possible, I think ?
-            if extract_ammount == 0 {
-                return;
-            }
-
-            let Ok(response) =
-                self.inventory.extract(slot.index(), extract_ammount)
-            else {
-                return;
-            };
-
-            let Some(removed) = response.removed else { return };
-
-            println!("Removed from furnace: {removed:?}");
-        } else {
-            println!("Handle held item")
-        }
+    fn inventory_mut(&mut self) -> Option<&mut Inventory> {
+        Some(&mut self.inventory)
     }
 }
 
@@ -155,19 +121,6 @@ impl FurnaceEntity {
 
     fn get_stack(&self, slot: FurnaceSlot) -> Option<&ItemStack> {
         self.inventory.get(slot.index())
-    }
-
-    fn slot(slot_ref: &SlotRef) -> Option<FurnaceSlot> {
-        if slot_ref.slot != 0 {
-            return None;
-        }
-        if slot_ref.group == 0 {
-            Some(FurnaceSlot::Input)
-        } else if slot_ref.group == 1 {
-            Some(FurnaceSlot::Output)
-        } else {
-            None
-        }
     }
 }
 
