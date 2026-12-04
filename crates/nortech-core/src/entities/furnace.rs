@@ -1,10 +1,9 @@
 use super::BlockCtx;
 use crate::{
     entities::{BlockEntity, BlockEntityType},
-    items::{Inventory, ItemMetadata, ItemStack, ItemType, SlotRule},
+    items::{Inventory, ItemStack, SlotRule},
     menu::{MenuElement, MenuView, ProgressKind},
     player::PlayerId,
-    registry::items::DEFAULT_DEFAULT_STACK_SIZE,
 };
 
 const MAX_PROGRESS: u16 = 100;
@@ -15,7 +14,6 @@ pub struct FurnaceEntity {
     inventory: Inventory,
     // TODO: Have a real recipe system. This is just to try it out
     progress: u16,
-    opened: bool,
 }
 
 impl Default for FurnaceEntity {
@@ -24,7 +22,7 @@ impl Default for FurnaceEntity {
             FurnaceSlot::Output.index(),
             SlotRule::CannotInsertByClick,
         );
-        Self { inventory, progress: Default::default(), opened: false }
+        Self { inventory, progress: Default::default() }
     }
 }
 
@@ -52,24 +50,9 @@ impl BlockEntity for FurnaceEntity {
 
     fn on_use(
         &mut self,
-        ctx: &mut BlockCtx<'_>,
+        _ctx: &mut BlockCtx<'_>,
         _by: PlayerId,
     ) -> Option<MenuView> {
-        if !self.opened {
-            // TODO: remove this
-            // DEBUG: If in bad slot, then fill input slot with iron ingots :)
-            let iron_ingot = ctx.registries.items.get_id("iron_ingot").unwrap();
-            let item_type = ItemType {
-                id: iron_ingot,
-                metadata: ItemMetadata { stack_size_override: None },
-            };
-            let stack = ItemStack {
-                item: item_type,
-                count: DEFAULT_DEFAULT_STACK_SIZE,
-            };
-            let _ = self.inventory.insert(&ctx.registries.items, 0, stack);
-            self.opened = true;
-        }
         Some(MenuView {
             title: "Furnace".into(),
             elements: vec![MenuElement::Row(vec![
