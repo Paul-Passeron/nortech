@@ -10,6 +10,9 @@ use crate::{
     },
 };
 
+#[cfg(test)]
+mod test;
+
 const INVENTORY_SIZE: usize = 2;
 
 #[derive(Debug, Clone)]
