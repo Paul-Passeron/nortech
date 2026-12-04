@@ -170,7 +170,7 @@ impl Server {
                 world,
                 &self.registries,
                 &mut self.cmds,
-            ))
+            ));
         });
         self.update_menus();
     }

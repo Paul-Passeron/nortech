@@ -22,7 +22,7 @@ impl ServerWorld {
         Self { world: World::empty(), block_entities: BTreeMap::new() }
     }
 
-    pub fn world(&self) -> &World {
+    pub const fn world(&self) -> &World {
         &self.world
     }
 
