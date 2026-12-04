@@ -88,6 +88,8 @@ pub trait BlockEntity: Send + 'static {
         None
     }
 
+    fn on_inventory_changed(&mut self, _ctx: &mut BlockCtx<'_>) {}
+
     fn on_menu_click(
         &mut self,
         ctx: &mut BlockCtx<'_>,
@@ -101,8 +103,10 @@ pub trait BlockEntity: Send + 'static {
             button,
             held.clone(),
             &ctx.registries.items,
-        ) {
+        ) && res.held != *held
+        {
             *held = res.held;
+            self.on_inventory_changed(ctx);
         }
     }
 
