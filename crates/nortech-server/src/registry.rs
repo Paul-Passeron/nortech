@@ -7,6 +7,7 @@ use nortech_core::{
         blocks::{BlockDef, BlockRegistry, RawBlockDef},
         entities::{BlockEntityTypeEntry, BlockEntityTypeRegistry},
         items::{ItemDef, ItemRegistry, RawItemDef, RawItemRegistry},
+        recipes::{RawRecipe, RawRecipeRegistry, Recipe, RecipeRegistry},
     },
 };
 use ron::extensions::Extensions;
@@ -17,6 +18,7 @@ pub enum RegistryError {
     Parse(ron::error::SpannedError),
     Unknown { registry: String, key: String },
     Duplicate { registry: String, key: String },
+    InvalidRecipe,
 }
 
 impl RegistryError {
@@ -49,8 +51,9 @@ pub fn get_default_entity_registry()
 fn read_ron<T: for<'de> serde::Deserialize<'de>>(
     path: impl AsRef<Path>,
 ) -> Result<T, RegistryError> {
-    let options = ron::Options::default()
-        .with_default_extension(Extensions::IMPLICIT_SOME);
+    let options = ron::Options::default().with_default_extension(
+        Extensions::IMPLICIT_SOME.union(Extensions::UNWRAP_VARIANT_NEWTYPES),
+    );
     let s = read_to_string(path).map_err(RegistryError::Io)?;
     options.from_str(&s).map_err(RegistryError::Parse)
 }
@@ -58,16 +61,23 @@ fn read_ron<T: for<'de> serde::Deserialize<'de>>(
 pub fn get_linked_registries(
     blocks_path: impl AsRef<Path>,
     items_path: impl AsRef<Path>,
+    recipes_path: impl AsRef<Path>,
 ) -> Result<(Registries, BlockEntityTypeRegistry), RegistryError> {
     let blocks: Vec<RawBlockDef> = read_ron(blocks_path)?;
+    let raw_recipes: RawRecipeRegistry =
+        read_ron::<Vec<_>>(recipes_path)?.try_into().map_err(
+            |err: DuplicateName| RegistryError::duplicate::<RawRecipe>(err.0),
+        )?;
 
     let raw_items: RawItemRegistry =
-        read_ron::<Vec<RawItemDef>>(items_path)?.try_into().map_err(
+        read_ron::<Vec<_>>(items_path)?.try_into().map_err(
             |err: DuplicateName| RegistryError::duplicate::<RawItemDef>(err.0),
         )?;
 
     let mut block_reg = BlockRegistry::with_air();
     let mut item_reg = ItemRegistry::new();
+    let mut recipe_reg = RecipeRegistry::new();
+
     let entities = get_default_entity_registry()?;
 
     for block in &blocks {
@@ -105,7 +115,21 @@ pub fn get_linked_registries(
             .map_err(|err| RegistryError::duplicate::<ItemDef>(err.name))?;
     }
 
-    Ok((Registries { blocks: block_reg, items: item_reg }, entities))
+    // Ditto
+    for (_, recipe) in raw_recipes.iter() {
+        recipe_reg
+            .insert(
+                recipe
+                    .resolve(&block_reg, &item_reg)
+                    .ok_or_else(|| RegistryError::InvalidRecipe)?,
+            )
+            .map_err(|err| RegistryError::duplicate::<Recipe>(err.name()))?;
+    }
+
+    Ok((
+        Registries { blocks: block_reg, items: item_reg, recipes: recipe_reg },
+        entities,
+    ))
 }
 
 fn lookup_registry<T: RegistryObject>(

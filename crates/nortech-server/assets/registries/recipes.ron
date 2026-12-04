@@ -1,0 +1,8 @@
+[
+    Smelting(
+        name: "iron_ingot_smelted_from_iron_ore",
+        input: ("iron_ore", 1),
+        output: ("iron_ingot", 1),
+        processing_time: 50,
+    ),
+]

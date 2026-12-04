@@ -6,6 +6,7 @@ fn registry() -> BlockRegistry {
     get_linked_registries(
         concat!(env!("CARGO_MANIFEST_DIR"), "/assets/registries/blocks.ron"),
         concat!(env!("CARGO_MANIFEST_DIR"), "/assets/registries/items.ron"),
+        concat!(env!("CARGO_MANIFEST_DIR"), "/assets/registries/recipes.ron"),
     )
     .unwrap()
     .0

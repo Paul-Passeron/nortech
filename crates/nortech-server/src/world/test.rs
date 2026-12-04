@@ -7,6 +7,7 @@ use nortech_core::{
         blocks::{BlockDef, BlockRegistry},
         entities::{BlockEntityTypeId, BlockEntityTypeRegistry},
         items::ItemRegistry,
+        recipes::RecipeRegistry,
     },
 };
 
@@ -37,8 +38,11 @@ fn registries() -> (Registries, BlockEntityTypeRegistry, BlockId, BlockId) {
 
     let stone = block_registry.get_id("stone").unwrap();
     let greeter = block_registry.get_id("greeter").unwrap();
-    let registries =
-        Registries { blocks: block_registry, items: ItemRegistry::new() };
+    let registries = Registries {
+        blocks: block_registry,
+        items: ItemRegistry::new(),
+        recipes: RecipeRegistry::new(),
+    };
     (registries, block_entity_registry, stone, greeter)
 }
 

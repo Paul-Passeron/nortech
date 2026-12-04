@@ -103,6 +103,10 @@ impl Server {
                 env!("CARGO_MANIFEST_DIR"),
                 "/assets/registries/items.ron"
             )),
+            PathBuf::from(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/assets/registries/recipes.ron"
+            )),
         )
         .unwrap();
 

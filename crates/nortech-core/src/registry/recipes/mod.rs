@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::registry::{
     Registry, RegistryId, RegistryObject,
+    blocks::BlockRegistry,
+    items::ItemRegistry,
     recipes::smelting::{RawSmeltingRecipe, SmeltingRecipe},
 };
 
@@ -61,6 +63,20 @@ impl RegistryObject for RawRecipe {
     fn name(&self) -> &str {
         match self {
             Self::Smelting(smelting_recipe) => &smelting_recipe.name,
+        }
+    }
+}
+
+impl RawRecipe {
+    pub fn resolve(
+        &self,
+        block_registry: &BlockRegistry,
+        item_registry: &ItemRegistry,
+    ) -> Option<Recipe> {
+        match self {
+            RawRecipe::Smelting(raw_smelting_recipe) => Some(Recipe::Smelting(
+                raw_smelting_recipe.resolve(block_registry, item_registry)?,
+            )),
         }
     }
 }

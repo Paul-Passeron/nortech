@@ -2,7 +2,9 @@ use std::{collections::HashMap, fmt};
 
 use serde::{Deserialize, Serialize};
 
-use crate::registry::{blocks::BlockRegistry, items::ItemRegistry};
+use crate::registry::{
+    blocks::BlockRegistry, items::ItemRegistry, recipes::RecipeRegistry,
+};
 
 pub mod blocks;
 pub mod entities;
@@ -137,4 +139,5 @@ impl<T: RegistryObject> From<Registry<T>> for Vec<T> {
 pub struct Registries {
     pub blocks: BlockRegistry,
     pub items: ItemRegistry,
+    pub recipes: RecipeRegistry,
 }
