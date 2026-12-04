@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     BlockId,
+    menu::ClickButton,
     registry::items::{
         DEFAULT_DEFAULT_STACK_SIZE, ItemDef, ItemId, ItemRegistry,
     },
@@ -73,8 +74,20 @@ pub struct ExtractResponse {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ClickSlotResponse {
+    held: Option<ItemStack>,
+}
+
+struct SlotLogicRes {
+    new_held: Option<ItemStack>,
+    new_slot: Option<ItemStack>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum InventoryError {
     InvalidSlot { max: usize, got: usize },
+    Acceptance { max: usize, got: usize },
+    Rule,
 }
 
 pub type InventoryResult<T> = Result<T, InventoryError>;
@@ -230,6 +243,201 @@ impl Inventory {
                 item,
                 count: max_ammount.try_into().unwrap(),
             }),
+        })
+    }
+
+    fn click_slot_impl(
+        &mut self,
+        slot: usize,
+        button: ClickButton,
+        held: Option<ItemStack>,
+        registry: &ItemRegistry,
+    ) -> InventoryResult<ClickSlotResponse> {
+        if slot >= self.slot_count() {
+            return Err(InventoryError::InvalidSlot {
+                max: self.slot_count(),
+                got: slot,
+            });
+        }
+
+        let current_slot = self.get(slot).cloned();
+
+        // validation:
+        let slot_acceptance = self.slot_acceptance(slot).unwrap();
+        let slot_rule = self.slot_rule(slot).unwrap();
+
+        let res = Self::click_logic(
+            current_slot,
+            held,
+            button,
+            slot_acceptance,
+            slot_rule,
+            registry,
+        )?;
+
+        *self.slots.get_mut(slot).unwrap() = res.new_slot;
+        Ok(ClickSlotResponse { held: res.new_held })
+    }
+
+    fn click_logic(
+        current_slot: Option<ItemStack>,
+        held: Option<ItemStack>,
+        button: ClickButton,
+        acceptance: SlotAcceptance,
+        rule: SlotRule,
+        registry: &ItemRegistry,
+    ) -> InventoryResult<SlotLogicRes> {
+        match (current_slot, held) {
+            (None, None) => Ok(SlotLogicRes { new_held: None, new_slot: None }),
+            (Some(s), None) => {
+                let n = match button {
+                    ClickButton::Primary => s.count().get(),
+                    ClickButton::Secondary => {
+                        (s.count().get() as f32 / 2.0).ceil() as u32
+                    }
+                };
+                let new_held = n
+                    .try_into()
+                    .ok()
+                    .map(|n| ItemStack { item: s.item.clone(), count: n });
+
+                let new_slot = (s.count().get() - n)
+                    .try_into()
+                    .ok()
+                    .map(|n| ItemStack { item: s.item, count: n });
+
+                Ok(SlotLogicRes { new_held, new_slot })
+            }
+            (None, Some(h)) => {
+                if acceptance.count < h.count.get() as usize {
+                    return Err(InventoryError::Acceptance {
+                        max: acceptance.count,
+                        got: h.count.get() as usize,
+                    });
+                }
+
+                let accepts = match rule {
+                    SlotRule::Any => true,
+                    SlotRule::CannotInsertByClick => false,
+                    // TODO: more rules
+                };
+
+                if !accepts {
+                    return Err(InventoryError::Rule);
+                }
+
+                let n = match button {
+                    ClickButton::Primary => h.count().get(),
+                    ClickButton::Secondary => 1,
+                }
+                .min(Self::get_stack_size(registry, &h.item).get());
+
+                if n == 0 {
+                    return Ok(SlotLogicRes { new_held: None, new_slot: None });
+                }
+
+                let new_held = n
+                    .try_into()
+                    .ok()
+                    .map(|n| ItemStack { item: h.item.clone(), count: n });
+
+                let new_slot = (h.count().get() - n)
+                    .try_into()
+                    .ok()
+                    .map(|n| ItemStack { item: h.item, count: n });
+
+                Ok(SlotLogicRes { new_held, new_slot })
+            }
+            (Some(s), Some(h)) if s.item_type() == h.item_type() => {
+                let can_insert = acceptance.count >= h.count.get() as usize
+                    && match rule {
+                        SlotRule::Any => true,
+                        SlotRule::CannotInsertByClick => false,
+                        // TODO: more rules
+                    };
+
+                if can_insert {
+                    let space = Self::get_stack_size(registry, &s.item)
+                        .get()
+                        .saturating_sub(s.count().get());
+
+                    let n = match button {
+                        ClickButton::Primary => h.count.get(),
+                        ClickButton::Secondary => 1,
+                    }
+                    .min(space);
+
+                    let new_slot = (s.count.get() + n)
+                        .try_into()
+                        .ok()
+                        .map(|n| ItemStack { item: s.item, count: n });
+
+                    let new_held = (h.count.get() - n)
+                        .try_into()
+                        .ok()
+                        .map(|n| ItemStack { item: h.item, count: n });
+
+                    Ok(SlotLogicRes { new_held, new_slot })
+                } else {
+                    let space = Self::get_stack_size(registry, &h.item)
+                        .get()
+                        .saturating_sub(h.count().get());
+
+                    let n = space.min(s.count.get());
+
+                    let new_slot = (s.count.get() - n)
+                        .try_into()
+                        .ok()
+                        .map(|n| ItemStack { item: s.item, count: n });
+
+                    let new_held = (h.count.get() + n)
+                        .try_into()
+                        .ok()
+                        .map(|n| ItemStack { item: h.item, count: n });
+
+                    Ok(SlotLogicRes { new_held, new_slot })
+                }
+            }
+            (Some(s), Some(h)) => {
+                let can_insert = acceptance.count >= h.count.get() as usize
+                    && match rule {
+                        SlotRule::Any => true,
+                        SlotRule::CannotInsertByClick => false,
+                        // TODO: more rules
+                    };
+                if !can_insert
+                    || h.count().get()
+                        > Self::get_stack_size(registry, &h.item).get()
+                {
+                    return Ok(SlotLogicRes { new_held: None, new_slot: None });
+                }
+
+                Ok(SlotLogicRes { new_held: Some(s), new_slot: Some(h) })
+            }
+        }
+    }
+
+    pub fn click_slot(
+        &mut self,
+        slot: usize,
+        button: ClickButton,
+        held: Option<ItemStack>,
+        registry: &ItemRegistry,
+    ) -> InventoryResult<ClickSlotResponse> {
+        self.transaction(|this| {
+            this.click_slot_impl(slot, button, held, registry)
+        })
+    }
+
+    pub fn preview_click_slot(
+        &self,
+        slot: usize,
+        button: ClickButton,
+        held: Option<ItemStack>,
+        registry: &ItemRegistry,
+    ) -> InventoryResult<ClickSlotResponse> {
+        self.preview_transaction(|this| {
+            this.click_slot_impl(slot, button, held, registry)
         })
     }
 
