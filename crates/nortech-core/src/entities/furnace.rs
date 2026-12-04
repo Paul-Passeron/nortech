@@ -1,19 +1,28 @@
 use super::BlockCtx;
 use crate::{
     entities::{BlockEntity, BlockEntityType},
-    items::ItemStack,
+    items::{Inventory, ItemStack},
     menu::{MenuElement, MenuView, ProgressKind},
     player::PlayerId,
 };
 
 const MAX_PROGRESS: u16 = 100;
+const INVENTORY_SIZE: usize = 2;
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct FurnaceEntity {
-    input: Option<ItemStack>,
-    output: Option<ItemStack>,
+    inventory: Inventory,
     // TODO: Have a real recipe system. This is just to try it out
     progress: u16,
+}
+
+impl Default for FurnaceEntity {
+    fn default() -> Self {
+        Self {
+            inventory: Inventory::new(INVENTORY_SIZE),
+            progress: Default::default(),
+        }
+    }
 }
 
 pub struct Furnace;
@@ -42,7 +51,7 @@ impl BlockEntity for FurnaceEntity {
             elements: vec![MenuElement::Row(vec![
                 MenuElement::Slots {
                     colums: 1,
-                    stacks: vec![self.input.clone()],
+                    stacks: vec![self.input().cloned()],
                 },
                 MenuElement::Progress {
                     value: self.progress,
@@ -51,10 +60,20 @@ impl BlockEntity for FurnaceEntity {
                 },
                 MenuElement::Slots {
                     colums: 1,
-                    stacks: vec![self.output.clone()],
+                    stacks: vec![self.output().cloned()],
                 },
             ])],
         })
+    }
+}
+
+impl FurnaceEntity {
+    fn input(&self) -> Option<&ItemStack> {
+        self.inventory.get(0)
+    }
+
+    fn output(&self) -> Option<&ItemStack> {
+        self.inventory.get(1)
     }
 }
 
