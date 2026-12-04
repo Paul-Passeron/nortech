@@ -1,22 +1,40 @@
 use super::BlockCtx;
 use crate::{
     entities::{BlockEntity, BlockEntityType},
-    items::ItemStack,
+    items::{Inventory, ItemMetadata, ItemStack, ItemType, SlotRule},
     menu::{MenuElement, MenuView, ProgressKind},
     player::PlayerId,
+    registry::items::DEFAULT_DEFAULT_STACK_SIZE,
 };
 
 const MAX_PROGRESS: u16 = 100;
+const INVENTORY_SIZE: usize = 2;
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct FurnaceEntity {
-    input: Option<ItemStack>,
-    output: Option<ItemStack>,
+    inventory: Inventory,
     // TODO: Have a real recipe system. This is just to try it out
     progress: u16,
+    opened: bool,
+}
+
+impl Default for FurnaceEntity {
+    fn default() -> Self {
+        let inventory = Inventory::new(INVENTORY_SIZE).with_slot_rule(
+            FurnaceSlot::Output.index(),
+            SlotRule::CannotInsertByClick,
+        );
+        Self { inventory, progress: Default::default(), opened: false }
+    }
 }
 
 pub struct Furnace;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum FurnaceSlot {
+    Input,
+    Output,
+}
 
 impl BlockEntity for FurnaceEntity {
     fn tick(&mut self, _ctx: &mut BlockCtx<'_>) {
@@ -34,15 +52,31 @@ impl BlockEntity for FurnaceEntity {
 
     fn on_use(
         &mut self,
-        _ctx: &mut BlockCtx<'_>,
+        ctx: &mut BlockCtx<'_>,
         _by: PlayerId,
     ) -> Option<MenuView> {
+        if !self.opened {
+            // TODO: remove this
+            // DEBUG: If in bad slot, then fill input slot with iron ingots :)
+            let iron_ingot = ctx.registries.items.get_id("iron_ingot").unwrap();
+            let item_type = ItemType {
+                id: iron_ingot,
+                metadata: ItemMetadata { stack_size_override: None },
+            };
+            let stack = ItemStack {
+                item: item_type,
+                count: DEFAULT_DEFAULT_STACK_SIZE,
+            };
+            let _ = self.inventory.insert(&ctx.registries.items, 0, stack);
+            self.opened = true;
+        }
         Some(MenuView {
             title: "Furnace".into(),
             elements: vec![MenuElement::Row(vec![
                 MenuElement::Slots {
                     colums: 1,
-                    stacks: vec![self.input.clone()],
+                    first: FurnaceSlot::Input.index() as u16,
+                    stacks: vec![self.input().cloned()],
                 },
                 MenuElement::Progress {
                     value: self.progress,
@@ -51,10 +85,42 @@ impl BlockEntity for FurnaceEntity {
                 },
                 MenuElement::Slots {
                     colums: 1,
-                    stacks: vec![self.output.clone()],
+                    first: FurnaceSlot::Output.index() as u16,
+                    stacks: vec![self.output().cloned()],
                 },
             ])],
         })
+    }
+
+    fn inventory(&self) -> Option<&Inventory> {
+        Some(&self.inventory)
+    }
+
+    fn inventory_mut(&mut self) -> Option<&mut Inventory> {
+        Some(&mut self.inventory)
+    }
+}
+
+impl FurnaceSlot {
+    fn index(self) -> usize {
+        match self {
+            FurnaceSlot::Input => 0,
+            FurnaceSlot::Output => 1,
+        }
+    }
+}
+
+impl FurnaceEntity {
+    fn input(&self) -> Option<&ItemStack> {
+        self.get_stack(FurnaceSlot::Input)
+    }
+
+    fn output(&self) -> Option<&ItemStack> {
+        self.get_stack(FurnaceSlot::Output)
+    }
+
+    fn get_stack(&self, slot: FurnaceSlot) -> Option<&ItemStack> {
+        self.inventory.get(slot.index())
     }
 }
 

@@ -1,6 +1,8 @@
 use std::ops::Range;
 
-use bevy::{ecs::spawn::SpawnIter, prelude::*};
+use bevy::{
+    ecs::spawn::SpawnIter, picking::hover::Hovered, prelude::*, ui::Pressed,
+};
 use nortech_core::items::ItemStack;
 
 use crate::{
@@ -9,7 +11,8 @@ use crate::{
     sets::ClientSet,
     ui::{
         theme::{
-            SLOT_BG_COLOR, SLOT_COUNT_FONT_SIZE, SLOT_ICON_MARGIN, SLOT_SIZE,
+            SLOT_BG_COLOR, SLOT_COUNT_FONT_SIZE, SLOT_HOVERED_BG_COLOR,
+            SLOT_ICON_MARGIN, SLOT_PRESSED_BG_COLOR, SLOT_SIZE,
         },
         widgets,
     },
@@ -50,6 +53,8 @@ pub fn slot(source: Entity, index: usize) -> impl Bundle {
         SlotView { source, index },
         Node { width: px(SLOT_SIZE), height: px(SLOT_SIZE), ..default() },
         BackgroundColor(SLOT_BG_COLOR),
+        // Kept up to date by Bevy, counting the icon and count as the slot.
+        Hovered::default(),
         Outline::new(px(3), Val::ZERO, Color::NONE),
         children![icon(), count()],
     )
@@ -76,7 +81,7 @@ pub fn slot_grid(
 
 /// Item image drawn on top of the slot's background. Hidden while the slot
 /// is empty, since an `ImageNode` with no image renders as a white square.
-fn icon() -> impl Bundle {
+pub fn icon() -> impl Bundle {
     (
         SlotIcon,
         Node {
@@ -89,7 +94,7 @@ fn icon() -> impl Bundle {
     )
 }
 
-fn count() -> impl Bundle {
+pub fn count() -> impl Bundle {
     (
         SlotCount,
         Node {
@@ -121,6 +126,15 @@ type CountQuery<'w, 's> = Query<
     (&'static mut Text, &'static mut Visibility),
     (With<SlotCount>, Without<SlotIcon>),
 >;
+
+type PressedSlots<'w, 's> =
+    Query<'w, 's, Entity, (With<SlotView>, With<Pressed>)>;
+
+fn unpress(mut commands: Commands, pressed: PressedSlots) {
+    for slot in &pressed {
+        commands.entity(slot).remove::<Pressed>();
+    }
+}
 
 impl SlotsPlugin {
     /// Redraws the slot views whose inventory changed, and the new ones.
@@ -166,6 +180,59 @@ impl SlotsPlugin {
         }
     }
 
+    /// Marks a slot as pressed when a button goes down on it (or its icon or
+    /// count, the press bubbling up to it).
+    fn press_slot(
+        mut press: On<PointerPress>,
+        views: Query<(), With<SlotView>>,
+        mut commands: Commands,
+    ) {
+        if views.contains(press.entity) {
+            press.propagate(false);
+            commands.entity(press.entity).insert(Pressed);
+        }
+    }
+
+    /// A release can happen anywhere, even off the slot that was pressed, so
+    /// it unpresses every slot.
+    fn release_slots(
+        _: On<PointerRelease>,
+        commands: Commands,
+        pressed: PressedSlots,
+    ) {
+        unpress(commands, pressed);
+    }
+
+    /// Same for a cancelled press (e.g. the window lost focus).
+    fn cancel_slots(
+        _: On<PointerCancel>,
+        commands: Commands,
+        pressed: PressedSlots,
+    ) {
+        unpress(commands, pressed);
+    }
+
+    /// Shades slots by how the pointer interacts with them.
+    fn shade_slots(
+        mut slots: Query<
+            (&Hovered, Has<Pressed>, &mut BackgroundColor),
+            With<SlotView>,
+        >,
+    ) {
+        for (hovered, pressed, mut background) in &mut slots {
+            let color = match (hovered.get(), pressed) {
+                (true, true) => SLOT_PRESSED_BG_COLOR,
+                (true, false) => SLOT_HOVERED_BG_COLOR,
+                (false, _) => SLOT_BG_COLOR,
+            };
+            // Only write on change, so the UI isn't marked changed every
+            // frame.
+            if background.0 != color {
+                background.0 = color;
+            }
+        }
+    }
+
     fn update_icon(
         stack: Option<&ItemStack>,
         mut image: Mut<ImageNode>,
@@ -205,6 +272,12 @@ impl SlotsPlugin {
 
 impl Plugin for SlotsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, Self::refresh_slot_views.in_set(ClientSet::Ui));
+        app.add_systems(
+            Update,
+            (Self::refresh_slot_views, Self::shade_slots).in_set(ClientSet::Ui),
+        )
+        .add_observer(Self::press_slot)
+        .add_observer(Self::release_slots)
+        .add_observer(Self::cancel_slots);
     }
 }

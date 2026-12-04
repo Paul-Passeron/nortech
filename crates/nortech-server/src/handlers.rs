@@ -2,11 +2,12 @@ use glam::Vec3;
 use nortech_core::{
     BlockId, BlockPos,
     entities::BlockCtx,
+    menu::SlotRef,
     player::player_aabb_from_eye_position,
     protocol::{
-        BreakBlockMsg, ClientMsg, CloseMenuMsg, HelloMsg, MenuClickMsg,
-        OpenMenuMsg, PlaceBlockMsg, PlayerMoveMsg, UseBlockMsg, WelcomeMsg,
-        transport::ConnectionError,
+        BreakBlockMsg, ClientMsg, CloseMenuMsg, HeldSyncMsg, HelloMsg,
+        InventorySyncMsg, MenuClickMsg, OpenMenuMsg, PlaceBlockMsg,
+        PlayerMoveMsg, UseBlockMsg, WelcomeMsg, transport::ConnectionError,
     },
 };
 
@@ -196,10 +197,66 @@ impl Server {
     }
 
     fn handle_menu_click(&mut self, client: ClientId, click: MenuClickMsg) {
-        // TODO: drop it unless `click.menu` is this client's open menu, then
-        // hand it to the block entity behind that menu.
-        let _ = (client, click);
-        eprintln!("[server] TODO: handle_menu_click {click:?}");
+        let Some(menu) = self.menus.get(&click.menu) else {
+            return;
+        };
+        if self.client_of_player(menu.player) != client {
+            return;
+        }
+        let (player, pos) = (menu.player, menu.pos);
+        let Some(state) = self.players.get_mut(&player) else { return };
+        let previous_held = state.held.clone();
+
+        match click.slot {
+            SlotRef::Menu(slot) => {
+                let Some((world, entity)) =
+                    self.world.mut_entity_at_and_world(pos)
+                else {
+                    return;
+                };
+                entity.on_menu_click(
+                    &mut BlockCtx::new(
+                        pos,
+                        world,
+                        &self.registries,
+                        &mut self.cmds,
+                    ),
+                    slot,
+                    click.button,
+                    &mut state.held,
+                );
+                let new_held = state.held.clone();
+                if previous_held != new_held {
+                    self.send(
+                        Target::Client(client),
+                        HeldSyncMsg { held: new_held },
+                    );
+                }
+            }
+            SlotRef::Player(slot) => {
+                let Ok(res) = state.inventory.click_slot(
+                    slot.into(),
+                    click.button,
+                    state.held.clone(),
+                    &self.registries.items,
+                ) else {
+                    return;
+                };
+                state.held = res.held;
+                let inventory = state.inventory.clone();
+                let new_held = state.held.clone();
+                if previous_held != new_held {
+                    self.send(
+                        Target::Client(client),
+                        HeldSyncMsg { held: new_held },
+                    );
+                }
+                self.send(
+                    Target::Client(client),
+                    InventorySyncMsg { inventory },
+                );
+            }
+        }
     }
 
     fn handle_close_menu(&mut self, client: ClientId, close: CloseMenuMsg) {

@@ -6,9 +6,9 @@
 
 use bevy::{ecs::hierarchy::ChildSpawnerCommands, prelude::*};
 use nortech_core::{
-    menu::{MenuElement, MenuId, MenuView},
+    menu::{ClickButton, MenuElement, MenuId, MenuView, SlotRef},
     player::{HOTBAR_COUNT, INVENTORY_CAPACITY},
-    protocol::CloseMenuMsg,
+    protocol::{CloseMenuMsg, MenuClickMsg},
 };
 
 use crate::{
@@ -18,7 +18,7 @@ use crate::{
     player::Player,
     sets::ClientSet,
     ui::{
-        slots::{SlotStacks, slot_grid},
+        slots::{SlotStacks, SlotView, slot_grid},
         theme::{
             MENU_TITLE_FONT_SIZE, PANEL_BG_COLOR, PANEL_PADDING,
             PROGRESS_BG_COLOR, PROGRESS_FILL_COLOR, PROGRESS_HEIGHT,
@@ -39,7 +39,6 @@ pub struct ServerMenu {
 /// On the slot grid of a `MenuElement::Slots`: its `SlotRef::group`. A click
 /// on one of its `SlotView`s is `SlotRef { group, slot: view.index }`.
 #[derive(Debug, Component, Clone, Copy)]
-#[allow(dead_code)]
 pub struct MenuSlotGroup(pub(crate) u16);
 
 /// Root of the displayed menu. Remembers what it was built from, so that an
@@ -78,6 +77,46 @@ impl MenuViewPlugin {
             eprintln!("failed to send CloseMenu: {err:?}");
         }
         commands.remove_resource::<ServerMenu>();
+    }
+
+    /// Sends a click on one of the server menu's slots to the server, which
+    /// decides what it does. Clicks on the player's own inventory below it
+    /// can't be addressed by a `SlotRef` yet, so they are ignored.
+    fn send_slot_click(
+        mut click: On<PointerClick>,
+        views: Query<&SlotView>,
+        groups: Query<&MenuSlotGroup>,
+        players: Query<(), With<Player>>,
+        menu: Option<Res<ServerMenu>>,
+        mut connection: ResMut<ClientConnectionRes>,
+        logger: Res<Logger>,
+    ) {
+        // The click bubbles up from the icon or count to the slot: handle it
+        // there, once.
+        let Ok(view) = views.get(click.entity) else {
+            return;
+        };
+        click.propagate(false);
+        let Some(menu) = menu else { return };
+        let button = match click.button {
+            PointerButton::Primary => ClickButton::Primary,
+            PointerButton::Secondary => ClickButton::Secondary,
+            PointerButton::Middle => return,
+        };
+        let Ok(index) = u16::try_from(view.index) else {
+            return;
+        };
+        let slot = if let Ok(group) = groups.get(view.source) {
+            SlotRef::Menu(group.0 + index)
+        } else if players.contains(view.source) {
+            SlotRef::Player(index)
+        } else {
+            return;
+        };
+        let msg = MenuClickMsg { menu: menu.id, slot, button };
+        if let Err(err) = connection.send(msg, &logger) {
+            logger.error(format!("failed to send MenuClick: {err:?}"));
+        }
     }
 
     /// Spawns the menu, or brings the one on screen up to date with
@@ -133,7 +172,8 @@ impl Plugin for MenuViewPlugin {
                 .chain()
                 .in_set(ClientSet::Ui),
         )
-        .add_systems(OnExit(Menu::Server), Self::forget_on_exit);
+        .add_systems(OnExit(Menu::Server), Self::forget_on_exit)
+        .add_observer(Self::send_slot_click);
     }
 }
 
@@ -144,9 +184,9 @@ fn same_layout(a: &[MenuElement], b: &[MenuElement]) -> bool {
     a.len() == b.len()
         && a.iter().zip(b).all(|pair| match pair {
             (
-                MenuElement::Slots { colums: c1, stacks: s1 },
-                MenuElement::Slots { colums: c2, stacks: s2 },
-            ) => c1 == c2 && s1.len() == s2.len(),
+                MenuElement::Slots { colums: c1, first: f1, stacks: s1 },
+                MenuElement::Slots { colums: c2, first: f2, stacks: s2 },
+            ) => c1 == c2 && f1 == f2 && s1.len() == s2.len(),
             (
                 MenuElement::Progress { max: m1, kind: k1, .. },
                 MenuElement::Progress { max: m2, kind: k2, .. },
@@ -262,13 +302,11 @@ fn spawn_elements(
 ) {
     for element in elements {
         match element {
-            MenuElement::Slots { colums, stacks } => {
+            MenuElement::Slots { colums, first, stacks } => {
                 // The grid is its own slots' source: its `SlotStacks` is
                 // what they show.
-                let mut grid = parent.spawn((
-                    SlotStacks(stacks.clone()),
-                    MenuSlotGroup(groups.len() as u16),
-                ));
+                let mut grid = parent
+                    .spawn((SlotStacks(stacks.clone()), MenuSlotGroup(*first)));
                 let id = grid.id();
                 let columns = usize::from(*colums).max(1);
                 grid.insert(slot_grid(id, 0..stacks.len(), columns));

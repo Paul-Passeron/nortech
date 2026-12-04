@@ -734,3 +734,121 @@ fn preview_transaction_never_mutates_even_on_success() {
     assert_eq!(res, Ok(Some(stack(item(iron), 5))));
     assert_eq!(inv, before);
 }
+
+fn accepting(count: usize) -> SlotAcceptance {
+    SlotAcceptance { count }
+}
+
+#[test]
+fn new_inventory_slots_accept_anything_by_anyone() {
+    let inv = Inventory::new(3);
+    for slot in 0..3 {
+        assert_eq!(inv.slot_rule(slot), Some(SlotRule::Any));
+        assert_eq!(inv.slot_acceptance(slot), Some(SlotAcceptance::default()));
+    }
+    assert_eq!(inv.slot_rule(3), None);
+    assert_eq!(inv.slot_acceptance(3), None);
+}
+
+#[test]
+fn builders_only_change_their_slot() {
+    let inv = Inventory::new(2)
+        .with_slot_rule(1, SlotRule::CannotInsertByClick)
+        .with_slot_acceptance(1, accepting(4));
+    assert_eq!(inv.slot_rule(0), Some(SlotRule::Any));
+    assert_eq!(inv.slot_acceptance(0), Some(SlotAcceptance::default()));
+    assert_eq!(inv.slot_rule(1), Some(SlotRule::CannotInsertByClick));
+    assert_eq!(inv.slot_acceptance(1), Some(accepting(4)));
+}
+
+#[test]
+fn acceptance_caps_insert_into_empty_slot() {
+    let r = registry();
+    let iron = item(r.get_id("iron").unwrap());
+    let mut inv = Inventory::new(1).with_slot_acceptance(0, accepting(10));
+
+    let res = inv.insert(&r, 0, stack(iron.clone(), 25)).unwrap();
+
+    assert_eq!(inv.get(0), Some(&stack(iron.clone(), 10)));
+    assert_eq!(res.leftover, Some(stack(iron, 15)));
+}
+
+#[test]
+fn acceptance_caps_merging() {
+    let r = registry();
+    let iron = item(r.get_id("iron").unwrap());
+    let mut inv = Inventory::new(1).with_slot_acceptance(0, accepting(10));
+    inv.insert(&r, 0, stack(iron.clone(), 7)).unwrap();
+
+    let res = inv.insert(&r, 0, stack(iron.clone(), 5)).unwrap();
+
+    assert_eq!(inv.get(0), Some(&stack(iron.clone(), 10)));
+    assert_eq!(res.leftover, Some(stack(iron, 2)));
+}
+
+#[test]
+fn smaller_of_stack_size_and_acceptance_wins() {
+    let r = registry();
+    let small = item_with_stack_size(r.get_id("iron").unwrap(), 4);
+    let mut inv = Inventory::new(1).with_slot_acceptance(0, accepting(10));
+
+    let res = inv.insert(&r, 0, stack(small.clone(), 6)).unwrap();
+
+    assert_eq!(inv.get(0), Some(&stack(small.clone(), 4)));
+    assert_eq!(res.leftover, Some(stack(small, 2)));
+}
+
+#[test]
+fn slot_accepting_nothing_stays_empty() {
+    let r = registry();
+    let iron = item(r.get_id("iron").unwrap());
+    let mut inv = Inventory::new(1).with_slot_acceptance(0, accepting(0));
+
+    let res = inv.insert(&r, 0, stack(iron.clone(), 3)).unwrap();
+
+    assert_eq!(inv.get(0), None);
+    assert_eq!(res.leftover, Some(stack(iron, 3)));
+}
+
+#[test]
+fn full_slot_by_acceptance_returns_everything() {
+    let r = registry();
+    let iron = item(r.get_id("iron").unwrap());
+    let mut inv = Inventory::new(1).with_slot_acceptance(0, accepting(5));
+    inv.insert(&r, 0, stack(iron.clone(), 5)).unwrap();
+
+    let res = inv.insert(&r, 0, stack(iron.clone(), 3)).unwrap();
+
+    assert_eq!(inv.get(0), Some(&stack(iron.clone(), 5)));
+    assert_eq!(res.leftover, Some(stack(iron, 3)));
+}
+
+#[test]
+fn cannot_insert_by_click_does_not_restrict_insert_or_extract() {
+    // The game itself fills output slots (e.g. a furnace), only clicks are
+    // restricted.
+    let r = registry();
+    let iron = item(r.get_id("iron").unwrap());
+    let mut inv =
+        Inventory::new(1).with_slot_rule(0, SlotRule::CannotInsertByClick);
+
+    let res = inv.insert(&r, 0, stack(iron.clone(), 3)).unwrap();
+    assert_eq!(res.leftover, None);
+    assert_eq!(inv.get(0), Some(&stack(iron.clone(), 3)));
+
+    let res = inv.extract(0, 2).unwrap();
+    assert_eq!(res.removed, Some(stack(iron.clone(), 2)));
+    assert_eq!(inv.get(0), Some(&stack(iron, 1)));
+}
+
+#[test]
+fn preview_insert_respects_acceptance_without_changing_anything() {
+    let r = registry();
+    let iron = item(r.get_id("iron").unwrap());
+    let inv = Inventory::new(1).with_slot_acceptance(0, accepting(2));
+
+    let res = inv.preview_insert(&r, 0, stack(iron.clone(), 5)).unwrap();
+
+    assert_eq!(res.leftover, Some(stack(iron, 3)));
+    assert_eq!(inv.get(0), None);
+}

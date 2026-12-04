@@ -44,6 +44,7 @@ pub enum MenuElement {
     /// A grid of slots. Clicks on it are addressed with a `SlotRef`.
     Slots {
         colums: u8,
+        first: u16,
         stacks: Vec<Option<ItemStack>>,
     },
     Progress {
@@ -62,15 +63,10 @@ pub enum ProgressKind {
     Arrow,
 }
 
-/// A slot of a `MenuView`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct SlotRef {
-    /// Index of the `MenuElement::Slots`, counting only `Slots` elements, in
-    /// reading order (depth first, so the inside of a `Row` counts where the
-    /// `Row` is).
-    pub group: u16,
-    /// Index of the slot in that group.
-    pub slot: u16,
+pub enum SlotRef {
+    Menu(u16),
+    Player(u16),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

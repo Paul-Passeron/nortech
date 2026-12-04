@@ -1,7 +1,10 @@
 use std::error::Error;
 
 use crate::{
-    BlockId, BlockPos, World, menu::MenuView, player::PlayerId,
+    BlockId, BlockPos, World,
+    items::{Inventory, ItemStack},
+    menu::{ClickButton, MenuView},
+    player::PlayerId,
     registry::Registries,
 };
 
@@ -76,6 +79,32 @@ pub trait BlockEntity: Send + 'static {
     }
 
     fn on_removed(&mut self, _ctx: &mut BlockCtx<'_>) {}
+
+    fn inventory(&self) -> Option<&Inventory> {
+        None
+    }
+
+    fn inventory_mut(&mut self) -> Option<&mut Inventory> {
+        None
+    }
+
+    fn on_menu_click(
+        &mut self,
+        ctx: &mut BlockCtx<'_>,
+        slot: u16,
+        button: ClickButton,
+        held: &mut Option<ItemStack>,
+    ) {
+        let Some(inventory) = self.inventory_mut() else { return };
+        if let Ok(res) = inventory.click_slot(
+            slot.into(),
+            button,
+            held.clone(),
+            &ctx.registries.items,
+        ) {
+            *held = res.held;
+        }
+    }
 
     fn save(&self) -> Vec<u8>;
 }

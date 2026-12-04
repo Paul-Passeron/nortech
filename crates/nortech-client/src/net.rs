@@ -5,9 +5,9 @@ use nortech_core::{
     items::{ExtractResponse, InsertResponse, Inventory},
     protocol::{
         BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg,
-        EditResultMsg, HelloMsg, InventorySyncMsg, InventoryUpdateAction,
-        InventoryUpdateMsg, MenuClosedMsg, MenuUpdateMsg, ServerMsg,
-        WelcomeMsg,
+        EditResultMsg, HeldSyncMsg, HelloMsg, InventorySyncMsg,
+        InventoryUpdateAction, InventoryUpdateMsg, MenuClosedMsg,
+        MenuUpdateMsg, ServerMsg, WelcomeMsg,
         channel::channel_pair,
         network::NetworkConnection,
         transport::{Connection, ConnectionError},
@@ -23,6 +23,7 @@ use crate::{
     player::{Player, inventory::InventoryComponent},
     registry::ItemRegistryRes,
     sets::ClientSet,
+    ui::held::HeldStack,
     world::{WorldRes, prediction::PendingEdits},
 };
 
@@ -174,6 +175,9 @@ impl NetPlugin {
                                 Ok(()) => new_menu = Some(None),
                                 Err(e) => logger.info(e),
                             }
+                        }
+                        ServerMsg::HeldSync(held_sync) => {
+                            handle_held_sync(&mut commands, held_sync);
                         }
                     }
                 }
@@ -348,4 +352,8 @@ fn handle_menu_closed(
         return Err("Tried to close a menu that isn't the one currently open");
     }
     Ok(())
+}
+
+fn handle_held_sync(commands: &mut Commands, held_sync: HeldSyncMsg) {
+    commands.insert_resource(HeldStack(held_sync.held));
 }
