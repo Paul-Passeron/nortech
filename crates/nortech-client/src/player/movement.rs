@@ -231,6 +231,6 @@ pub fn send_player_move(
     let msg = PlayerMoveMsg { pos: physical.0, yaw, pitch };
     if *last_sent != Some(msg) {
         *last_sent = Some(msg);
-        let _ = conn.send(msg, logger);
+        let _ = conn.send(msg, &logger);
     }
 }

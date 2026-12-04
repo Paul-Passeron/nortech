@@ -42,7 +42,7 @@ impl ClientConnectionRes {
     pub fn send(
         &mut self,
         msg: impl Into<ClientMsg> + std::fmt::Debug,
-        logger: Res<Logger>,
+        logger: &Logger,
     ) -> Result<(), ConnectionError> {
         logger.info(format!("sending message to server {msg:?}"));
         self.0.get().as_mut().send(msg.into())
@@ -90,6 +90,7 @@ impl NetPlugin {
         (for_client, handle)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn drain_server_messages(
         mut commands: Commands,
         mut conn: ResMut<ClientConnectionRes>,

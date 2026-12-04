@@ -33,7 +33,7 @@ impl BlockEntity for GreeterEntity {
         Some(crate::menu::MenuView {
             title: "Greeter".to_owned(),
             elements: vec![
-                MenuElement::Label(format!("Hello, World !")),
+                MenuElement::Label("Hello, World !".to_owned()),
                 MenuElement::Label(format!(
                     "Time is {:.2}",
                     self.tick_count as f32 / TICK_PER_SECOND as f32
