@@ -45,7 +45,7 @@ impl ServerWorld {
             return false;
         }
         if let Some(mut removed) = self.remove_entity(pos) {
-            removed.on_removed(&mut BlockCtx::new(pos));
+            removed.on_removed(&mut BlockCtx::new());
         }
         if let Some(entity) = blocks.get_default_entity(entities, block) {
             self.insert_entity(pos, entity);
@@ -61,7 +61,7 @@ impl ServerWorld {
     #[inline]
     fn insert_entity(&mut self, pos: BlockPos, entity: Box<dyn BlockEntity>) {
         if let Some(mut removed_entity) = self.remove_entity(pos) {
-            removed_entity.as_mut().on_removed(&mut BlockCtx::new(pos));
+            removed_entity.as_mut().on_removed(&mut BlockCtx::new());
         }
 
         self.block_entities
@@ -112,8 +112,8 @@ impl ServerWorld {
         entities: &BlockEntityTypeRegistry,
     ) {
         if let Some(removed_entities) = self.block_entities.remove(&pos) {
-            for (lpos, mut entity) in removed_entities {
-                entity.as_mut().on_removed(&mut BlockCtx::new(pos + lpos));
+            for (_lpos, mut entity) in removed_entities {
+                entity.as_mut().on_removed(&mut BlockCtx::new());
             }
         }
         LocalPos::all()

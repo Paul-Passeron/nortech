@@ -158,7 +158,7 @@ impl Server {
     pub fn tick_entities(&mut self) {
         self.world
             .current_entities()
-            .for_each(|(pos, entity)| entity.tick(&mut BlockCtx::new(pos)));
+            .for_each(|(_pos, entity)| entity.tick(&mut BlockCtx::new()));
         self.update_menus();
     }
 

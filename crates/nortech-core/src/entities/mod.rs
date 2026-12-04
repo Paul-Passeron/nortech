@@ -1,22 +1,17 @@
 use std::{error::Error, marker::PhantomData};
 
-use crate::{BlockPos, menu::MenuView, player::PlayerId};
+use crate::{menu::MenuView, player::PlayerId};
 
 pub mod furnace;
 pub mod greeter;
 
 pub struct BlockCtx<'a> {
-    pos: BlockPos,
     _phantom: PhantomData<&'a ()>,
 }
 
 impl BlockCtx<'_> {
-    pub const fn new(pos: BlockPos) -> Self {
-        Self { pos, _phantom: PhantomData }
-    }
-
-    pub const fn pos(&self) -> BlockPos {
-        self.pos
+    pub const fn new() -> Self {
+        Self { _phantom: PhantomData }
     }
 }
 
