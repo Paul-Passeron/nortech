@@ -196,10 +196,26 @@ impl Server {
     }
 
     fn handle_menu_click(&mut self, client: ClientId, click: MenuClickMsg) {
-        // TODO: drop it unless `click.menu` is this client's open menu, then
-        // hand it to the block entity behind that menu.
-        let _ = (client, click);
-        eprintln!("[server] TODO: handle_menu_click {click:?}");
+        let Some(menu) = self.menus.get(&click.menu) else {
+            return;
+        };
+        if self.client_of_player(menu.player) != client {
+            return;
+        };
+        let Some((world, entity)) =
+            self.world.mut_entity_at_and_world(menu.pos)
+        else {
+            return;
+        };
+        entity.on_menu_click(
+            &mut BlockCtx::new(
+                menu.pos,
+                world,
+                &self.registries,
+                &mut self.cmds,
+            ),
+            click,
+        );
     }
 
     fn handle_close_menu(&mut self, client: ClientId, close: CloseMenuMsg) {

@@ -2,7 +2,7 @@ use std::error::Error;
 
 use crate::{
     BlockId, BlockPos, World, menu::MenuView, player::PlayerId,
-    registry::Registries,
+    protocol::MenuClickMsg, registry::Registries,
 };
 
 pub mod furnace;
@@ -76,6 +76,9 @@ pub trait BlockEntity: Send + 'static {
     }
 
     fn on_removed(&mut self, _ctx: &mut BlockCtx<'_>) {}
+
+    fn on_menu_click(&mut self, _ctx: &mut BlockCtx<'_>, _click: MenuClickMsg) {
+    }
 
     fn save(&self) -> Vec<u8>;
 }
