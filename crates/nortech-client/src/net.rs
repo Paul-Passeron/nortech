@@ -23,6 +23,7 @@ use crate::{
     player::{Player, inventory::InventoryComponent},
     registry::ItemRegistryRes,
     sets::ClientSet,
+    ui::held::HeldStack,
     world::{WorldRes, prediction::PendingEdits},
 };
 
@@ -176,7 +177,7 @@ impl NetPlugin {
                             }
                         }
                         ServerMsg::HeldSync(held_sync) => {
-                            handle_held_sync(held_sync);
+                            handle_held_sync(&mut commands, held_sync);
                         }
                     }
                 }
@@ -353,6 +354,6 @@ fn handle_menu_closed(
     Ok(())
 }
 
-fn handle_held_sync(_held_sync: HeldSyncMsg) {
-    println!("TODO: Add held item resource")
+fn handle_held_sync(commands: &mut Commands, held_sync: HeldSyncMsg) {
+    commands.insert_resource(HeldStack(held_sync.held));
 }

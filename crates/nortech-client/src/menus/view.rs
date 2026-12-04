@@ -305,10 +305,8 @@ fn spawn_elements(
             MenuElement::Slots { colums, first, stacks } => {
                 // The grid is its own slots' source: its `SlotStacks` is
                 // what they show.
-                let mut grid = parent.spawn((
-                    SlotStacks(stacks.clone()),
-                    MenuSlotGroup(*first),
-                ));
+                let mut grid = parent
+                    .spawn((SlotStacks(stacks.clone()), MenuSlotGroup(*first)));
                 let id = grid.id();
                 let columns = usize::from(*colums).max(1);
                 grid.insert(slot_grid(id, 0..stacks.len(), columns));

@@ -81,7 +81,7 @@ pub fn slot_grid(
 
 /// Item image drawn on top of the slot's background. Hidden while the slot
 /// is empty, since an `ImageNode` with no image renders as a white square.
-fn icon() -> impl Bundle {
+pub fn icon() -> impl Bundle {
     (
         SlotIcon,
         Node {
@@ -94,7 +94,7 @@ fn icon() -> impl Bundle {
     )
 }
 
-fn count() -> impl Bundle {
+pub fn count() -> impl Bundle {
     (
         SlotCount,
         Node {
