@@ -8,7 +8,7 @@ use bevy::{ecs::hierarchy::ChildSpawnerCommands, prelude::*};
 use nortech_core::{
     menu::{ClickButton, MenuElement, MenuId, MenuView, SlotRef},
     player::{HOTBAR_COUNT, INVENTORY_CAPACITY},
-    protocol::{CloseMenuMsg, MenuClickMsg},
+    protocol::{CloseMenuMsg, InventoryClickMsg, MenuClickMsg},
 };
 
 use crate::{
@@ -81,25 +81,24 @@ impl MenuViewPlugin {
         commands.remove_resource::<ServerMenu>();
     }
 
-    /// Sends a click on one of the server menu's slots to the server, which
-    /// decides what it does. Clicks on the player's own inventory below it
-    /// can't be addressed by a `SlotRef` yet, so they are ignored.
+    /// Sends a click on a slot to the server, which decides what it does:
+    /// a `MenuClick` in a server menu (its slots or the player's inventory
+    /// below them), an `InventoryClick` in the inventory menu.
+    #[allow(clippy::too_many_arguments)]
     fn send_slot_click(
         mut click: On<PointerClick>,
         views: Query<&SlotView>,
         groups: Query<&MenuSlotGroup>,
         players: Query<(), With<Player>>,
+        state: Res<State<Menu>>,
         menu: Option<Res<ServerMenu>>,
         mut connection: ResMut<ClientConnectionRes>,
         logger: Res<Logger>,
     ) {
-        // The click bubbles up from the icon or count to the slot: handle it
-        // there, once.
         let Ok(view) = views.get(click.entity) else {
             return;
         };
         click.propagate(false);
-        let Some(menu) = menu else { return };
         let button = match click.button {
             PointerButton::Primary => ClickButton::Primary,
             PointerButton::Secondary => ClickButton::Secondary,
@@ -108,6 +107,21 @@ impl MenuViewPlugin {
         let Ok(index) = u16::try_from(view.index) else {
             return;
         };
+
+        if *state.get() == Menu::Inventory {
+            if players.contains(view.source) {
+                let msg = InventoryClickMsg { slot: index, button };
+                if let Err(err) = connection.send(msg, &logger) {
+                    logger.error(format!(
+                        "failed to send InventoryClick: {err:?}"
+                    ));
+                }
+            }
+            return;
+        }
+
+        // Fine, this is a server menu
+        let Some(menu) = menu else { return };
         let slot = if let Ok(group) = groups.get(view.source) {
             SlotRef::Menu(group.0 + index)
         } else if players.contains(view.source) {

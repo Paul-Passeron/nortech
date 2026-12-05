@@ -4,10 +4,11 @@ use nortech_core::{
     BlockId, BlockPos,
     entities::{BlockEntity, BlockEntityType},
     items::{Inventory, ItemMetadata, ItemStack, ItemType},
+    menu::ClickButton,
     player::INVENTORY_CAPACITY,
     protocol::{
         BlockChangedMsg, BreakBlockMsg, CloseMenuMsg, EditId, EditResultMsg,
-        HelloMsg, PlaceBlockMsg, PlayerMoveMsg, UseBlockMsg,
+        HelloMsg, InventoryClickMsg, PlaceBlockMsg, PlayerMoveMsg, UseBlockMsg,
         transport::ConnectionError,
     },
     registry::blocks::BlockDef,
@@ -243,6 +244,56 @@ fn refused_placement_keeps_the_item() {
     s.handle(a, PlaceBlockMsg { id: EditId(1), pos: ground, slot: 0 }.into());
 
     assert_eq!(slot_count(&s, a, 0), Some(5));
+}
+
+fn held_count(s: &Server, client: ClientId) -> Option<u32> {
+    let player = s.player_of_client(client).unwrap();
+    s.player_state(player).held.as_ref().map(|st| st.count().get())
+}
+
+fn sent_to(
+    s: &Server,
+    client: ClientId,
+    f: impl Fn(&ServerMsg) -> bool,
+) -> bool {
+    s.outbox
+        .iter()
+        .any(|(target, msg)| *target == Target::Client(client) && f(msg))
+}
+
+#[test]
+fn inventory_click_moves_a_stack_without_a_menu() {
+    let (mut s, a, _, _) = two_players();
+    give(&mut s, a, 0, "dirt", 5);
+    s.outbox.clear();
+
+    let primary = ClickButton::Primary;
+    s.handle(a, InventoryClickMsg { slot: 0, button: primary }.into());
+
+    assert_eq!(slot_count(&s, a, 0), None);
+    assert_eq!(held_count(&s, a), Some(5));
+    assert!(sent_to(&s, a, |m| matches!(m, ServerMsg::HeldSync(_))));
+    assert!(sent_to(&s, a, |m| matches!(m, ServerMsg::InventorySync(_))));
+
+    s.handle(a, InventoryClickMsg { slot: 3, button: primary }.into());
+
+    assert_eq!(slot_count(&s, a, 3), Some(5));
+    assert_eq!(held_count(&s, a), None);
+}
+
+#[test]
+fn inventory_click_on_invalid_slot_changes_nothing() {
+    let (mut s, a, _, _) = two_players();
+    give(&mut s, a, 0, "dirt", 5);
+    s.outbox.clear();
+
+    let slot = u16::try_from(INVENTORY_CAPACITY).unwrap();
+    let click = InventoryClickMsg { slot, button: ClickButton::Primary };
+    s.handle(a, click.into());
+
+    assert_eq!(slot_count(&s, a, 0), Some(5));
+    assert_eq!(held_count(&s, a), None);
+    assert!(s.outbox.is_empty(), "{:?}", s.outbox);
 }
 
 /// `two_players`, with a furnace next to the spawn that `a` opened.
