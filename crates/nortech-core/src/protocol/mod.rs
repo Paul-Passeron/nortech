@@ -66,6 +66,12 @@ messages! {
             pub button: ClickButton,
         },
 
+        #[derive(Copy, PartialEq, Eq)]
+        InventoryClick(InventoryClickMsg) {
+            pub slot: u16,
+            pub button: ClickButton,
+        },
+
         /// The player closed `menu` (Escape, E, ...).
         #[derive(Copy, PartialEq, Eq)]
         CloseMenu(CloseMenuMsg) {
