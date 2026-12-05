@@ -16,7 +16,11 @@ It has some features though:
 - Fly and walk + jump player movement modes
 - Place and break blocks
 - Naive infinite world generation using noise (a single biome, iron ore generating, ...)
-- block registry, so adding blocks is as easy as adding them to the registry, adding their textures and using them in the engine
+- Block registry, so adding blocks is as easy as adding them to the registry, adding their textures and using them in the engine
+- Item registry, both registries use names to refer to each other and they are the linked together.
+- Recipe registry that supports smelting, referring to the input and outputs items by name, resolved in a later pass as well.
+- Furnace that accepts any smelting recipe and smelts it. For now, iron ore can be smelted into iron ingots.
+- Inventory UI and menu UI described by a view sent over the wire by the server. The furnace has its own inventory and UI for interaction.
 
 ## Building
 This game uses bevy, so you must first be able to run [bevy projects on your machine](https://bevy.org/learn/quick-start/getting-started/)
