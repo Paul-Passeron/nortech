@@ -26,6 +26,7 @@ mod cli;
 mod logging;
 mod menus;
 mod net;
+mod other_players;
 mod player;
 mod registry;
 mod render;
