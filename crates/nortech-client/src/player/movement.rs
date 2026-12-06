@@ -233,15 +233,22 @@ pub fn send_player_move(
 ) {
     let (transform, physical) = *player;
     let (yaw, pitch, _) = transform.rotation.to_euler(EulerRot::YXZ);
-    let previous = if let Some(last_sent) = last_sent.as_ref() {
-        last_sent.pos
-    } else {
-        Vec3::ZERO
-    };
-    let id = movements.predict(physical.0 - previous, yaw, pitch);
-    let msg = PlayerMoveMsg { id, pos: physical.0, yaw, pitch };
-    if *last_sent != Some(msg) {
-        *last_sent = Some(msg);
-        let _ = conn.send(msg, &logger);
+    let pos = physical.0;
+
+    // Compare without the id: it is fresh for every message, so it would make
+    // every message look different.
+    if let Some(last) = last_sent.as_ref()
+        && last.pos == pos
+        && last.yaw == yaw
+        && last.pitch == pitch
+    {
+        return;
     }
+
+    let delta = last_sent.as_ref().map_or(Vec3::ZERO, |last| pos - last.pos);
+
+    let id = movements.predict(delta, yaw, pitch);
+    let msg = PlayerMoveMsg { id, pos, yaw, pitch };
+    *last_sent = Some(msg);
+    let _ = conn.send(msg, &logger);
 }
