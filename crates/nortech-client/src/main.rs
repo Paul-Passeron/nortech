@@ -7,6 +7,7 @@ use crate::{
     logging::{LoggingLevel, LoggingPlugin},
     menus::MenuPlugin,
     net::NetPlugin,
+    other_players::OtherPlayersPlugin,
     player::PlayerPlugin,
     registry::RegistryPlugin,
     render::{
@@ -80,6 +81,7 @@ fn main() {
             ItemTexturesPlugin,
             MenuPlugin,
             UiPlugin,
+            OtherPlayersPlugin,
         ))
         .run();
 }
