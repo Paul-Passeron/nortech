@@ -2,6 +2,9 @@
 
 Automation game loosely inspired by GregTech and Factorio
 
+----
+This is a mirror of https://codeberg.org/norezap/nortech
+
 ## Status
 
 The game is a work-in-progress and still in very early stages !
