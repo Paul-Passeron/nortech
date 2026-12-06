@@ -73,6 +73,7 @@ impl Plugin for OtherPlayersPlugin {
                     spawn_other_players,
                     move_other_players,
                     despawn_other_players,
+                    interpolate_other_players,
                 )
                     .chain()
                     .in_set(ClientSet::Receive)
@@ -87,7 +88,7 @@ fn spawn_other_players(
     mut commands: Commands,
     mut appeared: MessageReader<PlayerAppeared>,
     mut known: ResMut<OtherPlayers>,
-    mut players: Query<(&mut Snapshots, &mut Transform), With<OtherPlayer>>,
+    mut players: Query<&mut Snapshots, With<OtherPlayer>>,
     local: Single<&PlayerIdComponent, With<Player>>,
 ) {
     for msg in appeared.read() {
@@ -95,10 +96,8 @@ fn spawn_other_players(
             continue;
         }
         if let Some(&entity) = known.0.get(&msg.id) {
-            if let Ok((mut snapshots, mut transform)) = players.get_mut(entity)
-            {
+            if let Ok(mut snapshots) = players.get_mut(entity) {
                 snapshots.add_new(msg.pos);
-                transform.translation = msg.pos;
             }
             continue;
         }
@@ -118,19 +117,30 @@ fn spawn_other_players(
 fn move_other_players(
     mut moved: MessageReader<RemotePlayerMoved>,
     known: Res<OtherPlayers>,
-    mut players: Query<(&mut Snapshots, &mut Transform), With<OtherPlayer>>,
+    mut players: Query<&mut Snapshots, With<OtherPlayer>>,
 ) {
     for msg in moved.read() {
         // Moves of a player we haven't been told about are dropped.
         let Some(&entity) = known.0.get(&msg.id) else {
             continue;
         };
-        let Ok((mut snapshots, mut transform)) = players.get_mut(entity) else {
+        let Ok(mut snapshots) = players.get_mut(entity) else {
             continue;
         };
         snapshots.add_new(msg.pos);
-        // No interpolation yet: jump to the latest position.
-        transform.translation = msg.pos;
+    }
+}
+
+/// Shows other players `INTERP_DELAY` in the past, so there is (usually) a
+/// snapshot on each side of the shown time to blend between.
+fn interpolate_other_players(
+    mut players: Query<(&mut Snapshots, &mut Transform), With<OtherPlayer>>,
+) {
+    for (mut snapshots, mut transform) in &mut players {
+        snapshots.sync();
+        if let Some(pos) = snapshots.position_at(Snapshots::INTERP_DELAY) {
+            transform.translation = pos;
+        }
     }
 }
 
@@ -149,6 +159,8 @@ fn despawn_other_players(
 impl Snapshots {
     const MAX_KEEP: Duration = Duration::from_secs(30);
     const MAX_COUNT: usize = 200;
+    /// About two server ticks.
+    const INTERP_DELAY: Duration = Duration::from_millis(100);
 
     pub fn sync(&mut self) {
         let current = Instant::now();
@@ -162,11 +174,28 @@ impl Snapshots {
     }
 
     pub fn add_new(&mut self, pos: Vec3) {
-        if self.last_positions.is_empty() {
-            self.last_sync = Instant::now();
-        }
+        // Age the others first, or the new snapshot gets their elapsed time.
+        self.sync();
         self.last_positions.retain_back(Self::MAX_COUNT - 1);
         self.last_positions.push_back(Snapshot::now(pos));
+    }
+
+    /// Position `delay` ago, blended between the snapshots around that time.
+    /// Holds the oldest / newest one when there is nothing on one side.
+    pub fn position_at(&self, delay: Duration) -> Option<Vec3> {
+        let Some(i) =
+            self.last_positions.iter().rposition(|s| s.elapsed >= delay)
+        else {
+            return self.last_positions.front().map(|s| s.position);
+        };
+        let a = &self.last_positions[i];
+        let Some(b) = self.last_positions.get(i + 1) else {
+            return Some(a.position);
+        };
+
+        let t = a.elapsed.saturating_sub(delay).as_secs_f32()
+            / a.elapsed.saturating_sub(b.elapsed).as_secs_f32();
+        Some(a.position.lerp(b.position, t))
     }
 }
 
