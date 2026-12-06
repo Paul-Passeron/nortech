@@ -209,8 +209,4 @@ impl Snapshot {
     pub fn now(position: Vec3) -> Self {
         Self { position, elapsed: Duration::ZERO }
     }
-
-    pub fn with_elapsed(self, elapsed: Duration) -> Self {
-        Self { elapsed, ..self }
-    }
 }
