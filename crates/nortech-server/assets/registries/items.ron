@@ -12,4 +12,5 @@
 
     (name: "iron_ingot", texture: "textures/items/iron_ingot.png"),
     (name: "coal", texture: "textures/items/coal.png", fuel: 1600),
+    (name: "small_coal", texture: "textures/items/small_coal.png", fuel: 20),
 ]

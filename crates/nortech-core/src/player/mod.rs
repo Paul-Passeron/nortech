@@ -66,5 +66,20 @@ pub fn default_player_inventory(registry: &ItemRegistry) -> Inventory {
         )
         .ok()
         .unwrap();
+    let small_coal = registry.get_id("small_coal").unwrap();
+    let _ = this
+        .insert(
+            registry,
+            1,
+            ItemStack {
+                item: ItemType {
+                    id: small_coal,
+                    metadata: ItemMetadata { stack_size_override: None },
+                },
+                count: 64.try_into().unwrap(),
+            },
+        )
+        .ok()
+        .unwrap();
     this
 }
