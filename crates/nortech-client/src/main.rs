@@ -16,7 +16,10 @@ use crate::{
     },
     sets::ClientSetsPlugin,
     ui::UiPlugin,
-    world::{WorldRes, prediction::edits::PendingEdits},
+    world::{
+        WorldRes,
+        prediction::{edits::PendingEdits, movement::PendingMovements},
+    },
 };
 
 mod cli;
@@ -59,6 +62,7 @@ fn main() {
     App::new()
         .insert_resource(WorldRes::default())
         .init_resource::<PendingEdits>()
+        .init_resource::<PendingMovements>()
         .insert_resource(ClearColor(Color::srgb(0.4, 0.7, 1.0)))
         .add_plugins((
             DefaultPlugins,

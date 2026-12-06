@@ -28,6 +28,7 @@ messages! {
 
         #[derive(Copy, PartialEq)]
         PlayerMove(PlayerMoveMsg) {
+            pub id: PlayerMoveId,
             pub pos: Vec3,
             pub yaw: f32,
             pub pitch: f32,
@@ -170,6 +171,7 @@ messages! {
         /// and can include this client as well.
         PlayerMoved(PlayerMovedMsg) {
            pub player: PlayerId,
+           pub id: PlayerMoveId,
            pub translation: Vec3,
            pub yaw: f32,
            pub pitch: f32,
@@ -201,6 +203,11 @@ impl PlayerMoveId {
     /// 2` apart
     pub fn is_newer(self, than: Self) -> bool {
         self.0.wrapping_sub(than.0).cast_signed() > 0
+    }
+
+    #[must_use]
+    pub const fn next(self) -> Self {
+        Self(self.0.wrapping_add(1))
     }
 }
 

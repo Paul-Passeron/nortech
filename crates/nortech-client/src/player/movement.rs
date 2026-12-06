@@ -9,8 +9,12 @@ use nortech_core::{
 };
 
 use crate::{
-    logging::Logger, menus::Menu, net::ClientConnectionRes, player::Player,
-    registry::BlockRegistryRes, world::WorldRes,
+    logging::Logger,
+    menus::Menu,
+    net::ClientConnectionRes,
+    player::Player,
+    registry::BlockRegistryRes,
+    world::{WorldRes, prediction::movement::PendingMovements},
 };
 
 pub const PLAYER_SPEED: f32 = 6.0;
@@ -225,10 +229,17 @@ pub fn send_player_move(
     mut conn: ResMut<ClientConnectionRes>,
     logger: Res<Logger>,
     mut last_sent: Local<Option<PlayerMoveMsg>>,
+    mut movements: ResMut<PendingMovements>,
 ) {
     let (transform, physical) = *player;
     let (yaw, pitch, _) = transform.rotation.to_euler(EulerRot::YXZ);
-    let msg = PlayerMoveMsg { pos: physical.0, yaw, pitch };
+    let previous = if let Some(last_sent) = last_sent.as_ref() {
+        last_sent.pos
+    } else {
+        Vec3::ZERO
+    };
+    let id = movements.predict(physical.0 - previous, yaw, pitch);
+    let msg = PlayerMoveMsg { id, pos: physical.0, yaw, pitch };
     if *last_sent != Some(msg) {
         *last_sent = Some(msg);
         let _ = conn.send(msg, &logger);

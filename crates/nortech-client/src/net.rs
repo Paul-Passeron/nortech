@@ -3,6 +3,7 @@ use std::{net::TcpStream, thread::JoinHandle};
 use bevy::{platform::cell::SyncCell, prelude::*};
 use nortech_core::{
     items::{ExtractResponse, InsertResponse, Inventory},
+    player::{PlayerId, PlayerPosition},
     protocol::{
         BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg,
         EditResultMsg, HeldSyncMsg, HelloMsg, InventorySyncMsg,
@@ -21,11 +22,18 @@ use crate::{
     Welcomed,
     logging::Logger,
     menus::view::ServerMenu,
-    player::{Player, inventory::InventoryComponent},
+    player::{
+        Player, PlayerIdComponent,
+        inventory::InventoryComponent,
+        movement::{PhysicalTranslation, PreviousPhysicalTranslation},
+    },
     registry::ItemRegistryRes,
     sets::ClientSet,
     ui::held::HeldStack,
-    world::{WorldRes, prediction::edits::PendingEdits},
+    world::{
+        WorldRes,
+        prediction::{edits::PendingEdits, movement::PendingMovements},
+    },
 };
 
 pub struct NetPlugin {
@@ -107,6 +115,15 @@ impl NetPlugin {
         registry: Res<ItemRegistryRes>,
         logger: Res<Logger>,
         mut server_menu: Option<ResMut<ServerMenu>>,
+        mut movements: ResMut<PendingMovements>,
+        mut player: Single<
+            (
+                &mut PhysicalTranslation,
+                &mut PreviousPhysicalTranslation,
+                &PlayerIdComponent,
+            ),
+            With<Player>,
+        >,
     ) {
         let conn = conn.0.get();
         let mut new_menu: Option<Option<ServerMenu>> = None;
@@ -122,6 +139,8 @@ impl NetPlugin {
                         &logger,
                         &mut server_menu,
                         &mut new_menu,
+                        &mut movements,
+                        &mut player,
                         msg,
                     );
                 }
@@ -167,6 +186,15 @@ fn handle_server_message(
     logger: &Res<Logger>,
     server_menu: &mut Option<ResMut<ServerMenu>>,
     new_menu: &mut Option<Option<ServerMenu>>,
+    movements: &mut ResMut<PendingMovements>,
+    player: &mut Single<
+        (
+            &mut PhysicalTranslation,
+            &mut PreviousPhysicalTranslation,
+            &PlayerIdComponent,
+        ),
+        With<Player>,
+    >,
     msg: ServerMsg,
 ) {
     logger.info(format!("received message from server: {msg:?}"));
@@ -221,10 +249,10 @@ fn handle_server_message(
             handle_held_sync(commands, held_sync);
         }
         ServerMsg::PlayerConnected(player_connected) => {
-            handle_player_connected(player_connected, logger);
+            handle_player_connected(player.2.0, player_connected, logger);
         }
         ServerMsg::PlayerMoved(player_moved) => {
-            handle_player_moved(player_moved, logger);
+            handle_player_moved(player, movements, player_moved);
         }
     }
 }
@@ -388,12 +416,48 @@ fn handle_held_sync(commands: &mut Commands, held_sync: HeldSyncMsg) {
 }
 
 fn handle_player_connected(
+    _player: Option<PlayerId>,
     player_connected: PlayerConnectedMsg,
     logger: &Logger,
 ) {
     logger.warn(format!("TODO: handle_player_connected: {player_connected:?}"));
 }
 
-fn handle_player_moved(player_move: PlayerMovedMsg, logger: &Logger) {
-    logger.warn(format!("TODO: handle_player_moved: {player_move:?}"));
+fn handle_player_moved(
+    player: &mut Single<
+        (
+            &mut PhysicalTranslation,
+            &mut PreviousPhysicalTranslation,
+            &PlayerIdComponent,
+        ),
+        With<Player>,
+    >,
+    movements: &mut ResMut<PendingMovements>,
+    player_move: PlayerMovedMsg,
+) {
+    let Some(player_id) = player.2.0 else {
+        return;
+    };
+    if player_id != player_move.player {
+        // TODO: Update the position / prediction of other players Maybe pending
+        // edits, etc... should be a component on the player rather than a
+        // resource !
+        return;
+    }
+    if let Some(earliest) = movements.earliest()
+        && earliest.is_newer(player_move.id)
+    {
+        return;
+    }
+    movements.flush_out_of_date(player_move.id);
+
+    let previous_delta = player.1.0 - player.0.0;
+
+    let new_position = movements.reapply(PlayerPosition {
+        position: player_move.translation,
+        yaw: player_move.yaw,
+        pitch: player_move.pitch,
+    });
+    player.0.0 = new_position.position;
+    player.1.0 = new_position.position + previous_delta;
 }

@@ -1,6 +1,9 @@
 use bevy::prelude::*;
 use movement::{CameraSensitivity, FlyCamera};
-use nortech_core::{TICK_PER_SECOND, player::PLAYER_EYE_HEIGHT};
+use nortech_core::{
+    TICK_PER_SECOND,
+    player::{PLAYER_EYE_HEIGHT, PlayerId},
+};
 
 use crate::{
     Welcomed,
@@ -39,8 +42,12 @@ pub struct PlayerPlugin;
     PreviousPhysicalTranslation,
     InventoryComponent = InventoryComponent::default_for_player(),
     PlayerInventoryState,
+    PlayerIdComponent,
 )]
 pub struct Player;
+
+#[derive(Debug, Default, Component)]
+pub struct PlayerIdComponent(pub Option<PlayerId>);
 
 impl PlayerPlugin {
     const SPAWN_EYE_POSITION: Vec3 =
@@ -69,6 +76,7 @@ impl PlayerPlugin {
                 &mut PhysicalTranslation,
                 &mut PreviousPhysicalTranslation,
                 &mut InventoryComponent,
+                &mut PlayerIdComponent,
             ),
             With<Player>,
         >,
@@ -94,6 +102,7 @@ impl PlayerPlugin {
         player.1.0 = welcome.spawn;
         player.2.0 = welcome.spawn;
         *player.3.as_deref_mut() = welcome.inventory.clone();
+        player.4.0 = Some(welcome.player_id);
     }
 }
 
