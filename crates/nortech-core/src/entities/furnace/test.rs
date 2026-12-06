@@ -22,6 +22,22 @@ fn registries() -> Registries {
     for name in ["iron_ore", "iron_ingot", "furnace", "dirt"] {
         items.insert(ItemDef::default_item_def(name, "")).ok().unwrap();
     }
+    items
+        .insert(ItemDef {
+            fuel: Some(16000.try_into().unwrap()),
+            ..ItemDef::default_item_def("coal", "")
+        })
+        .ok()
+        .unwrap();
+
+    items
+        .insert(ItemDef {
+            fuel: Some(10.try_into().unwrap()),
+            ..ItemDef::default_item_def("small_coal", "")
+        })
+        .ok()
+        .unwrap();
+
     let id = |name| items.get_id(name).unwrap();
 
     let mut recipes = RecipeRegistry::new();
@@ -91,6 +107,7 @@ fn smelts_ore_into_ingot_in_processing_time_ticks() {
     let r = registries();
     let mut furnace = FurnaceEntity::default();
     put(&mut furnace, &r, FurnaceSlot::Input, stack(&r, "iron_ore", 2));
+    put(&mut furnace, &r, FurnaceSlot::Fuel, stack(&r, "coal", 2));
 
     tick(&mut furnace, &r, ORE_TIME - 1);
     assert_eq!(contents(&furnace, FurnaceSlot::Output), None);
@@ -122,6 +139,7 @@ fn blocked_output_keeps_the_result_instead_of_destroying_it() {
     let r = registries();
     let mut furnace = FurnaceEntity::default();
     put(&mut furnace, &r, FurnaceSlot::Input, stack(&r, "iron_ore", 3));
+    put(&mut furnace, &r, FurnaceSlot::Fuel, stack(&r, "coal", 1));
     put(&mut furnace, &r, FurnaceSlot::Output, stack(&r, "dirt", 1));
 
     tick(&mut furnace, &r, ORE_TIME * 10);
@@ -142,6 +160,7 @@ fn changing_input_mid_smelt_does_not_change_the_recipe() {
     let r = registries();
     let mut furnace = FurnaceEntity::default();
     put(&mut furnace, &r, FurnaceSlot::Input, stack(&r, "iron_ore", 1));
+    put(&mut furnace, &r, FurnaceSlot::Fuel, stack(&r, "coal", 32));
     tick(&mut furnace, &r, 2);
 
     // Would match the furnace recipe if it were allowed to switch.
@@ -158,6 +177,7 @@ fn non_matching_item_put_in_mid_smelt_is_not_smelted() {
     let r = registries();
     let mut furnace = FurnaceEntity::default();
     put(&mut furnace, &r, FurnaceSlot::Input, stack(&r, "iron_ore", 1));
+    put(&mut furnace, &r, FurnaceSlot::Fuel, stack(&r, "coal", 1));
     tick(&mut furnace, &r, 2);
 
     put(&mut furnace, &r, FurnaceSlot::Input, stack(&r, "dirt", 5));
