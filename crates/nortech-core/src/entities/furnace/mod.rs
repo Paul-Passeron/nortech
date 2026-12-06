@@ -3,11 +3,14 @@ use serde::{Deserialize, Serialize};
 use super::BlockCtx;
 use crate::{
     entities::{BlockEntity, BlockEntityType},
-    items::{Inventory, ItemMetadata, ItemStack, ItemType, SlotRule},
+    items::{
+        ExtractResponse, Inventory, ItemMetadata, ItemStack, ItemType, SlotRule,
+    },
     menu::{MenuElement, MenuView, ProgressKind},
     player::PlayerId,
     registry::{
         Registries,
+        items::ItemRegistry,
         recipes::{Recipe, RecipeId, smelting::SmeltingRecipe},
     },
 };
@@ -15,7 +18,7 @@ use crate::{
 #[cfg(test)]
 mod test;
 
-const INVENTORY_SIZE: usize = 2;
+const INVENTORY_SIZE: usize = 3;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FurnaceEntity {
@@ -23,6 +26,7 @@ pub struct FurnaceEntity {
     progress: u16,
 
     current_recipe: Option<RecipeId>,
+    burn_time_left: u32,
 }
 
 impl Default for FurnaceEntity {
@@ -31,7 +35,12 @@ impl Default for FurnaceEntity {
             FurnaceSlot::Output.index(),
             SlotRule::CannotInsertByClick,
         );
-        Self { inventory, progress: Default::default(), current_recipe: None }
+        Self {
+            inventory,
+            progress: Default::default(),
+            current_recipe: None,
+            burn_time_left: 0,
+        }
     }
 }
 
@@ -40,6 +49,7 @@ pub struct Furnace;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum FurnaceSlot {
     Input,
+    Fuel,
     Output,
 }
 
@@ -54,6 +64,15 @@ impl BlockEntity for FurnaceEntity {
 
         let recipe = Self::smelting_recipe(registries, recipe_id)
             .expect("a furnace that is smelting always has a valid recipe");
+
+        if !self.try_fuel(&registries.items) {
+            return;
+        }
+        if self.burn_time_left == 0 {
+            return;
+        }
+
+        self.burn_time_left = self.burn_time_left.saturating_sub(1);
 
         self.progress = (self.progress + 1).min(recipe.processing_time);
         if self.progress < recipe.processing_time {
@@ -78,23 +97,33 @@ impl BlockEntity for FurnaceEntity {
         let max_progress = self.max_progress(ctx.registries).unwrap_or(1);
         Some(MenuView {
             title: "Furnace".into(),
-            elements: vec![MenuElement::Row(vec![
-                MenuElement::Slots {
-                    colums: 1,
-                    first: FurnaceSlot::Input.index() as u16,
-                    stacks: vec![self.input().cloned()],
-                },
-                MenuElement::Progress {
-                    value: self.progress,
-                    max: max_progress,
-                    kind: ProgressKind::Arrow,
-                },
-                MenuElement::Slots {
-                    colums: 1,
-                    first: FurnaceSlot::Output.index() as u16,
-                    stacks: vec![self.output().cloned()],
-                },
-            ])],
+            elements: vec![
+                MenuElement::Row(vec![
+                    MenuElement::Slots {
+                        colums: 1,
+                        first: FurnaceSlot::Input.index() as u16,
+                        stacks: vec![self.input().cloned()],
+                    },
+                    MenuElement::Progress {
+                        value: self.progress,
+                        max: max_progress,
+                        kind: ProgressKind::Arrow,
+                    },
+                    MenuElement::Slots {
+                        colums: 1,
+                        first: FurnaceSlot::Output.index() as u16,
+                        stacks: vec![self.output().cloned()],
+                    },
+                ]),
+                MenuElement::Row(vec![
+                    MenuElement::Slots {
+                        colums: 1,
+                        first: FurnaceSlot::Fuel.index() as u16,
+                        stacks: vec![self.fuel().cloned()],
+                    },
+                    // TODO: add padding
+                ]),
+            ],
         })
     }
 
@@ -110,8 +139,9 @@ impl BlockEntity for FurnaceEntity {
 impl FurnaceSlot {
     fn index(self) -> usize {
         match self {
-            FurnaceSlot::Input => 0,
-            FurnaceSlot::Output => 1,
+            Self::Input => 0,
+            Self::Fuel => 1,
+            Self::Output => 2,
         }
     }
 }
@@ -119,6 +149,10 @@ impl FurnaceSlot {
 impl FurnaceEntity {
     fn input(&self) -> Option<&ItemStack> {
         self.get_stack(FurnaceSlot::Input)
+    }
+
+    fn fuel(&self) -> Option<&ItemStack> {
+        self.get_stack(FurnaceSlot::Fuel)
     }
 
     fn output(&self) -> Option<&ItemStack> {
@@ -135,12 +169,41 @@ impl FurnaceEntity {
         };
         let recipe = Self::smelting_recipe(registries, recipe_id)
             .expect("matched recipe ids come from the registry");
-
+        if !self.try_fuel(&registries.items) {
+            return;
+        }
         let _ = self
             .inventory
             .extract(FurnaceSlot::Input.index(), recipe.input.1.get());
         self.current_recipe = Some(recipe_id);
         self.progress = 1;
+    }
+
+    fn try_fuel(&mut self, registry: &ItemRegistry) -> bool {
+        if self.burn_time_left > 0 {
+            return true;
+        }
+
+        let Some(fuel) = self.get_stack(FurnaceSlot::Fuel) else {
+            return false;
+        };
+
+        let Some(fuel_def) = registry.get_from_id(fuel.id()) else {
+            return false;
+        };
+        let Some(burn_time_left) = fuel_def.fuel else {
+            return false;
+        };
+
+        let Ok(ExtractResponse { removed: Some(_consumed) }) =
+            self.inventory.extract(FurnaceSlot::Fuel.index(), 1)
+        else {
+            return false;
+        };
+
+        self.burn_time_left = burn_time_left.get();
+
+        true
     }
 
     fn try_output(

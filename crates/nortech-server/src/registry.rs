@@ -108,6 +108,7 @@ pub fn get_linked_registries(
             default_stack_size: item.default_stack_size,
             block,
             texture: item.texture.clone(),
+            fuel: item.fuel,
         };
 
         item_reg
