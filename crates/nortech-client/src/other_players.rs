@@ -14,7 +14,7 @@ use crate::{
 
 /// Represents another player connected to the server
 #[derive(Debug, Component)]
-#[require(PlayerIdComponent, Snapshots, Transform)]
+#[require(Snapshots, Transform)]
 pub struct OtherPlayer {
     id: PlayerId,
     name: String,

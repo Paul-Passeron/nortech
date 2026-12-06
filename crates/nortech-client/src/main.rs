@@ -13,7 +13,7 @@ use crate::{
     render::{
         chunk::ChunkRenderPlugin, crosshair::CrosshairPlugin,
         items::ItemTexturesPlugin, lighting::LightingPlugin,
-        textures::BlockTexturesPlugin,
+        players::PlayerRenderPlugin, textures::BlockTexturesPlugin,
     },
     sets::ClientSetsPlugin,
     ui::UiPlugin,
@@ -81,7 +81,7 @@ fn main() {
             ItemTexturesPlugin,
             MenuPlugin,
             UiPlugin,
-            OtherPlayersPlugin,
+            (OtherPlayersPlugin, PlayerRenderPlugin),
         ))
         .run();
 }
