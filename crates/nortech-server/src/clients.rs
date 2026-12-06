@@ -4,8 +4,8 @@ use glam::Vec3;
 use nortech_core::{
     ChunkPos,
     items::{Inventory, ItemStack},
-    player::{PlayerId, default_player_inventory},
-    protocol::{ClientMsg, ServerMsg, transport::Connection},
+    player::{PlayerId, PlayerPosition, default_player_inventory},
+    protocol::{ClientMsg, PlayerInfo, ServerMsg, transport::Connection},
 };
 
 use crate::{Server, streaming::WantedChunks};
@@ -156,6 +156,26 @@ impl Server {
             cs.wanted_chunks = None;
             self.wanted_chunks_changed = true;
         }
+    }
+
+    pub fn player_info_of(&self, player: PlayerId) -> PlayerInfo {
+        let state = self.player_state(player);
+        PlayerInfo {
+            id: player,
+            name: state.name.clone(),
+            position: PlayerPosition {
+                position: state.pos,
+                yaw: state.yaw,
+                pitch: state.pitch,
+            },
+        }
+    }
+
+    pub fn player_infos_for(&self, receiver: PlayerId) -> Vec<PlayerInfo> {
+        self.players()
+            .filter(|&player| player != receiver)
+            .map(|player| self.player_info_of(player))
+            .collect()
     }
 }
 

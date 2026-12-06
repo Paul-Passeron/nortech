@@ -8,8 +8,8 @@ use nortech_core::{
         BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg,
         EditResultMsg, HeldSyncMsg, HelloMsg, InventorySyncMsg,
         InventoryUpdateAction, InventoryUpdateMsg, MenuClosedMsg,
-        MenuUpdateMsg, PlayerConnectedMsg, PlayerMovedMsg, ServerMsg,
-        WelcomeMsg,
+        MenuUpdateMsg, PlayerConnectedMsg, PlayerDisconnectedMsg,
+        PlayerMovedMsg, ServerMsg, WelcomeMsg,
         channel::channel_pair,
         network::NetworkConnection,
         transport::{Connection, ConnectionError},
@@ -254,6 +254,9 @@ fn handle_server_message(
         ServerMsg::PlayerMoved(player_moved) => {
             handle_player_moved(player, movements, player_moved);
         }
+        ServerMsg::PlayerDisconnected(player_disconnected) => {
+            handle_player_disconnected(player_disconnected, &logger)
+        }
     }
 }
 
@@ -460,4 +463,13 @@ fn handle_player_moved(
     });
     player.0.0 = new_position.position;
     player.1.0 = new_position.position + previous_delta;
+}
+
+fn handle_player_disconnected(
+    player_disconnected: PlayerDisconnectedMsg,
+    logger: &Logger,
+) {
+    logger.warn(format!(
+        "TODO: handle_player_disconnected: {player_disconnected:?}"
+    ));
 }

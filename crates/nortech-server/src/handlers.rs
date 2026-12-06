@@ -31,6 +31,7 @@ impl Server {
                 spawn,
                 registries: self.registries.clone(),
                 inventory: player_state.inventory.clone(),
+                players: self.player_infos_for(player_id),
             },
         );
         self.send(
