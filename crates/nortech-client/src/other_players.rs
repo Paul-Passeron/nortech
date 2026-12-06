@@ -20,6 +20,12 @@ pub struct OtherPlayer {
     name: String,
 }
 
+impl OtherPlayer {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+}
+
 #[derive(Debug, Default, Resource)]
 pub struct OtherPlayers(HashMap<PlayerId, Entity>);
 
