@@ -32,6 +32,9 @@ pub struct RawItemDef {
     pub block: Option<String>,
 
     pub texture: String,
+
+    #[serde(default)]
+    pub fuel: Option<NonZeroU32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -40,6 +43,7 @@ pub struct ItemDef {
     pub default_stack_size: NonZeroU32,
     pub block: Option<BlockId>,
     pub texture: String,
+    pub fuel: Option<NonZeroU32>,
 }
 
 impl RegistryId for ItemId {
