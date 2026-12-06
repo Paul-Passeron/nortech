@@ -436,6 +436,7 @@ impl ItemDef {
             default_stack_size: DEFAULT_DEFAULT_STACK_SIZE,
             texture: texture.into(),
             block: None,
+            fuel: None,
         }
     }
 
