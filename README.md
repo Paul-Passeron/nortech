@@ -9,11 +9,12 @@ This is a mirror of https://codeberg.org/norezap/nortech
 
 The game is a work-in-progress and still in very early stages !
 
-![In-game screenshot](readme_assets/in-game.png)
+![In-game screenshot](readme_assets/in-game-multiplayer.png)
 
 It has some features though:
 - Chunk meshing only faces not touching a solid block
-- Client / Server architecture, allowing tcp-networking based multiplayer (!!!)
+- Client / Server architecture
+- TCP networking multiplayer with other players appearing as red boxes with nametags
 - Uses Bevy's PBR rendering
 - AABB collisions
 - Fly and walk + jump player movement modes
