@@ -5,10 +5,13 @@ use nortech_core::{
     ChunkPos,
     items::{Inventory, ItemStack},
     player::{PlayerId, PlayerPosition, default_player_inventory},
-    protocol::{ClientMsg, PlayerInfo, ServerMsg, transport::Connection},
+    protocol::{
+        ClientMsg, PlayerDisconnectedMsg, PlayerInfo, ServerMsg,
+        transport::Connection,
+    },
 };
 
-use crate::{Server, streaming::WantedChunks};
+use crate::{Server, Target, streaming::WantedChunks};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ClientId(pub u32);
@@ -149,6 +152,10 @@ impl Server {
         self.connections.remove(&client);
         if let Some(player) = self.player_of_client(client) {
             self.close_menus_of(player);
+            self.send(
+                Target::AllExcept(client),
+                PlayerDisconnectedMsg { player },
+            );
         }
         if let Some(cs) = self.clients.get_mut(&client) {
             println!("Disconnecting client {client:?}");
