@@ -53,6 +53,8 @@ fn main() {
     };
 
     let server_addr = config.addr;
+    let player_name =
+        config.player_name.unwrap_or_else(|| "PaulPPP".to_owned());
 
     App::new()
         .insert_resource(WorldRes::default())
@@ -62,7 +64,7 @@ fn main() {
             DefaultPlugins,
             FpsOverlayPlugin::default(),
             ClientSetsPlugin,
-            NetPlugin { server_addr },
+            NetPlugin { server_addr, player_name },
             PlayerPlugin,
             ChunkRenderPlugin,
             CrosshairPlugin,

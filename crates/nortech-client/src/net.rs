@@ -29,11 +29,15 @@ use crate::{
 };
 
 pub struct NetPlugin {
+    pub player_name: String,
     pub server_addr: Option<String>,
 }
 
 #[derive(Resource)]
 struct ServerAddr(Option<String>);
+
+#[derive(Resource)]
+struct PlayerName(String);
 
 type BoxedConnection = Box<dyn Connection<ClientMsg, ServerMsg>>;
 
@@ -59,6 +63,7 @@ impl ClientConnectionRes {
 impl NetPlugin {
     fn connect(
         mut commands: Commands,
+        player_name: Res<PlayerName>,
         addr: Res<ServerAddr>,
         logger: Res<Logger>,
     ) {
@@ -72,7 +77,7 @@ impl NetPlugin {
             let (for_client, handle) = Self::start_integrated_server();
             (Box::new(for_client), Some(handle))
         };
-        conn.send(HelloMsg { name: "PaulPPP".into() }.into())
+        conn.send(HelloMsg { name: player_name.0.clone() }.into())
             .expect("server just accepted the connection");
         commands.insert_resource(ClientConnectionRes(SyncCell::new(conn)));
     }
@@ -340,6 +345,7 @@ fn handle_welcome(commands: &mut Commands, welcome: WelcomeMsg) {
 impl Plugin for NetPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(ServerAddr(self.server_addr.clone()));
+        app.insert_resource(PlayerName(self.player_name.clone()));
         app.add_systems(Startup, Self::connect);
         app.add_systems(
             Update,
