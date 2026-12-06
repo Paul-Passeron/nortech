@@ -51,17 +51,17 @@ pub struct PlayerPosition {
 
 pub fn default_player_inventory(registry: &ItemRegistry) -> Inventory {
     let mut this = Inventory::new(INVENTORY_CAPACITY as usize);
-    let greeter = registry.get_id("greeter").unwrap();
+    let coal = registry.get_id("coal").unwrap();
     let _ = this
         .insert(
             registry,
             0,
             ItemStack {
                 item: ItemType {
-                    id: greeter,
+                    id: coal,
                     metadata: ItemMetadata { stack_size_override: None },
                 },
-                count: 32.try_into().unwrap(),
+                count: 64.try_into().unwrap(),
             },
         )
         .ok()
