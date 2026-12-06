@@ -7,7 +7,7 @@ use nortech_core::{
     protocol::{
         BreakBlockMsg, ClientMsg, CloseMenuMsg, HeldSyncMsg, HelloMsg,
         InventoryClickMsg, InventorySyncMsg, MenuClickMsg, OpenMenuMsg,
-        PlaceBlockMsg, PlayerMoveMsg, UseBlockMsg, WelcomeMsg,
+        PlaceBlockMsg, PlayerMoveMsg, PlayerMovedMsg, UseBlockMsg, WelcomeMsg,
         transport::ConnectionError,
     },
 };
@@ -49,6 +49,20 @@ impl Server {
         state.pos = player_move.pos;
         state.pitch = player_move.pitch;
         state.yaw = player_move.yaw;
+
+        let ceiled = state.pos.ceil().as_ivec3();
+        let player_chunk = BlockPos::new(ceiled.x, ceiled.y, ceiled.z).chunk();
+
+        self.send(
+            Target::HasChunk(player_chunk),
+            PlayerMovedMsg {
+                player: id,
+                id: player_move.id,
+                translation: player_move.pos,
+                yaw: player_move.yaw,
+                pitch: player_move.pitch,
+            },
+        );
     }
 
     pub fn check_break_place(

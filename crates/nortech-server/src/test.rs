@@ -8,8 +8,8 @@ use nortech_core::{
     player::INVENTORY_CAPACITY,
     protocol::{
         BlockChangedMsg, BreakBlockMsg, CloseMenuMsg, EditId, EditResultMsg,
-        HelloMsg, InventoryClickMsg, PlaceBlockMsg, PlayerMoveMsg, UseBlockMsg,
-        transport::ConnectionError,
+        HelloMsg, InventoryClickMsg, PlaceBlockMsg, PlayerMoveId,
+        PlayerMoveMsg, UseBlockMsg, transport::ConnectionError,
     },
     registry::blocks::BlockDef,
 };
@@ -47,6 +47,7 @@ fn moving_away_unloads_sent_chunks() {
     assert!(!first.is_empty());
 
     let far = PlayerMoveMsg {
+        id: PlayerMoveId::default(),
         pos: Vec3::new(10_000.0, 0.0, 0.0),
         yaw: 0.0,
         pitch: 0.0,

@@ -3,11 +3,13 @@ use std::{net::TcpStream, thread::JoinHandle};
 use bevy::{platform::cell::SyncCell, prelude::*};
 use nortech_core::{
     items::{ExtractResponse, InsertResponse, Inventory},
+    player::{PlayerId, PlayerPosition},
     protocol::{
         BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg,
         EditResultMsg, HeldSyncMsg, HelloMsg, InventorySyncMsg,
         InventoryUpdateAction, InventoryUpdateMsg, MenuClosedMsg,
-        MenuUpdateMsg, ServerMsg, WelcomeMsg,
+        MenuUpdateMsg, PlayerConnectedMsg, PlayerMovedMsg, ServerMsg,
+        WelcomeMsg,
         channel::channel_pair,
         network::NetworkConnection,
         transport::{Connection, ConnectionError},
@@ -20,19 +22,30 @@ use crate::{
     Welcomed,
     logging::Logger,
     menus::view::ServerMenu,
-    player::{Player, inventory::InventoryComponent},
+    player::{
+        Player, PlayerIdComponent,
+        inventory::InventoryComponent,
+        movement::{PhysicalTranslation, PreviousPhysicalTranslation},
+    },
     registry::ItemRegistryRes,
     sets::ClientSet,
     ui::held::HeldStack,
-    world::{WorldRes, prediction::PendingEdits},
+    world::{
+        WorldRes,
+        prediction::{edits::PendingEdits, movement::PendingMovements},
+    },
 };
 
 pub struct NetPlugin {
+    pub player_name: String,
     pub server_addr: Option<String>,
 }
 
 #[derive(Resource)]
 struct ServerAddr(Option<String>);
+
+#[derive(Resource)]
+struct PlayerName(String);
 
 type BoxedConnection = Box<dyn Connection<ClientMsg, ServerMsg>>;
 
@@ -58,6 +71,7 @@ impl ClientConnectionRes {
 impl NetPlugin {
     fn connect(
         mut commands: Commands,
+        player_name: Res<PlayerName>,
         addr: Res<ServerAddr>,
         logger: Res<Logger>,
     ) {
@@ -71,7 +85,7 @@ impl NetPlugin {
             let (for_client, handle) = Self::start_integrated_server();
             (Box::new(for_client), Some(handle))
         };
-        conn.send(HelloMsg { name: "PaulPPP".into() }.into())
+        conn.send(HelloMsg { name: player_name.0.clone() }.into())
             .expect("server just accepted the connection");
         commands.insert_resource(ClientConnectionRes(SyncCell::new(conn)));
     }
@@ -101,110 +115,152 @@ impl NetPlugin {
         registry: Res<ItemRegistryRes>,
         logger: Res<Logger>,
         mut server_menu: Option<ResMut<ServerMenu>>,
+        mut movements: ResMut<PendingMovements>,
+        mut player: Single<
+            (
+                &mut PhysicalTranslation,
+                &mut PreviousPhysicalTranslation,
+                &PlayerIdComponent,
+            ),
+            With<Player>,
+        >,
     ) {
         let conn = conn.0.get();
         let mut new_menu: Option<Option<ServerMenu>> = None;
         loop {
             match conn.try_recv() {
                 Ok(Some(msg)) => {
-                    logger
-                        .info(format!("received message from server: {msg:?}"));
-                    match msg {
-                        ServerMsg::Welcome(welcome) => {
-                            handle_welcome(&mut commands, welcome);
-                        }
-                        ServerMsg::ChunkData(chunk_data) => {
-                            handle_chunk_data(&mut world, &edits, chunk_data);
-                        }
-                        ServerMsg::ChunkUnload(chunk_unload) => {
-                            handle_chunk_unload(&mut world, chunk_unload);
-                        }
-                        ServerMsg::BlockChanged(block_changed) => {
-                            handle_block_changed(
-                                &mut world,
-                                &edits,
-                                block_changed,
-                            );
-                        }
-                        ServerMsg::EditResult(edit_result) => {
-                            handle_edit_result(
-                                &mut world,
-                                &mut edits,
-                                edit_result,
-                                &logger,
-                            );
-                        }
-                        ServerMsg::InventoryUpdate(update) => {
-                            handle_inventory_update(
-                                &mut inventory,
-                                &registry,
-                                update,
-                                &logger,
-                            );
-                        }
-                        ServerMsg::InventorySync(sync) => {
-                            handle_inventory_sync(
-                                &mut inventory,
-                                sync,
-                                &logger,
-                            );
-                        }
-                        ServerMsg::OpenMenu(open_menu) => {
-                            new_menu = Some(Some(ServerMenu {
-                                id: open_menu.menu,
-                                view: open_menu.view,
-                            }));
-                        }
-                        ServerMsg::MenuUpdate(menu_update) => {
-                            let menu = match &mut new_menu {
-                                Some(menu) => menu.as_mut(),
-                                None => server_menu.as_deref_mut(),
-                            };
-                            if let Err(e) =
-                                handle_menu_update(menu, menu_update)
-                            {
-                                logger.info(e);
-                            }
-                        }
-                        ServerMsg::MenuClosed(menu_closed) => {
-                            let menu = match &new_menu {
-                                Some(menu) => menu.as_ref(),
-                                None => server_menu.as_deref(),
-                            };
-                            match handle_menu_closed(menu, menu_closed) {
-                                Ok(()) => new_menu = Some(None),
-                                Err(e) => logger.info(e),
-                            }
-                        }
-                        ServerMsg::HeldSync(held_sync) => {
-                            handle_held_sync(&mut commands, held_sync);
-                        }
-                    }
+                    handle_server_message(
+                        &mut commands,
+                        &mut world,
+                        &mut edits,
+                        &mut inventory,
+                        &registry,
+                        &logger,
+                        &mut server_menu,
+                        &mut new_menu,
+                        &mut movements,
+                        &mut player,
+                        msg,
+                    );
                 }
                 Ok(None) => break,
-                Err(error) => match error {
-                    ConnectionError::Disconnected => {
-                        logger.info("Server disconnected !".to_owned());
+                Err(error) => {
+                    if !handle_error(&logger, error) {
                         break;
                     }
-                    ConnectionError::Io(error) => logger.error(format!(
-                        "Io error while receiving from server {error}"
-                    )),
-                    ConnectionError::Serialize(error_kind)
-                    | ConnectionError::Deserialize(error_kind) => {
-                        logger.error(format!(
-                            "Serde error while receiving from server {error_kind}"
-                        ));
-                    }
-                },
+                }
             }
         }
 
-        match new_menu {
-            Some(Some(menu)) => commands.insert_resource(menu),
-            Some(None) => commands.remove_resource::<ServerMenu>(),
-            None => {}
+        if let Some(new_menu) = new_menu {
+            update_menu(commands, new_menu);
         }
+    }
+}
+
+fn handle_error(logger: &Res<'_, Logger>, error: ConnectionError) -> bool {
+    match error {
+        ConnectionError::Disconnected => {
+            logger.info("Server disconnected !".to_owned());
+            return false;
+        }
+        ConnectionError::Io(error) => logger
+            .error(format!("Io error while receiving from server {error}")),
+        ConnectionError::Serialize(error_kind)
+        | ConnectionError::Deserialize(error_kind) => {
+            logger.error(format!(
+                "Serde error while receiving from server {error_kind}"
+            ));
+        }
+    }
+    true
+}
+
+fn handle_server_message(
+    commands: &mut Commands,
+    world: &mut ResMut<WorldRes>,
+    edits: &mut ResMut<PendingEdits>,
+    inventory: &mut Single<&mut InventoryComponent, With<Player>>,
+    registry: &Res<ItemRegistryRes>,
+    logger: &Res<Logger>,
+    server_menu: &mut Option<ResMut<ServerMenu>>,
+    new_menu: &mut Option<Option<ServerMenu>>,
+    movements: &mut ResMut<PendingMovements>,
+    player: &mut Single<
+        (
+            &mut PhysicalTranslation,
+            &mut PreviousPhysicalTranslation,
+            &PlayerIdComponent,
+        ),
+        With<Player>,
+    >,
+    msg: ServerMsg,
+) {
+    logger.info(format!("received message from server: {msg:?}"));
+    match msg {
+        ServerMsg::Welcome(welcome) => {
+            handle_welcome(commands, welcome);
+        }
+        ServerMsg::ChunkData(chunk_data) => {
+            handle_chunk_data(world, &*edits, chunk_data);
+        }
+        ServerMsg::ChunkUnload(chunk_unload) => {
+            handle_chunk_unload(world, chunk_unload);
+        }
+        ServerMsg::BlockChanged(block_changed) => {
+            handle_block_changed(world, &*edits, block_changed);
+        }
+        ServerMsg::EditResult(edit_result) => {
+            handle_edit_result(world, edits, edit_result, logger);
+        }
+        ServerMsg::InventoryUpdate(update) => {
+            handle_inventory_update(inventory, registry, update, logger);
+        }
+        ServerMsg::InventorySync(sync) => {
+            handle_inventory_sync(inventory, sync, logger);
+        }
+        ServerMsg::OpenMenu(open_menu) => {
+            *new_menu = Some(Some(ServerMenu {
+                id: open_menu.menu,
+                view: open_menu.view,
+            }));
+        }
+        ServerMsg::MenuUpdate(menu_update) => {
+            let menu = match new_menu {
+                Some(menu) => menu.as_mut(),
+                None => server_menu.as_deref_mut(),
+            };
+            if let Err(e) = handle_menu_update(menu, menu_update) {
+                logger.info(e);
+            }
+        }
+        ServerMsg::MenuClosed(menu_closed) => {
+            let menu = match &*new_menu {
+                Some(menu) => menu.as_ref(),
+                None => server_menu.as_deref(),
+            };
+            match handle_menu_closed(menu, menu_closed) {
+                Ok(()) => *new_menu = Some(None),
+                Err(e) => logger.info(e),
+            }
+        }
+        ServerMsg::HeldSync(held_sync) => {
+            handle_held_sync(commands, held_sync);
+        }
+        ServerMsg::PlayerConnected(player_connected) => {
+            handle_player_connected(player.2.0, player_connected, logger);
+        }
+        ServerMsg::PlayerMoved(player_moved) => {
+            handle_player_moved(player, movements, player_moved);
+        }
+    }
+}
+
+fn update_menu(mut commands: Commands, new_menu: Option<ServerMenu>) {
+    match new_menu {
+        Some(menu) => commands.insert_resource(menu),
+        None => commands.remove_resource::<ServerMenu>(),
     }
 }
 
@@ -317,6 +373,7 @@ fn handle_welcome(commands: &mut Commands, welcome: WelcomeMsg) {
 impl Plugin for NetPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(ServerAddr(self.server_addr.clone()));
+        app.insert_resource(PlayerName(self.player_name.clone()));
         app.add_systems(Startup, Self::connect);
         app.add_systems(
             Update,
@@ -356,4 +413,51 @@ fn handle_menu_closed(
 
 fn handle_held_sync(commands: &mut Commands, held_sync: HeldSyncMsg) {
     commands.insert_resource(HeldStack(held_sync.held));
+}
+
+fn handle_player_connected(
+    _player: Option<PlayerId>,
+    player_connected: PlayerConnectedMsg,
+    logger: &Logger,
+) {
+    logger.warn(format!("TODO: handle_player_connected: {player_connected:?}"));
+}
+
+fn handle_player_moved(
+    player: &mut Single<
+        (
+            &mut PhysicalTranslation,
+            &mut PreviousPhysicalTranslation,
+            &PlayerIdComponent,
+        ),
+        With<Player>,
+    >,
+    movements: &mut ResMut<PendingMovements>,
+    player_move: PlayerMovedMsg,
+) {
+    let Some(player_id) = player.2.0 else {
+        return;
+    };
+    if player_id != player_move.player {
+        // TODO: Update the position / prediction of other players Maybe pending
+        // edits, etc... should be a component on the player rather than a
+        // resource !
+        return;
+    }
+    if let Some(earliest) = movements.earliest()
+        && earliest.is_newer(player_move.id)
+    {
+        return;
+    }
+    movements.flush_out_of_date(player_move.id);
+
+    let previous_delta = player.1.0 - player.0.0;
+
+    let new_position = movements.reapply(PlayerPosition {
+        position: player_move.translation,
+        yaw: player_move.yaw,
+        pitch: player_move.pitch,
+    });
+    player.0.0 = new_position.position;
+    player.1.0 = new_position.position + previous_delta;
 }

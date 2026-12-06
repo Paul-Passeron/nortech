@@ -20,7 +20,7 @@ use crate::{
     },
     registry::{BlockRegistryRes, ItemRegistryRes},
     sets::ClientSet,
-    world::{WorldRes, prediction::PendingEdits},
+    world::{WorldRes, prediction::edits::PendingEdits},
 };
 
 pub struct PlaceBreakBlocksPlugin;

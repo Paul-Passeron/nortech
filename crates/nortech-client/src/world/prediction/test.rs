@@ -1,6 +1,8 @@
-use nortech_core::{Chunk, registry::blocks::BlockRegistry};
+use nortech_core::{
+    BlockId, BlockPos, Chunk, ChunkPos, World, registry::blocks::BlockRegistry,
+};
 
-use super::*;
+use crate::world::prediction::edits::PendingEdits;
 
 fn setup() -> (World, BlockPos, BlockId) {
     let mut world = World::empty();

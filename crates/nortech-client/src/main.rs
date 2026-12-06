@@ -16,7 +16,10 @@ use crate::{
     },
     sets::ClientSetsPlugin,
     ui::UiPlugin,
-    world::{WorldRes, prediction::PendingEdits},
+    world::{
+        WorldRes,
+        prediction::{edits::PendingEdits, movement::PendingMovements},
+    },
 };
 
 mod cli;
@@ -53,16 +56,19 @@ fn main() {
     };
 
     let server_addr = config.addr;
+    let player_name =
+        config.player_name.unwrap_or_else(|| "PaulPPP".to_owned());
 
     App::new()
         .insert_resource(WorldRes::default())
         .init_resource::<PendingEdits>()
+        .init_resource::<PendingMovements>()
         .insert_resource(ClearColor(Color::srgb(0.4, 0.7, 1.0)))
         .add_plugins((
             DefaultPlugins,
             FpsOverlayPlugin::default(),
             ClientSetsPlugin,
-            NetPlugin { server_addr },
+            NetPlugin { server_addr, player_name },
             PlayerPlugin,
             ChunkRenderPlugin,
             CrosshairPlugin,
