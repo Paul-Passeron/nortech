@@ -106,6 +106,15 @@ impl Server {
                     self.send_to_client(msg.clone(), client);
                 }
             }
+            Target::AllExcept(excluded) => {
+                let clients = self.clients().collect::<Vec<_>>();
+                for client in clients {
+                    if client == excluded {
+                        continue;
+                    }
+                    self.send_to_client(msg.clone(), client);
+                }
+            }
         }
     }
 
