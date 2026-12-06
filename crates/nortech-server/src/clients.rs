@@ -2,13 +2,16 @@ use std::collections::HashSet;
 
 use glam::Vec3;
 use nortech_core::{
-    ChunkPos,
+    BlockPos, ChunkPos,
     items::{Inventory, ItemStack},
-    player::{PlayerId, default_player_inventory},
-    protocol::{ClientMsg, ServerMsg, transport::Connection},
+    player::{PlayerId, PlayerPosition, default_player_inventory},
+    protocol::{
+        ClientMsg, PlayerDisconnectedMsg, PlayerInfo, ServerMsg,
+        transport::Connection,
+    },
 };
 
-use crate::{Server, streaming::WantedChunks};
+use crate::{Server, Target, streaming::WantedChunks};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ClientId(pub u32);
@@ -149,6 +152,10 @@ impl Server {
         self.connections.remove(&client);
         if let Some(player) = self.player_of_client(client) {
             self.close_menus_of(player);
+            self.send(
+                Target::AllExcept(client),
+                PlayerDisconnectedMsg { player },
+            );
         }
         if let Some(cs) = self.clients.get_mut(&client) {
             println!("Disconnecting client {client:?}");
@@ -156,6 +163,43 @@ impl Server {
             cs.wanted_chunks = None;
             self.wanted_chunks_changed = true;
         }
+    }
+
+    pub fn player_info_of(&self, player: PlayerId) -> PlayerInfo {
+        let state = self.player_state(player);
+        PlayerInfo {
+            id: player,
+            name: state.name.clone(),
+            position: PlayerPosition {
+                position: state.pos,
+                yaw: state.yaw,
+                pitch: state.pitch,
+            },
+        }
+    }
+
+    pub fn player_infos_for(&self, receiver: PlayerId) -> Vec<PlayerInfo> {
+        self.player_infos_if(|player| player != receiver)
+    }
+
+    pub fn player_infos_if(
+        &self,
+        predicate: impl Fn(PlayerId) -> bool,
+    ) -> Vec<PlayerInfo> {
+        self.players()
+            .filter(|&player| predicate(player))
+            .map(|player| self.player_info_of(player))
+            .collect()
+    }
+
+    fn player_chunk(&self, player: PlayerId) -> ChunkPos {
+        let pos = self.player_state(player).pos;
+        let ceiled = pos.ceil().as_ivec3();
+        BlockPos::new(ceiled.x, ceiled.y, ceiled.z).chunk()
+    }
+
+    pub fn players_in_chunk(&self, chunk: ChunkPos) -> Vec<PlayerInfo> {
+        self.player_infos_if(|player| self.player_chunk(player) == chunk)
     }
 }
 

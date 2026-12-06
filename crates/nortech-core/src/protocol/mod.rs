@@ -84,19 +84,28 @@ messages! {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlayerInfo {
+    pub id: PlayerId,
+    pub name: String,
+    pub position: PlayerPosition,
+}
+
 messages! {
     pub enum ServerMsg {
-        #[derive(PartialEq)]
         Welcome(WelcomeMsg) {
             pub player_id: PlayerId,
             pub spawn: Vec3,
             pub registries: Registries,
             pub inventory: Inventory,
+            pub players: Vec<PlayerInfo>
+
         },
 
         ChunkData(ChunkDataMsg) custom_debug {
             pub pos: ChunkPos,
             pub chunk: Chunk,
+            pub players_in_chunk: Vec<PlayerInfo>,
         },
 
         #[derive(Copy, PartialEq, Eq)]
@@ -165,6 +174,11 @@ messages! {
             pub player: PlayerId,
             pub name: String,
             pub position: PlayerPosition,
+        },
+
+        /// A player just disconnected from the server
+        PlayerDisconnected(PlayerDisconnectedMsg) {
+            pub player: PlayerId,
         },
 
         /// This player moved. This is broadcasted to all players within range,

@@ -7,12 +7,13 @@ use crate::{
     logging::{LoggingLevel, LoggingPlugin},
     menus::MenuPlugin,
     net::NetPlugin,
+    other_players::OtherPlayersPlugin,
     player::PlayerPlugin,
     registry::RegistryPlugin,
     render::{
         chunk::ChunkRenderPlugin, crosshair::CrosshairPlugin,
         items::ItemTexturesPlugin, lighting::LightingPlugin,
-        textures::BlockTexturesPlugin,
+        players::PlayerRenderPlugin, textures::BlockTexturesPlugin,
     },
     sets::ClientSetsPlugin,
     ui::UiPlugin,
@@ -26,6 +27,7 @@ mod cli;
 mod logging;
 mod menus;
 mod net;
+mod other_players;
 mod player;
 mod registry;
 mod render;
@@ -79,6 +81,7 @@ fn main() {
             ItemTexturesPlugin,
             MenuPlugin,
             UiPlugin,
+            (OtherPlayersPlugin, PlayerRenderPlugin),
         ))
         .run();
 }

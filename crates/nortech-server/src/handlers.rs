@@ -7,8 +7,8 @@ use nortech_core::{
     protocol::{
         BreakBlockMsg, ClientMsg, CloseMenuMsg, HeldSyncMsg, HelloMsg,
         InventoryClickMsg, InventorySyncMsg, MenuClickMsg, OpenMenuMsg,
-        PlaceBlockMsg, PlayerMoveMsg, PlayerMovedMsg, UseBlockMsg, WelcomeMsg,
-        transport::ConnectionError,
+        PlaceBlockMsg, PlayerConnectedMsg, PlayerMoveMsg, PlayerMovedMsg,
+        UseBlockMsg, WelcomeMsg, transport::ConnectionError,
     },
 };
 
@@ -19,7 +19,7 @@ use crate::{
 
 impl Server {
     fn handle_hello(&mut self, client: ClientId, hello: HelloMsg) {
-        let player_id = self.add_player(client, hello.name);
+        let player_id = self.add_player(client, hello.name.clone());
         let cs = self.clients.get_mut(&client).unwrap();
         cs.phase = ClientPhase::Playing(player_id);
         let player_state = self.player_state(player_id);
@@ -31,6 +31,19 @@ impl Server {
                 spawn,
                 registries: self.registries.clone(),
                 inventory: player_state.inventory.clone(),
+                players: self.player_infos_for(player_id),
+            },
+        );
+        self.send(
+            Target::AllExcept(client),
+            PlayerConnectedMsg {
+                player: player_id,
+                name: hello.name.clone(),
+                position: nortech_core::player::PlayerPosition {
+                    position: spawn,
+                    yaw: 0.0,
+                    pitch: 0.0,
+                },
             },
         );
     }
@@ -369,12 +382,10 @@ impl Server {
                         }
                         ConnectionError::Io(error) => {
                             eprintln!("Io error: {error:?}");
-                            // TODO: Should we break on all errors ?
                         }
                         ConnectionError::Serialize(error_kind)
                         | ConnectionError::Deserialize(error_kind) => {
                             eprintln!("Serde error: {error_kind:?}");
-                            // TODO: Should we break on all errors ?
                         }
                     },
                 }

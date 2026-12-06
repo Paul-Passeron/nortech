@@ -47,6 +47,7 @@ pub enum Target {
     /// Every client that has the chunk, except one (usually the one that
     /// caused the message, which gets its own answer).
     HasChunkExcept(ChunkPos, ClientId),
+    AllExcept(ClientId),
 }
 
 pub struct Server {

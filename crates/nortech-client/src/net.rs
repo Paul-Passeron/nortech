@@ -3,13 +3,13 @@ use std::{net::TcpStream, thread::JoinHandle};
 use bevy::{platform::cell::SyncCell, prelude::*};
 use nortech_core::{
     items::{ExtractResponse, InsertResponse, Inventory},
-    player::{PlayerId, PlayerPosition},
+    player::PlayerPosition,
     protocol::{
         BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg,
         EditResultMsg, HeldSyncMsg, HelloMsg, InventorySyncMsg,
         InventoryUpdateAction, InventoryUpdateMsg, MenuClosedMsg,
-        MenuUpdateMsg, PlayerConnectedMsg, PlayerMovedMsg, ServerMsg,
-        WelcomeMsg,
+        MenuUpdateMsg, PlayerConnectedMsg, PlayerDisconnectedMsg,
+        PlayerMovedMsg, ServerMsg, WelcomeMsg,
         channel::channel_pair,
         network::NetworkConnection,
         transport::{Connection, ConnectionError},
@@ -22,6 +22,7 @@ use crate::{
     Welcomed,
     logging::Logger,
     menus::view::ServerMenu,
+    other_players::{PlayerAppeared, PlayerLeft, RemotePlayerMoved},
     player::{
         Player, PlayerIdComponent,
         inventory::InventoryComponent,
@@ -106,7 +107,7 @@ impl NetPlugin {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn drain_server_messages(
+    pub(crate) fn drain_server_messages(
         mut commands: Commands,
         mut conn: ResMut<ClientConnectionRes>,
         mut world: ResMut<WorldRes>,
@@ -203,7 +204,7 @@ fn handle_server_message(
             handle_welcome(commands, welcome);
         }
         ServerMsg::ChunkData(chunk_data) => {
-            handle_chunk_data(world, &*edits, chunk_data);
+            handle_chunk_data(commands, world, &*edits, chunk_data);
         }
         ServerMsg::ChunkUnload(chunk_unload) => {
             handle_chunk_unload(world, chunk_unload);
@@ -249,10 +250,13 @@ fn handle_server_message(
             handle_held_sync(commands, held_sync);
         }
         ServerMsg::PlayerConnected(player_connected) => {
-            handle_player_connected(player.2.0, player_connected, logger);
+            handle_player_connected(commands, player_connected);
         }
         ServerMsg::PlayerMoved(player_moved) => {
-            handle_player_moved(player, movements, player_moved);
+            handle_player_moved(commands, player, movements, player_moved);
+        }
+        ServerMsg::PlayerDisconnected(player_disconnected) => {
+            handle_player_disconnected(commands, player_disconnected);
         }
     }
 }
@@ -343,11 +347,15 @@ fn handle_chunk_unload(
 }
 
 fn handle_chunk_data(
+    commands: &mut Commands,
     world: &mut WorldRes,
     edits: &PendingEdits,
     chunk_data: ChunkDataMsg,
 ) {
     let pos = chunk_data.pos;
+    for info in chunk_data.players_in_chunk {
+        commands.write_message(PlayerAppeared::from(info));
+    }
     // Replacing a loaded chunk can turn blocks into air, uncovering faces of
     // neighbours without a mesh: treat it like an edit.
     let was_loaded = world.world.is_loaded(pos);
@@ -362,6 +370,9 @@ fn handle_chunk_data(
 }
 
 fn handle_welcome(commands: &mut Commands, welcome: WelcomeMsg) {
+    for info in welcome.players {
+        commands.write_message(PlayerAppeared::from(info));
+    }
     commands.trigger(Welcomed {
         player_id: welcome.player_id,
         spawn: welcome.spawn,
@@ -416,14 +427,18 @@ fn handle_held_sync(commands: &mut Commands, held_sync: HeldSyncMsg) {
 }
 
 fn handle_player_connected(
-    _player: Option<PlayerId>,
+    commands: &mut Commands,
     player_connected: PlayerConnectedMsg,
-    logger: &Logger,
 ) {
-    logger.warn(format!("TODO: handle_player_connected: {player_connected:?}"));
+    commands.write_message(PlayerAppeared {
+        id: player_connected.player,
+        name: player_connected.name,
+        pos: player_connected.position.position,
+    });
 }
 
 fn handle_player_moved(
+    commands: &mut Commands,
     player: &mut Single<
         (
             &mut PhysicalTranslation,
@@ -439,9 +454,10 @@ fn handle_player_moved(
         return;
     };
     if player_id != player_move.player {
-        // TODO: Update the position / prediction of other players Maybe pending
-        // edits, etc... should be a component on the player rather than a
-        // resource !
+        commands.write_message(RemotePlayerMoved {
+            id: player_move.player,
+            pos: player_move.translation,
+        });
         return;
     }
     if let Some(earliest) = movements.earliest()
@@ -460,4 +476,11 @@ fn handle_player_moved(
     });
     player.0.0 = new_position.position;
     player.1.0 = new_position.position + previous_delta;
+}
+
+fn handle_player_disconnected(
+    commands: &mut Commands,
+    player_disconnected: PlayerDisconnectedMsg,
+) {
+    commands.write_message(PlayerLeft { id: player_disconnected.player });
 }
