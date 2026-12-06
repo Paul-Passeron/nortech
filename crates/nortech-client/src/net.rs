@@ -25,7 +25,7 @@ use crate::{
     registry::ItemRegistryRes,
     sets::ClientSet,
     ui::held::HeldStack,
-    world::{WorldRes, prediction::PendingEdits},
+    world::{WorldRes, prediction::edits::PendingEdits},
 };
 
 pub struct NetPlugin {

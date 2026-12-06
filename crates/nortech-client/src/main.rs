@@ -16,7 +16,7 @@ use crate::{
     },
     sets::ClientSetsPlugin,
     ui::UiPlugin,
-    world::{WorldRes, prediction::PendingEdits},
+    world::{WorldRes, prediction::edits::PendingEdits},
 };
 
 mod cli;
