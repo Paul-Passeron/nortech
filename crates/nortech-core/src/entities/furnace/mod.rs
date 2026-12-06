@@ -1,3 +1,5 @@
+use serde::{Deserialize, Serialize};
+
 use super::BlockCtx;
 use crate::{
     entities::{BlockEntity, BlockEntityType},
@@ -15,7 +17,7 @@ mod test;
 
 const INVENTORY_SIZE: usize = 2;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FurnaceEntity {
     inventory: Inventory,
     progress: u16,
@@ -65,8 +67,7 @@ impl BlockEntity for FurnaceEntity {
     }
 
     fn save(&self) -> Vec<u8> {
-        // TODO: not used yet
-        vec![]
+        bincode::serialize(self).unwrap()
     }
 
     fn on_use(
@@ -209,9 +210,10 @@ impl BlockEntityType for Furnace {
 
     fn load(
         &self,
-        _bytes: &[u8],
+        bytes: &[u8],
     ) -> Result<Box<dyn BlockEntity>, Box<dyn std::error::Error>> {
-        // TODO: load from serialized bytes
-        Ok(Box::new(FurnaceEntity::default()))
+        bincode::deserialize::<'_, FurnaceEntity>(bytes)
+            .map(|val| Box::new(val) as _)
+            .map_err(|val| Box::new(val) as _)
     }
 }
