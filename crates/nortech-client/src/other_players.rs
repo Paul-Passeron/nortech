@@ -16,6 +16,7 @@ use crate::{
 #[derive(Debug, Component)]
 #[require(Snapshots, Transform)]
 pub struct OtherPlayer {
+    #[allow(unused)]
     id: PlayerId,
     name: String,
 }
