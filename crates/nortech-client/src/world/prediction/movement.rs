@@ -48,7 +48,7 @@ impl PendingMovements {
         loop {
             if self
                 .pending
-                .pop_front_if(|mvt| latest_answer.is_newer(mvt.id))
+                .pop_front_if(|mvt| latest_answer.is_newer_or_same(mvt.id))
                 .is_none()
             {
                 break;

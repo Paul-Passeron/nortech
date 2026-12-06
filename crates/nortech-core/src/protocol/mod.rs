@@ -205,6 +205,10 @@ impl PlayerMoveId {
         self.0.wrapping_sub(than.0).cast_signed() > 0
     }
 
+    pub fn is_newer_or_same(self, than: Self) -> bool {
+        self == than || self.is_newer(than)
+    }
+
     #[must_use]
     pub const fn next(self) -> Self {
         Self(self.0.wrapping_add(1))
