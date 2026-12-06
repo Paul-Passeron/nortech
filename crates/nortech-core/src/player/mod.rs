@@ -5,6 +5,7 @@ mod collision;
 mod movement;
 
 pub use collision::*;
+use glam::Vec3;
 pub use movement::*;
 use serde::{Deserialize, Serialize};
 
@@ -40,6 +41,13 @@ pub const HOTBAR_COUNT: u32 = 8;
 pub const INVENTORY_ROWS: u32 = 4;
 
 pub const INVENTORY_CAPACITY: u32 = INVENTORY_ROWS * HOTBAR_COUNT;
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PlayerPosition {
+    pub position: Vec3,
+    pub yaw: f32,
+    pub pitch: f32,
+}
 
 pub fn default_player_inventory(registry: &ItemRegistry) -> Inventory {
     let mut this = Inventory::new(INVENTORY_CAPACITY as usize);

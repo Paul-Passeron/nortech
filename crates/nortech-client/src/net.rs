@@ -7,7 +7,8 @@ use nortech_core::{
         BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg,
         EditResultMsg, HeldSyncMsg, HelloMsg, InventorySyncMsg,
         InventoryUpdateAction, InventoryUpdateMsg, MenuClosedMsg,
-        MenuUpdateMsg, ServerMsg, WelcomeMsg,
+        MenuUpdateMsg, PlayerConnectedMsg, PlayerMovedMsg, ServerMsg,
+        WelcomeMsg,
         channel::channel_pair,
         network::NetworkConnection,
         transport::{Connection, ConnectionError},
@@ -107,104 +108,126 @@ impl NetPlugin {
         loop {
             match conn.try_recv() {
                 Ok(Some(msg)) => {
-                    logger
-                        .info(format!("received message from server: {msg:?}"));
-                    match msg {
-                        ServerMsg::Welcome(welcome) => {
-                            handle_welcome(&mut commands, welcome);
-                        }
-                        ServerMsg::ChunkData(chunk_data) => {
-                            handle_chunk_data(&mut world, &edits, chunk_data);
-                        }
-                        ServerMsg::ChunkUnload(chunk_unload) => {
-                            handle_chunk_unload(&mut world, chunk_unload);
-                        }
-                        ServerMsg::BlockChanged(block_changed) => {
-                            handle_block_changed(
-                                &mut world,
-                                &edits,
-                                block_changed,
-                            );
-                        }
-                        ServerMsg::EditResult(edit_result) => {
-                            handle_edit_result(
-                                &mut world,
-                                &mut edits,
-                                edit_result,
-                                &logger,
-                            );
-                        }
-                        ServerMsg::InventoryUpdate(update) => {
-                            handle_inventory_update(
-                                &mut inventory,
-                                &registry,
-                                update,
-                                &logger,
-                            );
-                        }
-                        ServerMsg::InventorySync(sync) => {
-                            handle_inventory_sync(
-                                &mut inventory,
-                                sync,
-                                &logger,
-                            );
-                        }
-                        ServerMsg::OpenMenu(open_menu) => {
-                            new_menu = Some(Some(ServerMenu {
-                                id: open_menu.menu,
-                                view: open_menu.view,
-                            }));
-                        }
-                        ServerMsg::MenuUpdate(menu_update) => {
-                            let menu = match &mut new_menu {
-                                Some(menu) => menu.as_mut(),
-                                None => server_menu.as_deref_mut(),
-                            };
-                            if let Err(e) =
-                                handle_menu_update(menu, menu_update)
-                            {
-                                logger.info(e);
-                            }
-                        }
-                        ServerMsg::MenuClosed(menu_closed) => {
-                            let menu = match &new_menu {
-                                Some(menu) => menu.as_ref(),
-                                None => server_menu.as_deref(),
-                            };
-                            match handle_menu_closed(menu, menu_closed) {
-                                Ok(()) => new_menu = Some(None),
-                                Err(e) => logger.info(e),
-                            }
-                        }
-                        ServerMsg::HeldSync(held_sync) => {
-                            handle_held_sync(&mut commands, held_sync);
-                        }
-                    }
+                    handle_server_message(
+                        &mut commands,
+                        &mut world,
+                        &mut edits,
+                        &mut inventory,
+                        &registry,
+                        &logger,
+                        &mut server_menu,
+                        &mut new_menu,
+                        msg,
+                    );
                 }
                 Ok(None) => break,
-                Err(error) => match error {
-                    ConnectionError::Disconnected => {
-                        logger.info("Server disconnected !".to_owned());
+                Err(error) => {
+                    if !handle_error(&logger, error) {
                         break;
                     }
-                    ConnectionError::Io(error) => logger.error(format!(
-                        "Io error while receiving from server {error}"
-                    )),
-                    ConnectionError::Serialize(error_kind)
-                    | ConnectionError::Deserialize(error_kind) => {
-                        logger.error(format!(
-                            "Serde error while receiving from server {error_kind}"
-                        ));
-                    }
-                },
+                }
             }
         }
 
-        match new_menu {
-            Some(Some(menu)) => commands.insert_resource(menu),
-            Some(None) => commands.remove_resource::<ServerMenu>(),
-            None => {}
+        if let Some(new_menu) = new_menu {
+            update_menu(commands, new_menu);
         }
+    }
+}
+
+fn handle_error(logger: &Res<'_, Logger>, error: ConnectionError) -> bool {
+    match error {
+        ConnectionError::Disconnected => {
+            logger.info("Server disconnected !".to_owned());
+            return false;
+        }
+        ConnectionError::Io(error) => logger
+            .error(format!("Io error while receiving from server {error}")),
+        ConnectionError::Serialize(error_kind)
+        | ConnectionError::Deserialize(error_kind) => {
+            logger.error(format!(
+                "Serde error while receiving from server {error_kind}"
+            ));
+        }
+    }
+    true
+}
+
+fn handle_server_message(
+    commands: &mut Commands,
+    world: &mut ResMut<WorldRes>,
+    edits: &mut ResMut<PendingEdits>,
+    inventory: &mut Single<&mut InventoryComponent, With<Player>>,
+    registry: &Res<ItemRegistryRes>,
+    logger: &Res<Logger>,
+    server_menu: &mut Option<ResMut<ServerMenu>>,
+    new_menu: &mut Option<Option<ServerMenu>>,
+    msg: ServerMsg,
+) {
+    logger.info(format!("received message from server: {msg:?}"));
+    match msg {
+        ServerMsg::Welcome(welcome) => {
+            handle_welcome(commands, welcome);
+        }
+        ServerMsg::ChunkData(chunk_data) => {
+            handle_chunk_data(world, &*edits, chunk_data);
+        }
+        ServerMsg::ChunkUnload(chunk_unload) => {
+            handle_chunk_unload(world, chunk_unload);
+        }
+        ServerMsg::BlockChanged(block_changed) => {
+            handle_block_changed(world, &*edits, block_changed);
+        }
+        ServerMsg::EditResult(edit_result) => {
+            handle_edit_result(world, edits, edit_result, logger);
+        }
+        ServerMsg::InventoryUpdate(update) => {
+            handle_inventory_update(inventory, registry, update, logger);
+        }
+        ServerMsg::InventorySync(sync) => {
+            handle_inventory_sync(inventory, sync, logger);
+        }
+        ServerMsg::OpenMenu(open_menu) => {
+            *new_menu = Some(Some(ServerMenu {
+                id: open_menu.menu,
+                view: open_menu.view,
+            }));
+        }
+        ServerMsg::MenuUpdate(menu_update) => {
+            let menu = match new_menu {
+                Some(menu) => menu.as_mut(),
+                None => server_menu.as_deref_mut(),
+            };
+            if let Err(e) = handle_menu_update(menu, menu_update) {
+                logger.info(e);
+            }
+        }
+        ServerMsg::MenuClosed(menu_closed) => {
+            let menu = match &*new_menu {
+                Some(menu) => menu.as_ref(),
+                None => server_menu.as_deref(),
+            };
+            match handle_menu_closed(menu, menu_closed) {
+                Ok(()) => *new_menu = Some(None),
+                Err(e) => logger.info(e),
+            }
+        }
+        ServerMsg::HeldSync(held_sync) => {
+            handle_held_sync(commands, held_sync);
+        }
+        ServerMsg::PlayerConnected(player_connected) => {
+            handle_player_connected(player_connected, logger);
+        }
+        ServerMsg::PlayerMoved(player_moved) => {
+            handle_player_moved(player_moved, logger);
+        }
+    }
+}
+
+fn update_menu(mut commands: Commands, new_menu: Option<ServerMenu>) {
+    match new_menu {
+        Some(menu) => commands.insert_resource(menu),
+        None => commands.remove_resource::<ServerMenu>(),
     }
 }
 
@@ -356,4 +379,15 @@ fn handle_menu_closed(
 
 fn handle_held_sync(commands: &mut Commands, held_sync: HeldSyncMsg) {
     commands.insert_resource(HeldStack(held_sync.held));
+}
+
+fn handle_player_connected(
+    player_connected: PlayerConnectedMsg,
+    logger: &Logger,
+) {
+    logger.warn(format!("TODO: handle_player_connected: {player_connected:?}"));
+}
+
+fn handle_player_moved(player_move: PlayerMovedMsg, logger: &Logger) {
+    logger.warn(format!("TODO: handle_player_moved: {player_move:?}"));
 }

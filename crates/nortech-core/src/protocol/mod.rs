@@ -8,7 +8,7 @@ use crate::{
     BlockId, BlockPos, Chunk, ChunkPos,
     items::{Inventory, ItemStack},
     menu::{ClickButton, MenuId, MenuView, SlotRef},
-    player::PlayerId,
+    player::{PlayerId, PlayerPosition},
     registry::Registries,
 };
 
@@ -157,6 +157,23 @@ messages! {
         HeldSync(HeldSyncMsg) {
             pub held: Option<ItemStack>,
         },
+
+
+        /// A new player connected to the server
+        PlayerConnected(PlayerConnectedMsg) {
+            pub player: PlayerId,
+            pub name: String,
+            pub position: PlayerPosition,
+        },
+
+        /// This player moved. This is broadcasted to all players within range,
+        /// and can include this client as well.
+        PlayerMoved(PlayerMovedMsg) {
+           pub player: PlayerId,
+           pub translation: Vec3,
+           pub yaw: f32,
+           pub pitch: f32,
+        }
     }
 }
 
@@ -173,6 +190,19 @@ pub enum InventoryUpdateAction {
     Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize,
 )]
 pub struct EditId(pub u32);
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize,
+)]
+pub struct PlayerMoveId(pub u32);
+
+impl PlayerMoveId {
+    /// That assumes that two ids meaningfully compared are at least `u32::MAX /
+    /// 2` apart
+    pub fn is_newer(self, than: Self) -> bool {
+        self.0.wrapping_sub(than.0).cast_signed() > 0
+    }
+}
 
 impl EditId {
     /// The id following this one.
