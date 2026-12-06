@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use glam::Vec3;
 use nortech_core::{
-    ChunkPos,
+    BlockPos, ChunkPos,
     items::{Inventory, ItemStack},
     player::{PlayerId, PlayerPosition, default_player_inventory},
     protocol::{
@@ -179,10 +179,27 @@ impl Server {
     }
 
     pub fn player_infos_for(&self, receiver: PlayerId) -> Vec<PlayerInfo> {
+        self.player_infos_if(|player| player != receiver)
+    }
+
+    pub fn player_infos_if(
+        &self,
+        predicate: impl Fn(PlayerId) -> bool,
+    ) -> Vec<PlayerInfo> {
         self.players()
-            .filter(|&player| player != receiver)
+            .filter(|&player| predicate(player))
             .map(|player| self.player_info_of(player))
             .collect()
+    }
+
+    fn player_chunk(&self, player: PlayerId) -> ChunkPos {
+        let pos = self.player_state(player).pos;
+        let ceiled = pos.ceil().as_ivec3();
+        BlockPos::new(ceiled.x, ceiled.y, ceiled.z).chunk()
+    }
+
+    pub fn players_in_chunk(&self, chunk: ChunkPos) -> Vec<PlayerInfo> {
+        self.player_infos_if(|player| self.player_chunk(player) == chunk)
     }
 }
 

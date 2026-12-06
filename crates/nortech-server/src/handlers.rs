@@ -382,12 +382,10 @@ impl Server {
                         }
                         ConnectionError::Io(error) => {
                             eprintln!("Io error: {error:?}");
-                            // TODO: Should we break on all errors ?
                         }
                         ConnectionError::Serialize(error_kind)
                         | ConnectionError::Deserialize(error_kind) => {
                             eprintln!("Serde error: {error_kind:?}");
-                            // TODO: Should we break on all errors ?
                         }
                     },
                 }

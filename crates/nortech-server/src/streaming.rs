@@ -123,7 +123,11 @@ impl Server {
             let Some(chunk) = self.world.store().get(pos) else {
                 continue;
             };
-            let msg = ChunkDataMsg { pos, chunk: chunk.clone() };
+            let msg = ChunkDataMsg {
+                pos,
+                chunk: chunk.clone(),
+                players_in_chunk: self.players_in_chunk(pos),
+            };
             self.send(Target::Client(client), msg);
             self.clients.get_mut(&client).unwrap().sent_chunks.insert(pos);
             sent += 1;

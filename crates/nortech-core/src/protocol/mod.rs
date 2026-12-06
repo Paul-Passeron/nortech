@@ -105,6 +105,7 @@ messages! {
         ChunkData(ChunkDataMsg) custom_debug {
             pub pos: ChunkPos,
             pub chunk: Chunk,
+            pub players_in_chunk: Vec<PlayerInfo>,
         },
 
         #[derive(Copy, PartialEq, Eq)]
