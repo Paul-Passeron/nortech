@@ -23,7 +23,7 @@ pub struct DroppedItem {
 }
 
 const DT: f32 = 1.0 / TICK_PER_SECOND as f32;
-const DAMPEN: f32 = 0.91;
+const DAMPEN: f32 = 0.8;
 
 impl DroppedItem {
     const SIZE: f32 = 0.5;
@@ -34,9 +34,9 @@ impl DroppedItem {
         Aabb::new(Self::NEG_AABB_SPLAT_OFFSET, Self::AABB_SPLAT_OFFSET);
     const PICKUP_RADIUS: f32 = 2.0;
     const MERGE_RADIUS: f32 = 0.8;
-    const DEFAULT_THROW_SPEED: f32 = 5.0;
     const MIN_PICK_UP_LIFETIME: u32 = 20;
-    const GRAVITY: f32 = -0.32;
+    const DEFAULT_THROW_SPEED: f32 = 8.0;
+    const GRAVITY: f32 = -0.90;
 
     const EYE_POS_DELTA: Vec3 = Vec3::new(0.0, 0.2, 0.0);
 
