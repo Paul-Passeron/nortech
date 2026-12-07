@@ -6,7 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     BlockId, BlockPos, Chunk, ChunkPos,
-    items::{Inventory, ItemStack},
+    inventory::Inventory,
+    items::ItemStack,
     menu::{ClickButton, MenuId, MenuView, SlotRef},
     player::{PlayerId, PlayerPosition},
     registry::Registries,

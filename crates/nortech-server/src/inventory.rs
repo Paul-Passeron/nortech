@@ -1,7 +1,5 @@
 use nortech_core::{
-    BlockId,
-    items::{InsertResponse, ItemStack},
-    player::PlayerId,
+    BlockId, inventory::InsertResponse, items::ItemStack, player::PlayerId,
 };
 
 use crate::Server;

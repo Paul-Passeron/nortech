@@ -10,7 +10,8 @@ pub use movement::*;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    items::{Inventory, ItemMetadata, ItemStack, ItemType},
+    inventory::Inventory,
+    items::{ItemMetadata, ItemStack, ItemType},
     registry::items::ItemRegistry,
 };
 

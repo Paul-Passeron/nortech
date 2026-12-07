@@ -2,7 +2,8 @@ use std::error::Error;
 
 use crate::{
     BlockId, BlockPos, World,
-    items::{Inventory, ItemStack},
+    inventory::Inventory,
+    items::ItemStack,
     menu::{ClickButton, MenuView},
     player::PlayerId,
     registry::Registries,

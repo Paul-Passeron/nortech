@@ -1,6 +1,8 @@
 use bevy::{dev_tools::fps_overlay::FpsOverlayPlugin, prelude::*};
 use clap::Parser;
-use nortech_core::{items::Inventory, player::PlayerId, registry::Registries};
+use nortech_core::{
+    inventory::Inventory, player::PlayerId, registry::Registries,
+};
 
 use crate::{
     cli::CliArgs,

@@ -2,7 +2,7 @@ use bevy::{
     ecs::spawn::SpawnIter, input::mouse::AccumulatedMouseScroll, prelude::*,
 };
 use nortech_core::{
-    items::Inventory,
+    inventory::Inventory,
     player::{HOTBAR_COUNT, INVENTORY_CAPACITY},
 };
 

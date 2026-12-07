@@ -3,7 +3,8 @@ use std::collections::HashSet;
 use glam::Vec3;
 use nortech_core::{
     BlockPos, ChunkPos,
-    items::{Inventory, ItemStack},
+    inventory::Inventory,
+    items::ItemStack,
     player::{PlayerId, PlayerPosition, default_player_inventory},
     protocol::{
         ClientMsg, PlayerDisconnectedMsg, PlayerInfo, ServerMsg,

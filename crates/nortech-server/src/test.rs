@@ -3,7 +3,8 @@ use std::{assert_matches, collections::HashSet};
 use nortech_core::{
     BlockId, BlockPos,
     entities::{BlockEntity, BlockEntityType},
-    items::{Inventory, ItemMetadata, ItemStack, ItemType},
+    inventory::Inventory,
+    items::{ItemMetadata, ItemStack, ItemType},
     menu::ClickButton,
     player::INVENTORY_CAPACITY,
     protocol::{

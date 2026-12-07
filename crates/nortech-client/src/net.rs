@@ -2,7 +2,7 @@ use std::{net::TcpStream, thread::JoinHandle};
 
 use bevy::{platform::cell::SyncCell, prelude::*};
 use nortech_core::{
-    items::{ExtractResponse, InsertResponse, Inventory},
+    inventory::{ExtractResponse, InsertResponse, Inventory},
     player::PlayerPosition,
     protocol::{
         BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg,
