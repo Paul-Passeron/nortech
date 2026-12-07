@@ -7,6 +7,8 @@ use crate::{
     registry::items::{DEFAULT_DEFAULT_STACK_SIZE, ItemDef, ItemId},
 };
 
+pub mod dropped;
+
 #[derive(
     Debug, Default, Clone, PartialEq, Eq, Hash, Serialize, Deserialize,
 )]

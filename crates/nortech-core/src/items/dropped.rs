@@ -1,0 +1,95 @@
+use std::num::NonZeroU32;
+
+use glam::Vec3;
+
+use crate::{
+    TICK_PER_SECOND, World,
+    aabb::Aabb,
+    inventory::Inventory,
+    items::{ItemStack, ItemType},
+    player::{GRAVITY_IN_BLOCKS_PER_TICK_SQUARED, masked, move_and_collide},
+    registry::{
+        blocks::BlockRegistry,
+        items::{ItemId, ItemRegistry},
+    },
+};
+
+pub struct DroppedItem {
+    stack: ItemStack,
+
+    pos: Vec3,
+    velocity: Vec3,
+}
+
+const DT: f32 = 1.0 / TICK_PER_SECOND as f32;
+const DAMPEN: f32 = 0.91;
+
+impl DroppedItem {
+    const SIZE: f32 = 0.5;
+
+    const AABB_SPLAT_OFFSET: Vec3 = Vec3::splat(Self::SIZE * 0.5);
+    const NEG_AABB_SPLAT_OFFSET: Vec3 = Vec3::splat(-Self::SIZE * 0.5);
+    const CENTERED_AABB: Aabb =
+        Aabb::new(Self::NEG_AABB_SPLAT_OFFSET, Self::AABB_SPLAT_OFFSET);
+    const PICKUP_RADIUS: f32 = 2.0;
+    const MERGE_RADIUS: f32 = 0.8;
+
+    fn collision_aabb(&self) -> Aabb {
+        Self::CENTERED_AABB + self.pos
+    }
+
+    pub fn pickup_radius(&self) -> f32 {
+        let _ = self;
+        Self::PICKUP_RADIUS
+    }
+
+    pub fn stack(&self) -> &ItemStack {
+        &self.stack
+    }
+
+    pub fn item_type(&self) -> &ItemType {
+        self.stack().item_type()
+    }
+
+    pub fn count(&self) -> NonZeroU32 {
+        self.stack().count()
+    }
+
+    pub fn item(&self) -> ItemId {
+        self.stack().id()
+    }
+
+    pub fn step(&mut self, world: &World, registry: &BlockRegistry) {
+        // This is a fixed update, ran once per tick, hence the `DT`
+        // constant
+
+        let mut delta = Vec3::ZERO;
+        delta += self.velocity * DT;
+        self.velocity *= DAMPEN;
+        self.velocity += Vec3::Y * GRAVITY_IN_BLOCKS_PER_TICK_SQUARED * DT;
+
+        let aabb = self.collision_aabb();
+        let (new_aabb, hit) = move_and_collide(world, registry, aabb, delta);
+
+        self.pos = new_aabb.min - Self::CENTERED_AABB.min;
+        self.velocity = masked(self.velocity, !hit);
+    }
+
+    pub fn can_merge(&self, other: &Self, registry: &ItemRegistry) -> bool {
+        if self.item_type() != other.item_type() {
+            return false;
+        }
+
+        if self.pos.distance(other.pos) > Self::MERGE_RADIUS {
+            return false;
+        }
+
+        if self.count().get() + other.count().get()
+            > Inventory::get_stack_size(registry, self.item_type()).get()
+        {
+            return false;
+        }
+
+        true
+    }
+}
