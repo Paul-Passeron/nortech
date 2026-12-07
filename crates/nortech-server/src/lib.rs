@@ -216,7 +216,7 @@ impl Server {
 
     fn send_dropped_item_delete(&mut self, item: DroppedItemId) {
         let _ = item;
-        eprintln!("TODO: send_dropped_item_update");
+        eprintln!("TODO: send_dropped_item_delete");
     }
 
     fn send_dropped_items_deletes(&mut self, removed: BTreeSet<DroppedItemId>) {
@@ -227,7 +227,7 @@ impl Server {
 
     fn send_dropped_item_merge(&mut self, item: DroppedItemId) {
         let _ = item;
-        eprintln!("TODO: send_dropped_item_update");
+        eprintln!("TODO: send_dropped_item_merge");
     }
 
     fn send_dropped_items_merges(&mut self, removed: BTreeSet<DroppedItemId>) {

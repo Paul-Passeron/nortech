@@ -82,8 +82,8 @@ messages! {
 
         #[derive(PartialEq)]
         DropItem(DropItemMsg) {
-            pub slot: usize,
-            pub ammount: NonZeroU32,
+            pub slot: u16,
+            pub amount: NonZeroU32,
         },
 
         #[derive(Copy, PartialEq, Eq)]

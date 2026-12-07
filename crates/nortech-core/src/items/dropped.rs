@@ -120,8 +120,8 @@ impl DroppedItem {
     }
 
     pub fn block_pos(&self) -> BlockPos {
-        let ceiled = self.pos().ceil().as_ivec3();
-        BlockPos::new(ceiled.x, ceiled.y, ceiled.z)
+        let floored = self.pos().floor().as_ivec3();
+        BlockPos::new(floored.x, floored.y, floored.z)
     }
 
     pub fn chunk_pos(&self) -> ChunkPos {
