@@ -213,6 +213,10 @@ messages! {
             pub items: [DroppedItemId; 2],
             pub new_id: DroppedItemId,
             pub pos: Vec3,
+        },
+
+        DroppedItemsDelete(DroppedItemDeleteMsg) {
+            pub id: DroppedItemId,
         }
     }
 }
@@ -237,7 +241,17 @@ pub struct EditId(pub u32);
 pub struct MoveId(pub u32);
 
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize,
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Default,
+    Serialize,
+    Deserialize,
 )]
 pub struct DroppedItemId(pub u32);
 

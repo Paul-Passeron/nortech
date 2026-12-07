@@ -1,5 +1,5 @@
 use std::{
-    collections::{BTreeMap, HashMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     path::PathBuf,
     sync::mpsc::Receiver,
     thread,
@@ -12,7 +12,10 @@ use nortech_core::{
     entities::{BlockCtx, WorldCmd},
     menu::MenuId,
     player::{PLAYER_EYE_HEIGHT, PlayerId},
-    protocol::{BlockChangedMsg, ClientMsg, ServerMsg, transport::Connection},
+    protocol::{
+        BlockChangedMsg, ClientMsg, DroppedItemId, ServerMsg,
+        transport::Connection,
+    },
     registry::{Registries, entities::BlockEntityTypeRegistry},
 };
 
@@ -180,6 +183,83 @@ impl Server {
         self.update_menus();
     }
 
+    fn tick_dropped_items_physics(&mut self) -> BTreeSet<DroppedItemId> {
+        let (world, dropped_items) = self.world.dropped_items_and_world();
+        dropped_items
+            .filter_map(|(id, item)| {
+                item.step(world, &self.registries.blocks).then_some(id)
+            })
+            .collect()
+    }
+
+    fn try_to_merge_items(
+        &mut self,
+        updates: &mut BTreeSet<DroppedItemId>,
+    ) -> (BTreeSet<DroppedItemId>, BTreeSet<DroppedItemId>) {
+        let _ = updates;
+        let merged = BTreeSet::new();
+        let removed = BTreeSet::new();
+        eprintln!("TODO: try_to_merge_items");
+        (merged, removed)
+    }
+
+    fn send_dropped_item_update(&mut self, item: DroppedItemId) {
+        let _ = item;
+        eprintln!("TODO: send_dropped_item_update");
+    }
+
+    fn send_dropped_items_updates(&mut self, updates: BTreeSet<DroppedItemId>) {
+        for item in updates {
+            self.send_dropped_item_update(item);
+        }
+    }
+
+    fn send_dropped_item_delete(&mut self, item: DroppedItemId) {
+        let _ = item;
+        eprintln!("TODO: send_dropped_item_update");
+    }
+
+    fn send_dropped_items_deletes(&mut self, removed: BTreeSet<DroppedItemId>) {
+        for item in removed {
+            self.send_dropped_item_delete(item);
+        }
+    }
+
+    fn send_dropped_item_merge(&mut self, item: DroppedItemId) {
+        let _ = item;
+        eprintln!("TODO: send_dropped_item_update");
+    }
+
+    fn send_dropped_items_merges(&mut self, removed: BTreeSet<DroppedItemId>) {
+        for item in removed {
+            self.send_dropped_item_merge(item);
+        }
+    }
+
+    fn try_to_pickup_dropped_items(
+        &mut self,
+        updates: &mut BTreeSet<DroppedItemId>,
+        merged: &mut BTreeSet<DroppedItemId>,
+        removed: &mut BTreeSet<DroppedItemId>,
+    ) {
+        let _ = (updates, merged, removed);
+        eprintln!("TODO: try_to_pickup_dropped_items");
+    }
+
+    pub fn tick_dropped_items(&mut self) {
+        let mut updates = self.tick_dropped_items_physics();
+        let (mut merged, mut removed) = self.try_to_merge_items(&mut updates);
+        self.try_to_pickup_dropped_items(
+            &mut updates,
+            &mut merged,
+            &mut removed,
+        );
+
+        self.send_dropped_items_updates(updates);
+        self.send_dropped_items_deletes(removed);
+        self.send_dropped_items_merges(merged);
+    }
+
     pub fn drain_world_commands(&mut self) {
         for _ in 0..MAX_WORLD_CMD_PER_TICK {
             let Some(cmd) = self.cmds.try_remove(0) else { return };
@@ -218,6 +298,7 @@ impl Server {
         self.handle_messages();
         self.load_and_unload_chunks_around_players();
         self.tick_entities();
+        self.tick_dropped_items();
         self.drain_world_commands();
         self.drain_outbox();
     }

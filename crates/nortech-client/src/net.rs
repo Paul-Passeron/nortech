@@ -6,9 +6,10 @@ use nortech_core::{
     player::PlayerPosition,
     protocol::{
         BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg,
-        DroppedItemMergeMsg, DroppedItemUpdateMsg, EditResultMsg, HeldSyncMsg,
-        HelloMsg, InventorySyncMsg, InventoryUpdateAction, InventoryUpdateMsg,
-        ItemDroppedMsg, MenuClosedMsg, MenuUpdateMsg, PlayerConnectedMsg,
+        DroppedItemDeleteMsg, DroppedItemMergeMsg, DroppedItemUpdateMsg,
+        EditResultMsg, HeldSyncMsg, HelloMsg, InventorySyncMsg,
+        InventoryUpdateAction, InventoryUpdateMsg, ItemDroppedMsg,
+        MenuClosedMsg, MenuUpdateMsg, PlayerConnectedMsg,
         PlayerDisconnectedMsg, PlayerMovedMsg, ServerMsg, WelcomeMsg,
         channel::channel_pair,
         network::NetworkConnection,
@@ -267,6 +268,9 @@ fn handle_server_message(
         ServerMsg::DroppedItemsMerge(dropped_item_merge) => {
             handle_dropped_item_merge(dropped_item_merge, &logger)
         }
+        ServerMsg::DroppedItemsDelete(dropped_item_delete) => {
+            handle_dropped_item_delete(dropped_item_delete, &logger)
+        }
     }
 }
 
@@ -513,5 +517,14 @@ fn handle_dropped_item_merge(
 ) {
     logger.warn(format!(
         "TODO: handle_dropped_item_merge: {dropped_item_merge:?}"
+    ));
+}
+
+fn handle_dropped_item_delete(
+    dropped_item_delete: DroppedItemDeleteMsg,
+    logger: &Logger,
+) {
+    logger.warn(format!(
+        "TODO: handle_dropped_item_delete: {dropped_item_delete:?}"
     ));
 }

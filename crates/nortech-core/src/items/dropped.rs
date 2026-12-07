@@ -60,9 +60,11 @@ impl DroppedItem {
         self.stack().id()
     }
 
-    pub fn step(&mut self, world: &World, registry: &BlockRegistry) {
+    /// Returns true if the item moved
+    pub fn step(&mut self, world: &World, registry: &BlockRegistry) -> bool {
         // This is a fixed update, ran once per tick, hence the `DT`
         // constant
+        let old_pos = self.pos;
 
         let mut delta = Vec3::ZERO;
         delta += self.velocity * DT;
@@ -74,6 +76,8 @@ impl DroppedItem {
 
         self.pos = new_aabb.min - Self::CENTERED_AABB.min;
         self.velocity = masked(self.velocity, !hit);
+
+        !self.pos.abs_diff_eq(old_pos, 1e-6)
     }
 
     pub fn can_merge(&self, other: &Self, registry: &ItemRegistry) -> bool {
