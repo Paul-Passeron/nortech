@@ -1,6 +1,9 @@
 use std::collections::HashMap;
 
-use bevy::prelude::*;
+use bevy::{
+    image::{ImageLoaderSettings, ImageSampler},
+    prelude::*,
+};
 use const_format::concatcp;
 use nortech_core::registry::items::ItemId;
 
@@ -35,8 +38,17 @@ impl ItemTexturesPlugin {
     const MISSING_TEXTURE: &str =
         concatcp!(ItemTexturesPlugin::TEXTURES_DIR, "/missing.png");
 
+    fn load(assets: &AssetServer, path: &str) -> Img {
+        assets
+            .load_builder()
+            .with_settings(|settings: &mut ImageLoaderSettings| {
+                settings.sampler = ImageSampler::nearest();
+            })
+            .load(path.to_owned())
+    }
+
     fn get_empty_textures(assets: &AssetServer) -> ItemTextures {
-        let missing: Handle<Image> = assets.load(Self::MISSING_TEXTURE);
+        let missing = Self::load(assets, Self::MISSING_TEXTURE);
         ItemTextures::new(missing)
     }
 
@@ -57,7 +69,7 @@ impl ItemTexturesPlugin {
         for (item, def) in registry.iter() {
             // TODO: validate textures in a way that is consistent with bevy
             // asset loading
-            let texture: Handle<Image> = assets.load(&def.texture);
+            let texture = Self::load(&assets, &def.texture);
             textures.insert_item(item, texture);
         }
 
