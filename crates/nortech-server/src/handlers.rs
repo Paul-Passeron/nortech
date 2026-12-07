@@ -2,13 +2,16 @@ use glam::Vec3;
 use nortech_core::{
     BlockId, BlockPos,
     entities::BlockCtx,
+    inventory::ExtractResponse,
+    items::dropped::DroppedItem,
     menu::{ClickButton, SlotRef},
     player::{PlayerId, player_aabb_from_eye_position},
     protocol::{
         BreakBlockMsg, ClientMsg, CloseMenuMsg, DropItemMsg, HeldSyncMsg,
-        HelloMsg, InventoryClickMsg, InventorySyncMsg, MenuClickMsg,
-        OpenMenuMsg, PlaceBlockMsg, PlayerConnectedMsg, PlayerMoveMsg,
-        PlayerMovedMsg, UseBlockMsg, WelcomeMsg, transport::ConnectionError,
+        HelloMsg, InventoryClickMsg, InventorySyncMsg, ItemDroppedMsg,
+        MenuClickMsg, OpenMenuMsg, PlaceBlockMsg, PlayerConnectedMsg,
+        PlayerMoveMsg, PlayerMovedMsg, UseBlockMsg, WelcomeMsg,
+        transport::ConnectionError,
     },
 };
 
@@ -349,12 +352,55 @@ impl Server {
                 self.handle_close_menu(client, close_menu_msg);
             }
             ClientMsg::Bye(_) => self.handle_bye(client),
-            ClientMsg::DropItem(drop_item) => self.handle_drop_item(drop_item),
+            ClientMsg::DropItem(drop_item) => {
+                self.handle_drop_item(client, drop_item)
+            }
         }
     }
 
-    pub fn handle_drop_item(&mut self, drop_item: DropItemMsg) {
-        eprintln!("TODO: handle_drop_item {drop_item:?}");
+    pub fn handle_drop_item(
+        &mut self,
+        client: ClientId,
+        drop_item: DropItemMsg,
+    ) {
+        let Some(player) = self.player_of_client(client) else {
+            return;
+        };
+        let state = self.player_state(player);
+        let pos = state.pos;
+        let yaw = state.yaw;
+        let pitch = state.pitch;
+
+        let Ok(ExtractResponse { removed: Some(removed) }) = self
+            .players
+            .get_mut(&player)
+            .unwrap()
+            .inventory
+            .extract(drop_item.slot as usize, drop_item.amount.get())
+        else {
+            return;
+        };
+
+        let dropped_item = DroppedItem::new_with_default_velocity(
+            removed.clone(),
+            pos,
+            yaw,
+            pitch,
+        );
+        let chunk = dropped_item.chunk_pos();
+
+        let id = self.world.add_dropped_item(dropped_item);
+
+        self.send(
+            Target::Client(client),
+            InventorySyncMsg {
+                inventory: self.player_state(player).inventory.clone(),
+            },
+        );
+        self.send(
+            Target::HasChunk(chunk),
+            ItemDroppedMsg { id, pos, item: removed },
+        );
     }
 
     fn handle_bye(&mut self, client: ClientId) {

@@ -18,6 +18,7 @@ pub struct ServerWorld {
     block_entities:
         BTreeMap<ChunkPos, BTreeMap<LocalPos, Box<dyn BlockEntity>>>,
     dropped_items: BTreeMap<DroppedItemId, DroppedItem>,
+    next_id: DroppedItemId,
 }
 
 impl ServerWorld {
@@ -26,6 +27,7 @@ impl ServerWorld {
             world: World::empty(),
             block_entities: BTreeMap::new(),
             dropped_items: BTreeMap::new(),
+            next_id: DroppedItemId::default(),
         }
     }
 
@@ -205,6 +207,13 @@ impl ServerWorld {
                 })
                 .map(|(id, dropped)| (*id, dropped)),
         )
+    }
+
+    pub fn add_dropped_item(&mut self, item: DroppedItem) -> DroppedItemId {
+        let id = self.next_id;
+        self.next_id = self.next_id.next();
+        self.dropped_items.insert(id, item);
+        id
     }
 }
 
