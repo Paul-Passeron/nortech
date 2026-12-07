@@ -2,14 +2,15 @@ use std::{net::TcpStream, thread::JoinHandle};
 
 use bevy::{platform::cell::SyncCell, prelude::*};
 use nortech_core::{
-    items::{ExtractResponse, InsertResponse, Inventory},
+    inventory::{ExtractResponse, InsertResponse, Inventory},
     player::PlayerPosition,
     protocol::{
         BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg,
+        DroppedItemDeleteMsg, DroppedItemMergeMsg, DroppedItemUpdateMsg,
         EditResultMsg, HeldSyncMsg, HelloMsg, InventorySyncMsg,
-        InventoryUpdateAction, InventoryUpdateMsg, MenuClosedMsg,
-        MenuUpdateMsg, PlayerConnectedMsg, PlayerDisconnectedMsg,
-        PlayerMovedMsg, ServerMsg, WelcomeMsg,
+        InventoryUpdateAction, InventoryUpdateMsg, ItemDroppedMsg,
+        MenuClosedMsg, MenuUpdateMsg, PlayerConnectedMsg,
+        PlayerDisconnectedMsg, PlayerMovedMsg, ServerMsg, WelcomeMsg,
         channel::channel_pair,
         network::NetworkConnection,
         transport::{Connection, ConnectionError},
@@ -20,6 +21,10 @@ use nortech_server::{Server, run_server, world_gen::noise_gen::NoiseGen};
 
 use crate::{
     Welcomed,
+    dropped_items::{
+        DroppedItemAppeared, DroppedItemMoved, DroppedItemRemoved,
+        DroppedItemsMerged,
+    },
     logging::Logger,
     menus::view::ServerMenu,
     other_players::{PlayerAppeared, PlayerLeft, RemotePlayerMoved},
@@ -258,6 +263,18 @@ fn handle_server_message(
         ServerMsg::PlayerDisconnected(player_disconnected) => {
             handle_player_disconnected(commands, player_disconnected);
         }
+        ServerMsg::ItemDropped(item_dropped) => {
+            handle_item_dropped(commands, item_dropped);
+        }
+        ServerMsg::DroppedItemUpdate(dropped_item_update) => {
+            handle_dropped_item_update(commands, dropped_item_update);
+        }
+        ServerMsg::DroppedItemsMerge(dropped_item_merge) => {
+            handle_dropped_item_merge(commands, dropped_item_merge);
+        }
+        ServerMsg::DroppedItemsDelete(dropped_item_delete) => {
+            handle_dropped_item_delete(commands, dropped_item_delete);
+        }
     }
 }
 
@@ -483,4 +500,40 @@ fn handle_player_disconnected(
     player_disconnected: PlayerDisconnectedMsg,
 ) {
     commands.write_message(PlayerLeft { id: player_disconnected.player });
+}
+
+fn handle_item_dropped(commands: &mut Commands, item_dropped: ItemDroppedMsg) {
+    commands.write_message(DroppedItemAppeared {
+        id: item_dropped.id,
+        pos: item_dropped.pos,
+        stack: item_dropped.item,
+    });
+}
+
+fn handle_dropped_item_update(
+    commands: &mut Commands,
+    dropped_item_update: DroppedItemUpdateMsg,
+) {
+    commands.write_message(DroppedItemMoved {
+        id: dropped_item_update.id,
+        pos: dropped_item_update.pos,
+    });
+}
+
+fn handle_dropped_item_merge(
+    commands: &mut Commands,
+    dropped_item_merge: DroppedItemMergeMsg,
+) {
+    commands.write_message(DroppedItemsMerged {
+        items: dropped_item_merge.items,
+        new_id: dropped_item_merge.new_id,
+        pos: dropped_item_merge.pos,
+    });
+}
+
+fn handle_dropped_item_delete(
+    commands: &mut Commands,
+    dropped_item_delete: DroppedItemDeleteMsg,
+) {
+    commands.write_message(DroppedItemRemoved { id: dropped_item_delete.id });
 }

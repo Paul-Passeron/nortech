@@ -2,12 +2,12 @@ use std::collections::VecDeque;
 
 use bevy::ecs::resource::Resource;
 use glam::Vec3;
-use nortech_core::{player::PlayerPosition, protocol::PlayerMoveId};
+use nortech_core::{player::PlayerPosition, protocol::MoveId};
 
 #[derive(Debug, Clone, Copy)]
 pub struct PendingMovement {
     /// Id of this movement
-    id: PlayerMoveId,
+    id: MoveId,
 
     /// Delta to previous position
     delta_position: Vec3,
@@ -22,7 +22,7 @@ pub struct PendingMovement {
 /// first.
 #[derive(Debug, Default, Resource)]
 pub struct PendingMovements {
-    next_id: PlayerMoveId,
+    next_id: MoveId,
     pending: VecDeque<PendingMovement>,
 }
 
@@ -32,7 +32,7 @@ impl PendingMovements {
         delta_position: Vec3,
         yaw: f32,
         pitch: f32,
-    ) -> PlayerMoveId {
+    ) -> MoveId {
         let id = self.next_id;
         self.next_id = self.next_id.next();
         self.pending.push_back(PendingMovement {
@@ -44,7 +44,7 @@ impl PendingMovements {
         id
     }
 
-    pub fn flush_out_of_date(&mut self, latest_answer: PlayerMoveId) {
+    pub fn flush_out_of_date(&mut self, latest_answer: MoveId) {
         loop {
             if self
                 .pending
@@ -70,7 +70,7 @@ impl PendingMovements {
         position
     }
 
-    pub fn earliest(&self) -> Option<PlayerMoveId> {
+    pub fn earliest(&self) -> Option<MoveId> {
         self.pending.front().map(|mvt| mvt.id)
     }
 }

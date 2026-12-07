@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use nortech_core::{
     BlockId, BlockPos,
-    items::Inventory,
+    inventory::Inventory,
     player::player_aabb_from_eye_position,
     protocol::{BreakBlockMsg, PlaceBlockMsg, UseBlockMsg},
     raycast::RaycastHitInfo,

@@ -66,7 +66,7 @@ impl PlayerInput {
     }
 }
 
-const fn masked(v: Vec3, mask: BVec3) -> Vec3 {
+pub const fn masked(v: Vec3, mask: BVec3) -> Vec3 {
     vec3(
         if mask.x { v.x } else { 0.0 },
         if mask.y { v.y } else { 0.0 },

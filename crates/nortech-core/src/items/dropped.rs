@@ -1,0 +1,160 @@
+use std::num::NonZeroU32;
+
+use glam::{EulerRot, Quat, Vec3};
+
+use crate::{
+    BlockPos, ChunkPos, TICK_PER_SECOND, World,
+    aabb::Aabb,
+    inventory::Inventory,
+    items::{ItemStack, ItemType},
+    player::{masked, move_and_collide},
+    registry::{
+        blocks::BlockRegistry,
+        items::{ItemId, ItemRegistry},
+    },
+};
+
+pub struct DroppedItem {
+    stack: ItemStack,
+
+    pos: Vec3,
+    velocity: Vec3,
+    lifespan: u32,
+}
+
+const DT: f32 = 1.0 / TICK_PER_SECOND as f32;
+const DAMPEN: f32 = 0.8;
+
+impl DroppedItem {
+    const SIZE: f32 = 0.5;
+
+    const AABB_SPLAT_OFFSET: Vec3 = Vec3::splat(Self::SIZE * 0.5);
+    const NEG_AABB_SPLAT_OFFSET: Vec3 = Vec3::splat(-Self::SIZE * 0.5);
+    const CENTERED_AABB: Aabb =
+        Aabb::new(Self::NEG_AABB_SPLAT_OFFSET, Self::AABB_SPLAT_OFFSET);
+    const PICKUP_RADIUS: f32 = 2.0;
+    const MERGE_RADIUS: f32 = 0.8;
+    const MIN_PICK_UP_LIFETIME: u32 = 20;
+    const DEFAULT_THROW_SPEED: f32 = 8.0;
+    const GRAVITY: f32 = -0.90;
+
+    const EYE_POS_DELTA: Vec3 = Vec3::new(0.0, 0.2, 0.0);
+
+    fn collision_aabb(&self) -> Aabb {
+        Self::CENTERED_AABB + self.pos
+    }
+
+    pub fn pickup_radius(&self) -> f32 {
+        let _ = self;
+        Self::PICKUP_RADIUS
+    }
+
+    pub fn stack(&self) -> &ItemStack {
+        &self.stack
+    }
+
+    pub fn item_type(&self) -> &ItemType {
+        self.stack().item_type()
+    }
+
+    pub fn count(&self) -> NonZeroU32 {
+        self.stack().count()
+    }
+
+    pub fn item(&self) -> ItemId {
+        self.stack().id()
+    }
+
+    pub fn lifespan(&self) -> u32 {
+        self.lifespan
+    }
+
+    pub fn can_be_picked_up(&self) -> bool {
+        self.lifespan() > Self::MIN_PICK_UP_LIFETIME
+    }
+
+    /// Returns true if the item moved
+    pub fn step(&mut self, world: &World, registry: &BlockRegistry) -> bool {
+        self.lifespan = self.lifespan.saturating_add(1);
+
+        // This is a fixed update, ran once per tick, hence the `DT`
+        // constant
+        let old_pos = self.pos;
+
+        let mut delta = Vec3::ZERO;
+        delta += self.velocity * DT;
+        self.velocity *= DAMPEN;
+        self.velocity += Vec3::Y * Self::GRAVITY;
+
+        let aabb = self.collision_aabb();
+        let (new_aabb, hit) = move_and_collide(world, registry, aabb, delta);
+
+        self.pos = new_aabb.min - Self::CENTERED_AABB.min;
+        self.velocity = masked(self.velocity, !hit);
+
+        !self.pos.abs_diff_eq(old_pos, 1e-6)
+    }
+
+    pub fn can_merge(&self, other: &Self, registry: &ItemRegistry) -> bool {
+        if self.item_type() != other.item_type() {
+            return false;
+        }
+
+        if self.pos.distance(other.pos) > Self::MERGE_RADIUS {
+            return false;
+        }
+
+        if self.count().get() + other.count().get()
+            > Inventory::get_stack_size(registry, self.item_type()).get()
+        {
+            return false;
+        }
+
+        true
+    }
+
+    pub fn merged(&self, mergee: &Self) -> Self {
+        let stack = ItemStack {
+            count: (self.count().get() + mergee.count().get())
+                .try_into()
+                .unwrap(),
+            ..self.stack().clone()
+        };
+        Self::new(
+            stack,
+            self.pos.midpoint(mergee.pos),
+            self.velocity.midpoint(mergee.velocity),
+        )
+    }
+
+    pub fn new(stack: ItemStack, pos: Vec3, velocity: Vec3) -> Self {
+        Self { stack, pos, velocity, lifespan: 0 }
+    }
+
+    pub fn new_with_default_velocity(
+        stack: ItemStack,
+        eye_pos: Vec3,
+        yaw: f32,
+        pitch: f32,
+    ) -> Self {
+        let roll = 0.0;
+        let quat = Quat::from_euler(EulerRot::YXZ, yaw, pitch, roll);
+        let dir = quat * Vec3::NEG_Z;
+        let pos_offset = quat * Self::EYE_POS_DELTA;
+        let velocity = dir * Self::DEFAULT_THROW_SPEED;
+        Self::new(stack, eye_pos - pos_offset, velocity)
+    }
+
+    pub fn pos(&self) -> Vec3 {
+        self.pos
+    }
+
+    pub fn block_pos(&self) -> BlockPos {
+        let floored = self.pos().floor().as_ivec3();
+        BlockPos::new(floored.x, floored.y, floored.z)
+    }
+
+    pub fn chunk_pos(&self) -> ChunkPos {
+        self.block_pos().chunk()
+    }
+}

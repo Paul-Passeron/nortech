@@ -3,6 +3,8 @@ use std::collections::BTreeMap;
 use nortech_core::{
     BlockId, BlockPos, Chunk, ChunkPos, LocalPos, World, WorldStore,
     entities::{BlockCtx, BlockEntity, WorldCmd},
+    items::dropped::DroppedItem,
+    protocol::DroppedItemId,
     registry::{Registries, entities::BlockEntityTypeRegistry},
 };
 
@@ -15,11 +17,18 @@ pub struct ServerWorld {
     world: World,
     block_entities:
         BTreeMap<ChunkPos, BTreeMap<LocalPos, Box<dyn BlockEntity>>>,
+    dropped_items: BTreeMap<DroppedItemId, DroppedItem>,
+    next_id: DroppedItemId,
 }
 
 impl ServerWorld {
     pub fn empty() -> Self {
-        Self { world: World::empty(), block_entities: BTreeMap::new() }
+        Self {
+            world: World::empty(),
+            block_entities: BTreeMap::new(),
+            dropped_items: BTreeMap::new(),
+            next_id: DroppedItemId::default(),
+        }
     }
 
     pub const fn world(&self) -> &World {
@@ -119,7 +128,7 @@ impl ServerWorld {
     }
 
     pub fn unload_chunk(&mut self, pos: ChunkPos) -> bool {
-        // Do not remove entities !
+        // Do not remove entities or dropped items !
         self.world.unload_chunk(pos)
     }
 
@@ -184,6 +193,39 @@ impl ServerWorld {
                     .iter_mut()
                     .map(|(pos, entity)| (*bpos + *pos, entity.as_mut()))
             })
+    }
+
+    pub fn dropped_items(&self) -> impl Iterator<Item = DroppedItemId> + '_ {
+        self.dropped_items.keys().copied()
+    }
+
+    pub fn get_dropped_item(&self, id: DroppedItemId) -> Option<&DroppedItem> {
+        self.dropped_items.get(&id)
+    }
+
+    pub fn remove_dropped_item(&mut self, dropped_id: DroppedItemId) {
+        self.dropped_items.remove(&dropped_id);
+    }
+
+    pub fn dropped_items_and_world(
+        &mut self,
+    ) -> (&World, impl Iterator<Item = (DroppedItemId, &mut DroppedItem)>) {
+        (
+            &self.world,
+            self.dropped_items
+                .iter_mut()
+                .filter(|(_, dropped)| {
+                    self.world.is_loaded(dropped.chunk_pos())
+                })
+                .map(|(id, dropped)| (*id, dropped)),
+        )
+    }
+
+    pub fn add_dropped_item(&mut self, item: DroppedItem) -> DroppedItemId {
+        let id = self.next_id;
+        self.next_id = self.next_id.next();
+        self.dropped_items.insert(id, item);
+        id
     }
 }
 

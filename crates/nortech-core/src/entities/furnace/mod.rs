@@ -3,9 +3,8 @@ use serde::{Deserialize, Serialize};
 use super::BlockCtx;
 use crate::{
     entities::{BlockEntity, BlockEntityType},
-    items::{
-        ExtractResponse, Inventory, ItemMetadata, ItemStack, ItemType, SlotRule,
-    },
+    inventory::{ExtractResponse, Inventory, SlotRule},
+    items::{ItemMetadata, ItemStack, ItemType},
     menu::{MenuElement, MenuView, ProgressKind},
     player::PlayerId,
     registry::{
