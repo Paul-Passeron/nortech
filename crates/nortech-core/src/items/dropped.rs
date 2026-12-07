@@ -38,6 +38,8 @@ impl DroppedItem {
     const MIN_PICK_UP_LIFETIME: u32 = 20;
     const GRAVITY: f32 = -0.32;
 
+    const EYE_POS_DELTA: Vec3 = Vec3::new(0.0, 0.2, 0.0);
+
     fn collision_aabb(&self) -> Aabb {
         Self::CENTERED_AABB + self.pos
     }
@@ -131,15 +133,16 @@ impl DroppedItem {
 
     pub fn new_with_default_velocity(
         stack: ItemStack,
-        pos: Vec3,
+        eye_pos: Vec3,
         yaw: f32,
         pitch: f32,
     ) -> Self {
         let roll = 0.0;
         let quat = Quat::from_euler(EulerRot::YXZ, yaw, pitch, roll);
         let dir = quat * Vec3::NEG_Z;
+        let pos_offset = quat * Self::EYE_POS_DELTA;
         let velocity = dir * Self::DEFAULT_THROW_SPEED;
-        Self::new(stack, pos, velocity)
+        Self::new(stack, eye_pos - pos_offset, velocity)
     }
 
     pub fn pos(&self) -> Vec3 {
