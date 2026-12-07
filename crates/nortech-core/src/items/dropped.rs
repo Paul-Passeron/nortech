@@ -7,7 +7,7 @@ use crate::{
     aabb::Aabb,
     inventory::Inventory,
     items::{ItemStack, ItemType},
-    player::{GRAVITY_IN_BLOCKS_PER_TICK_SQUARED, masked, move_and_collide},
+    player::{masked, move_and_collide},
     registry::{
         blocks::BlockRegistry,
         items::{ItemId, ItemRegistry},
@@ -36,6 +36,7 @@ impl DroppedItem {
     const MERGE_RADIUS: f32 = 0.8;
     const DEFAULT_THROW_SPEED: f32 = 5.0;
     const MIN_PICK_UP_LIFETIME: u32 = 20;
+    const GRAVITY: f32 = -0.32;
 
     fn collision_aabb(&self) -> Aabb {
         Self::CENTERED_AABB + self.pos
@@ -81,7 +82,7 @@ impl DroppedItem {
         let mut delta = Vec3::ZERO;
         delta += self.velocity * DT;
         self.velocity *= DAMPEN;
-        self.velocity += Vec3::Y * GRAVITY_IN_BLOCKS_PER_TICK_SQUARED * DT;
+        self.velocity += Vec3::Y * Self::GRAVITY;
 
         let aabb = self.collision_aabb();
         let (new_aabb, hit) = move_and_collide(world, registry, aabb, delta);
