@@ -1,6 +1,6 @@
 use std::num::NonZeroU32;
 
-use glam::Vec3;
+use glam::{EulerRot, Quat, Vec3};
 
 use crate::{
     TICK_PER_SECOND, World,
@@ -33,6 +33,7 @@ impl DroppedItem {
         Aabb::new(Self::NEG_AABB_SPLAT_OFFSET, Self::AABB_SPLAT_OFFSET);
     const PICKUP_RADIUS: f32 = 2.0;
     const MERGE_RADIUS: f32 = 0.8;
+    const DEFAULT_THROW_SPEED: f32 = 5.0;
 
     fn collision_aabb(&self) -> Aabb {
         Self::CENTERED_AABB + self.pos
@@ -91,5 +92,22 @@ impl DroppedItem {
         }
 
         true
+    }
+
+    pub fn new(stack: ItemStack, pos: Vec3, velocity: Vec3) -> Self {
+        Self { stack, pos, velocity }
+    }
+
+    pub fn new_with_default_velocity(
+        stack: ItemStack,
+        pos: Vec3,
+        yaw: f32,
+        pitch: f32,
+    ) -> Self {
+        let roll = 0.0;
+        let quat = Quat::from_euler(EulerRot::YXZ, yaw, pitch, roll);
+        let dir = quat * Vec3::NEG_Z;
+        let velocity = dir * Self::DEFAULT_THROW_SPEED;
+        Self::new(stack, pos, velocity)
     }
 }
