@@ -8,7 +8,6 @@ use crate::{net::NetPlugin, other_players::Snapshots, sets::ClientSet};
 #[derive(Debug, Component)]
 #[require(Snapshots, Transform)]
 pub struct DroppedItem {
-    #[allow(unused)]
     pub id: DroppedItemId,
     pub stack: ItemStack,
 }

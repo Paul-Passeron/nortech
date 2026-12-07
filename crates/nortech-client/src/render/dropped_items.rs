@@ -1,3 +1,5 @@
+use std::f32::consts::TAU;
+
 use bevy::{
     light::NotShadowCaster, platform::collections::HashMap, prelude::*,
 };
@@ -8,23 +10,31 @@ use crate::{
     render::items::ItemTextures, sets::ClientSet,
 };
 
-/// Draws every dropped item as a billboard: one unlit quad with the item's
-/// texture, turned to face the camera every frame. See
-/// `docs/dropped-items.md` for the heavier options.
 pub struct DroppedItemRenderPlugin;
 
-/// The quad shared by every dropped item.
+#[derive(Component)]
+struct ItemSprite {
+    phase: f32,
+}
+
+#[derive(Component)]
+struct ItemSpriteEntity(Entity);
+
 #[derive(Resource)]
 struct BillboardMesh(Handle<Mesh>);
 
-/// One material per item type, so every item of a type shares its mesh and
-/// material and they batch into a single draw.
 #[derive(Default, Resource)]
 struct BillboardMaterials(HashMap<ItemId, Handle<StandardMaterial>>);
 
 impl DroppedItemRenderPlugin {
-    /// The size of the server's collision box (`DroppedItem::SIZE` in core).
     const SIZE: f32 = 0.5;
+    const BOB_HEIGHT: f32 = 0.1;
+    const BOB_PERIOD_SECS: f32 = 2.0;
+
+    fn phase_of(item: &DroppedItem) -> f32 {
+        const GOLDEN: f32 = 0.618_034;
+        (item.id.0 as f32 * GOLDEN).fract() * TAU
+    }
 
     fn create_mesh(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>) {
         let mesh = meshes.add(Rectangle::new(Self::SIZE, Self::SIZE));
@@ -57,8 +67,11 @@ impl DroppedItemRenderPlugin {
         textures: Res<ItemTextures>,
         mut cache: ResMut<BillboardMaterials>,
         mut materials: ResMut<Assets<StandardMaterial>>,
-        changed: Query<(Entity, &DroppedItem), Changed<DroppedItem>>,
-        all: Query<(Entity, &DroppedItem)>,
+        changed: Query<
+            (Entity, &DroppedItem, Option<&ItemSpriteEntity>),
+            Changed<DroppedItem>,
+        >,
+        all: Query<(Entity, &DroppedItem, Option<&ItemSpriteEntity>)>,
     ) {
         let rebuild = textures.is_changed();
         if rebuild {
@@ -71,18 +84,38 @@ impl DroppedItemRenderPlugin {
         } else {
             changed.iter().collect()
         };
-        for (entity, item) in items {
-            let material = Self::material(
+        for (entity, item, sprite) in items {
+            let material = MeshMaterial3d(Self::material(
                 item.stack.item.id,
                 &mut cache,
                 &mut materials,
                 &textures,
-            );
-            commands.entity(entity).insert((
-                Mesh3d(mesh.0.clone()),
-                MeshMaterial3d(material),
-                NotShadowCaster,
             ));
+            if let Some(sprite) = sprite {
+                commands.entity(sprite.0).insert(material);
+                continue;
+            }
+            let sprite = commands
+                .spawn((
+                    ItemSprite { phase: Self::phase_of(item) },
+                    Mesh3d(mesh.0.clone()),
+                    material,
+                    NotShadowCaster,
+                    Transform::default(),
+                    ChildOf(entity),
+                ))
+                .id();
+            commands
+                .entity(entity)
+                .insert((ItemSpriteEntity(sprite), Visibility::default()));
+        }
+    }
+
+    fn bob(time: Res<Time>, mut sprites: Query<(&ItemSprite, &mut Transform)>) {
+        let t = time.elapsed_secs() * TAU / Self::BOB_PERIOD_SECS;
+        for (sprite, mut transform) in &mut sprites {
+            let wave = 0.5f32.mul_add((t + sprite.phase).sin(), 0.5);
+            transform.translation.y = Self::BOB_HEIGHT * wave;
         }
     }
 
@@ -90,7 +123,7 @@ impl DroppedItemRenderPlugin {
         camera: Single<&Transform, With<FlyCamera>>,
         mut items: Query<
             &mut Transform,
-            (With<DroppedItem>, Without<FlyCamera>),
+            (With<ItemSprite>, Without<FlyCamera>),
         >,
     ) {
         let rotation = camera.rotation;
@@ -106,7 +139,7 @@ impl Plugin for DroppedItemRenderPlugin {
             .add_systems(Startup, Self::create_mesh)
             .add_systems(
                 Update,
-                (Self::assign_materials, Self::face_camera)
+                (Self::assign_materials, Self::bob, Self::face_camera)
                     .in_set(ClientSet::Render),
             );
     }
