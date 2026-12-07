@@ -4,8 +4,8 @@ use glam::Vec3;
 use nortech_core::{
     player::PlayerId,
     protocol::{
-        DroppedItemId, DroppedItemMergeMsg, DroppedItemUpdateMsg,
-        InventorySyncMsg,
+        DroppedItemDeleteMsg, DroppedItemId, DroppedItemMergeMsg,
+        DroppedItemUpdateMsg, InventorySyncMsg,
     },
 };
 
@@ -39,12 +39,17 @@ impl Server {
             pick_ups.entry(player).or_default().push(dropped_id);
         }
         for (player, pick_ups) in pick_ups {
+            let client = self.client_of_player(player);
             for pick_up in pick_ups {
                 if !self.pick_up(player, pick_up) {
                     continue;
                 }
                 updates.remove(&pick_up);
                 self.remove_dropped_item(pick_up);
+                self.send(
+                    Target::Client(client),
+                    DroppedItemDeleteMsg { id: pick_up },
+                );
             }
         }
     }
