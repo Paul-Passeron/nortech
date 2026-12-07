@@ -167,7 +167,7 @@ impl Snapshots {
     const MAX_KEEP: Duration = Duration::from_secs(30);
     const MAX_COUNT: usize = 200;
     /// About two server ticks.
-    const INTERP_DELAY: Duration = Duration::from_millis(100);
+    pub const INTERP_DELAY: Duration = Duration::from_millis(100);
 
     pub fn sync(&mut self) {
         let current = Instant::now();
