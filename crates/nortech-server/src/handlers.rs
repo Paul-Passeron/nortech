@@ -5,10 +5,10 @@ use nortech_core::{
     menu::{ClickButton, SlotRef},
     player::{PlayerId, player_aabb_from_eye_position},
     protocol::{
-        BreakBlockMsg, ClientMsg, CloseMenuMsg, HeldSyncMsg, HelloMsg,
-        InventoryClickMsg, InventorySyncMsg, MenuClickMsg, OpenMenuMsg,
-        PlaceBlockMsg, PlayerConnectedMsg, PlayerMoveMsg, PlayerMovedMsg,
-        UseBlockMsg, WelcomeMsg, transport::ConnectionError,
+        BreakBlockMsg, ClientMsg, CloseMenuMsg, DropItemMsg, HeldSyncMsg,
+        HelloMsg, InventoryClickMsg, InventorySyncMsg, MenuClickMsg,
+        OpenMenuMsg, PlaceBlockMsg, PlayerConnectedMsg, PlayerMoveMsg,
+        PlayerMovedMsg, UseBlockMsg, WelcomeMsg, transport::ConnectionError,
     },
 };
 
@@ -349,7 +349,12 @@ impl Server {
                 self.handle_close_menu(client, close_menu_msg);
             }
             ClientMsg::Bye(_) => self.handle_bye(client),
+            ClientMsg::DropItem(drop_item) => self.handle_drop_item(drop_item),
         }
+    }
+
+    pub fn handle_drop_item(&mut self, drop_item: DropItemMsg) {
+        eprintln!("TODO: handle_drop_item {drop_item:?}");
     }
 
     fn handle_bye(&mut self, client: ClientId) {

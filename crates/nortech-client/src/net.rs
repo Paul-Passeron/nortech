@@ -6,10 +6,10 @@ use nortech_core::{
     player::PlayerPosition,
     protocol::{
         BlockChangedMsg, ChunkDataMsg, ChunkUnloadMsg, ClientMsg,
-        EditResultMsg, HeldSyncMsg, HelloMsg, InventorySyncMsg,
-        InventoryUpdateAction, InventoryUpdateMsg, MenuClosedMsg,
-        MenuUpdateMsg, PlayerConnectedMsg, PlayerDisconnectedMsg,
-        PlayerMovedMsg, ServerMsg, WelcomeMsg,
+        DroppedItemMergeMsg, DroppedItemUpdateMsg, EditResultMsg, HeldSyncMsg,
+        HelloMsg, InventorySyncMsg, InventoryUpdateAction, InventoryUpdateMsg,
+        ItemDroppedMsg, MenuClosedMsg, MenuUpdateMsg, PlayerConnectedMsg,
+        PlayerDisconnectedMsg, PlayerMovedMsg, ServerMsg, WelcomeMsg,
         channel::channel_pair,
         network::NetworkConnection,
         transport::{Connection, ConnectionError},
@@ -258,6 +258,15 @@ fn handle_server_message(
         ServerMsg::PlayerDisconnected(player_disconnected) => {
             handle_player_disconnected(commands, player_disconnected);
         }
+        ServerMsg::ItemDropped(item_dropped) => {
+            handle_item_dropped(item_dropped, &logger)
+        }
+        ServerMsg::DroppedItemUpdate(dropped_item_update) => {
+            handle_dropped_item_update(dropped_item_update, &logger)
+        }
+        ServerMsg::DroppedItemsMerge(dropped_item_merge) => {
+            handle_dropped_item_merge(dropped_item_merge, &logger)
+        }
     }
 }
 
@@ -483,4 +492,26 @@ fn handle_player_disconnected(
     player_disconnected: PlayerDisconnectedMsg,
 ) {
     commands.write_message(PlayerLeft { id: player_disconnected.player });
+}
+
+fn handle_item_dropped(item_dropped: ItemDroppedMsg, logger: &Logger) {
+    logger.warn(format!("TODO: handle_item_dropped: {item_dropped:?}"));
+}
+
+fn handle_dropped_item_update(
+    dropped_item_update: DroppedItemUpdateMsg,
+    logger: &Logger,
+) {
+    logger.warn(format!(
+        "TODO: handle_dropped_item_update: {dropped_item_update:?}"
+    ));
+}
+
+fn handle_dropped_item_merge(
+    dropped_item_merge: DroppedItemMergeMsg,
+    logger: &Logger,
+) {
+    logger.warn(format!(
+        "TODO: handle_dropped_item_merge: {dropped_item_merge:?}"
+    ));
 }

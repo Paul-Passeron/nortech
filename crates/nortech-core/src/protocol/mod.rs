@@ -1,4 +1,4 @@
-use std::fmt;
+use std::{fmt, num::NonZeroU32};
 
 use glam::Vec3;
 use macros::messages;
@@ -29,7 +29,7 @@ messages! {
 
         #[derive(Copy, PartialEq)]
         PlayerMove(PlayerMoveMsg) {
-            pub id: PlayerMoveId,
+            pub id: MoveId,
             pub pos: Vec3,
             pub yaw: f32,
             pub pitch: f32,
@@ -78,6 +78,12 @@ messages! {
         #[derive(Copy, PartialEq, Eq)]
         CloseMenu(CloseMenuMsg) {
             pub menu: MenuId,
+        },
+
+        #[derive(PartialEq)]
+        DropItem(DropItemMsg) {
+            pub slot: usize,
+            pub ammount: NonZeroU32,
         },
 
         #[derive(Copy, PartialEq, Eq)]
@@ -186,10 +192,27 @@ messages! {
         /// and can include this client as well.
         PlayerMoved(PlayerMovedMsg) {
            pub player: PlayerId,
-           pub id: PlayerMoveId,
+           pub id: MoveId,
            pub translation: Vec3,
            pub yaw: f32,
            pub pitch: f32,
+        },
+
+        ItemDropped(ItemDroppedMsg) {
+            pub id: DroppedItemId,
+            pub pos: Vec3,
+            pub item: ItemStack,
+        },
+
+        DroppedItemUpdate(DroppedItemUpdateMsg) {
+            pub id: DroppedItemId,
+            pub pos: Vec3,
+        },
+
+        DroppedItemsMerge(DroppedItemMergeMsg) {
+            pub items: [DroppedItemId; 2],
+            pub new_id: DroppedItemId,
+            pub pos: Vec3,
         }
     }
 }
@@ -211,9 +234,14 @@ pub struct EditId(pub u32);
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize,
 )]
-pub struct PlayerMoveId(pub u32);
+pub struct MoveId(pub u32);
 
-impl PlayerMoveId {
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize,
+)]
+pub struct DroppedItemId(pub u32);
+
+impl MoveId {
     /// That assumes that two ids meaningfully compared are at least `u32::MAX /
     /// 2` apart
     pub fn is_newer(self, than: Self) -> bool {
@@ -231,6 +259,14 @@ impl PlayerMoveId {
 }
 
 impl EditId {
+    /// The id following this one.
+    #[must_use]
+    pub const fn next(self) -> Self {
+        Self(self.0.wrapping_add(1))
+    }
+}
+
+impl DroppedItemId {
     /// The id following this one.
     #[must_use]
     pub const fn next(self) -> Self {
