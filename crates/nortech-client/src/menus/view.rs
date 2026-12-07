@@ -18,7 +18,7 @@ use crate::{
     player::Player,
     sets::ClientSet,
     ui::{
-        slots::{SlotStacks, SlotView, slot_grid},
+        slots::{SlotStacks, SlotView, SlotsPlugin, slot_grid},
         theme::{
             MENU_TITLE_FONT_SIZE, PANEL_BG_COLOR, PANEL_PADDING,
             PROGRESS_BG_COLOR, PROGRESS_FILL_COLOR, PROGRESS_HEIGHT,
@@ -185,7 +185,9 @@ impl Plugin for MenuViewPlugin {
             Update,
             (
                 Self::open_on_insert.run_if(resource_added::<ServerMenu>),
-                Self::sync.run_if(in_state(Menu::Server)),
+                Self::sync
+                    .run_if(in_state(Menu::Server))
+                    .before(SlotsPlugin::refresh_slot_views),
             )
                 .chain()
                 .in_set(ClientSet::Ui),
@@ -196,8 +198,8 @@ impl Plugin for MenuViewPlugin {
 }
 
 /// Whether `b` can be shown by patching the values of a tree built for `a`:
-/// same elements, same slot counts. Only stacks, progress values and label
-/// texts may differ.
+/// same elements, same slot counts. Only stacks, progress values and maxima,
+/// and label texts may differ.
 fn same_layout(a: &[MenuElement], b: &[MenuElement]) -> bool {
     a.len() == b.len()
         && a.iter().zip(b).all(|pair| match pair {
@@ -206,9 +208,9 @@ fn same_layout(a: &[MenuElement], b: &[MenuElement]) -> bool {
                 MenuElement::Slots { colums: c2, first: f2, stacks: s2 },
             ) => c1 == c2 && f1 == f2 && s1.len() == s2.len(),
             (
-                MenuElement::Progress { max: m1, kind: k1, .. },
-                MenuElement::Progress { max: m2, kind: k2, .. },
-            ) => m1 == m2 && k1 == k2,
+                MenuElement::Progress { kind: k1, .. },
+                MenuElement::Progress { kind: k2, .. },
+            ) => k1 == k2,
             (MenuElement::Label(_), MenuElement::Label(_)) => true,
             (MenuElement::Row(r1), MenuElement::Row(r2)) => same_layout(r1, r2),
             _ => false,

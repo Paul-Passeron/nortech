@@ -5,6 +5,7 @@ pub const TICK_PER_SECOND: u32 = 20;
 pub mod aabb;
 mod block;
 pub mod entities;
+pub mod inventory;
 pub mod items;
 pub mod menu;
 pub mod meshing;

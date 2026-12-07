@@ -1,4 +1,5 @@
 use super::*;
+use crate::items::ItemMetadata;
 
 fn registry() -> ItemRegistry {
     let mut r = ItemRegistry::new();

@@ -1,9 +1,12 @@
 use bevy::{dev_tools::fps_overlay::FpsOverlayPlugin, prelude::*};
 use clap::Parser;
-use nortech_core::{items::Inventory, player::PlayerId, registry::Registries};
+use nortech_core::{
+    inventory::Inventory, player::PlayerId, registry::Registries,
+};
 
 use crate::{
     cli::CliArgs,
+    dropped_items::DroppedItemsPlugin,
     logging::{LoggingLevel, LoggingPlugin},
     menus::MenuPlugin,
     net::NetPlugin,
@@ -12,8 +15,9 @@ use crate::{
     registry::RegistryPlugin,
     render::{
         chunk::ChunkRenderPlugin, crosshair::CrosshairPlugin,
-        items::ItemTexturesPlugin, lighting::LightingPlugin,
-        players::PlayerRenderPlugin, textures::BlockTexturesPlugin,
+        dropped_items::DroppedItemRenderPlugin, items::ItemTexturesPlugin,
+        lighting::LightingPlugin, players::PlayerRenderPlugin,
+        textures::BlockTexturesPlugin,
     },
     sets::ClientSetsPlugin,
     ui::UiPlugin,
@@ -24,6 +28,7 @@ use crate::{
 };
 
 mod cli;
+mod dropped_items;
 mod logging;
 mod menus;
 mod net;
@@ -81,7 +86,10 @@ fn main() {
             ItemTexturesPlugin,
             MenuPlugin,
             UiPlugin,
-            (OtherPlayersPlugin, PlayerRenderPlugin),
+            (
+                (OtherPlayersPlugin, PlayerRenderPlugin),
+                (DroppedItemsPlugin, DroppedItemRenderPlugin),
+            ),
         ))
         .run();
 }

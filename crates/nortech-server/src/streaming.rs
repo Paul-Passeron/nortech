@@ -113,6 +113,7 @@ impl Server {
         for pos in to_unload {
             self.send(Target::Client(client), ChunkUnloadMsg { pos });
             self.clients.get_mut(&client).unwrap().sent_chunks.remove(&pos);
+            self.forget_dropped_items_in_chunk(client, pos);
         }
 
         let mut sent = 0;
@@ -123,12 +124,17 @@ impl Server {
             let Some(chunk) = self.world.store().get(pos) else {
                 continue;
             };
-            let msg = ChunkDataMsg {
-                pos,
-                chunk: chunk.clone(),
-                players_in_chunk: self.players_in_chunk(pos),
-            };
-            self.send(Target::Client(client), msg);
+            self.send(
+                Target::Client(client),
+                ChunkDataMsg {
+                    pos,
+                    chunk: chunk.clone(),
+                    players_in_chunk: self.players_in_chunk(pos),
+                },
+            );
+
+            self.send_all_dropped_items_in_chunk_to_client(client, pos);
+
             self.clients.get_mut(&client).unwrap().sent_chunks.insert(pos);
             sent += 1;
         }
@@ -138,6 +144,29 @@ impl Server {
             if let Some(wanted) = &mut state.wanted_chunks {
                 wanted.complete = true;
             }
+        }
+    }
+
+    /// Shows `client` every dropped item in the chunk it was just sent.
+    fn send_all_dropped_items_in_chunk_to_client(
+        &mut self,
+        client: ClientId,
+        pos: ChunkPos,
+    ) {
+        let Some(player) = self.player_of_client(client) else {
+            return;
+        };
+        let in_chunk: Vec<_> = self
+            .world
+            .dropped_items()
+            .filter(|&id| {
+                self.world
+                    .get_dropped_item(id)
+                    .is_some_and(|item| item.chunk_pos() == pos)
+            })
+            .collect();
+        for id in in_chunk {
+            self.show_dropped_item(player, id);
         }
     }
 }

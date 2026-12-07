@@ -25,6 +25,7 @@ use crate::{
 };
 
 mod clients;
+mod dropped_items;
 mod handlers;
 mod inventory;
 mod menus;
@@ -218,6 +219,7 @@ impl Server {
         self.handle_messages();
         self.load_and_unload_chunks_around_players();
         self.tick_entities();
+        self.tick_dropped_items();
         self.drain_world_commands();
         self.drain_outbox();
     }
