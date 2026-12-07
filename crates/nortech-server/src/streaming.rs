@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use nortech_core::{
     BlockPos, ChunkPos,
     player::PlayerId,
-    protocol::{ChunkDataMsg, ChunkUnloadMsg},
+    protocol::{ChunkDataMsg, ChunkUnloadMsg, ItemDroppedMsg},
     streaming::closest_chunks,
 };
 
@@ -123,12 +123,17 @@ impl Server {
             let Some(chunk) = self.world.store().get(pos) else {
                 continue;
             };
-            let msg = ChunkDataMsg {
-                pos,
-                chunk: chunk.clone(),
-                players_in_chunk: self.players_in_chunk(pos),
-            };
-            self.send(Target::Client(client), msg);
+            self.send(
+                Target::Client(client),
+                ChunkDataMsg {
+                    pos,
+                    chunk: chunk.clone(),
+                    players_in_chunk: self.players_in_chunk(pos),
+                },
+            );
+
+            self.send_all_dropped_items_in_chunk_to_client(client, pos);
+
             self.clients.get_mut(&client).unwrap().sent_chunks.insert(pos);
             sent += 1;
         }
@@ -138,6 +143,33 @@ impl Server {
             if let Some(wanted) = &mut state.wanted_chunks {
                 wanted.complete = true;
             }
+        }
+    }
+
+    fn send_all_dropped_items_in_chunk_to_client(
+        &mut self,
+        client: ClientId,
+        pos: ChunkPos,
+    ) {
+        for dropped_item_id in self.world.dropped_items().collect::<Vec<_>>() {
+            let Some(dropped_item) =
+                self.world.get_dropped_item(dropped_item_id)
+            else {
+                continue;
+            };
+            if dropped_item.chunk_pos() != pos {
+                continue;
+            }
+            let drop_pos = dropped_item.pos();
+            let drop_item = dropped_item.stack().clone();
+            self.send(
+                Target::Client(client),
+                ItemDroppedMsg {
+                    id: dropped_item_id,
+                    pos: drop_pos,
+                    item: drop_item,
+                },
+            );
         }
     }
 }

@@ -19,6 +19,7 @@ pub struct DroppedItem {
 
     pos: Vec3,
     velocity: Vec3,
+    lifespan: u32,
 }
 
 const DT: f32 = 1.0 / TICK_PER_SECOND as f32;
@@ -34,6 +35,7 @@ impl DroppedItem {
     const PICKUP_RADIUS: f32 = 2.0;
     const MERGE_RADIUS: f32 = 0.8;
     const DEFAULT_THROW_SPEED: f32 = 5.0;
+    const MIN_PICK_UP_LIFETIME: u32 = 20;
 
     fn collision_aabb(&self) -> Aabb {
         Self::CENTERED_AABB + self.pos
@@ -60,8 +62,18 @@ impl DroppedItem {
         self.stack().id()
     }
 
+    pub fn lifespan(&self) -> u32 {
+        self.lifespan
+    }
+
+    pub fn can_be_picked_up(&self) -> bool {
+        self.lifespan() > Self::MIN_PICK_UP_LIFETIME
+    }
+
     /// Returns true if the item moved
     pub fn step(&mut self, world: &World, registry: &BlockRegistry) -> bool {
+        self.lifespan = self.lifespan.saturating_add(1);
+
         // This is a fixed update, ran once per tick, hence the `DT`
         // constant
         let old_pos = self.pos;
@@ -98,8 +110,22 @@ impl DroppedItem {
         true
     }
 
+    pub fn merged(&self, mergee: &Self) -> Self {
+        let stack = ItemStack {
+            count: (self.count().get() + mergee.count().get())
+                .try_into()
+                .unwrap(),
+            ..self.stack().clone()
+        };
+        Self::new(
+            stack,
+            self.pos.midpoint(mergee.pos),
+            self.velocity.midpoint(mergee.velocity),
+        )
+    }
+
     pub fn new(stack: ItemStack, pos: Vec3, velocity: Vec3) -> Self {
-        Self { stack, pos, velocity }
+        Self { stack, pos, velocity, lifespan: 0 }
     }
 
     pub fn new_with_default_velocity(

@@ -195,6 +195,18 @@ impl ServerWorld {
             })
     }
 
+    pub fn dropped_items(&self) -> impl Iterator<Item = DroppedItemId> + '_ {
+        self.dropped_items.keys().copied()
+    }
+
+    pub fn get_dropped_item(&self, id: DroppedItemId) -> Option<&DroppedItem> {
+        self.dropped_items.get(&id)
+    }
+
+    pub fn remove_dropped_item(&mut self, dropped_id: DroppedItemId) {
+        self.dropped_items.remove(&dropped_id);
+    }
+
     pub fn dropped_items_and_world(
         &mut self,
     ) -> (&World, impl Iterator<Item = (DroppedItemId, &mut DroppedItem)>) {
