@@ -3,7 +3,7 @@ use std::num::NonZeroU32;
 use glam::{EulerRot, Quat, Vec3};
 
 use crate::{
-    TICK_PER_SECOND, World,
+    BlockPos, ChunkPos, TICK_PER_SECOND, World,
     aabb::Aabb,
     inventory::Inventory,
     items::{ItemStack, ItemType},
@@ -109,5 +109,18 @@ impl DroppedItem {
         let dir = quat * Vec3::NEG_Z;
         let velocity = dir * Self::DEFAULT_THROW_SPEED;
         Self::new(stack, pos, velocity)
+    }
+
+    pub fn pos(&self) -> Vec3 {
+        self.pos
+    }
+
+    pub fn block_pos(&self) -> BlockPos {
+        let ceiled = self.pos().ceil().as_ivec3();
+        BlockPos::new(ceiled.x, ceiled.y, ceiled.z)
+    }
+
+    pub fn chunk_pos(&self) -> ChunkPos {
+        self.block_pos().chunk()
     }
 }

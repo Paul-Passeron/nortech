@@ -3,6 +3,8 @@ use std::collections::BTreeMap;
 use nortech_core::{
     BlockId, BlockPos, Chunk, ChunkPos, LocalPos, World, WorldStore,
     entities::{BlockCtx, BlockEntity, WorldCmd},
+    items::dropped::DroppedItem,
+    protocol::DroppedItemId,
     registry::{Registries, entities::BlockEntityTypeRegistry},
 };
 
@@ -15,11 +17,16 @@ pub struct ServerWorld {
     world: World,
     block_entities:
         BTreeMap<ChunkPos, BTreeMap<LocalPos, Box<dyn BlockEntity>>>,
+    dropped_items: BTreeMap<DroppedItemId, DroppedItem>,
 }
 
 impl ServerWorld {
     pub fn empty() -> Self {
-        Self { world: World::empty(), block_entities: BTreeMap::new() }
+        Self {
+            world: World::empty(),
+            block_entities: BTreeMap::new(),
+            dropped_items: BTreeMap::new(),
+        }
     }
 
     pub const fn world(&self) -> &World {
@@ -119,7 +126,7 @@ impl ServerWorld {
     }
 
     pub fn unload_chunk(&mut self, pos: ChunkPos) -> bool {
-        // Do not remove entities !
+        // Do not remove entities or dropped items !
         self.world.unload_chunk(pos)
     }
 
@@ -184,6 +191,20 @@ impl ServerWorld {
                     .iter_mut()
                     .map(|(pos, entity)| (*bpos + *pos, entity.as_mut()))
             })
+    }
+
+    pub fn dropped_items_and_world(
+        &mut self,
+    ) -> (&World, impl Iterator<Item = (DroppedItemId, &mut DroppedItem)>) {
+        (
+            &self.world,
+            self.dropped_items
+                .iter_mut()
+                .filter(|(_, dropped)| {
+                    self.world.is_loaded(dropped.chunk_pos())
+                })
+                .map(|(id, dropped)| (*id, dropped)),
+        )
     }
 }
 
