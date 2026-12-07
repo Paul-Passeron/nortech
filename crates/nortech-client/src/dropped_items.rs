@@ -1,15 +1,14 @@
 use bevy::{platform::collections::HashMap, prelude::*};
-use nortech_core::{BlockPos, items::ItemStack, protocol::DroppedItemId};
+use nortech_core::{items::ItemStack, protocol::DroppedItemId};
 
-use crate::{
-    net::NetPlugin, other_players::Snapshots, sets::ClientSet, world::WorldRes,
-};
+use crate::{net::NetPlugin, other_players::Snapshots, sets::ClientSet};
 
 /// An item lying in the world, as told by the server. `Transform` is its
 /// (smoothed) centre.
 #[derive(Debug, Component)]
 #[require(Snapshots, Transform)]
 pub struct DroppedItem {
+    #[allow(unused)]
     pub id: DroppedItemId,
     pub stack: ItemStack,
 }
@@ -61,7 +60,6 @@ impl Plugin for DroppedItemsPlugin {
                     move_dropped_items,
                     merge_dropped_items,
                     remove_dropped_items,
-                    despawn_unloaded_dropped_items,
                     interpolate_dropped_items,
                 )
                     .chain()
@@ -169,24 +167,6 @@ fn remove_dropped_items(
         if let Some(entity) = known.0.remove(&msg.id) {
             commands.entity(entity).despawn();
         }
-    }
-}
-
-/// The server doesn't send a removal for items whose chunk this client
-/// unloads: they go with their chunk, and are sent again with it.
-fn despawn_unloaded_dropped_items(
-    mut commands: Commands,
-    mut known: ResMut<DroppedItems>,
-    world: Res<WorldRes>,
-    items: Query<(Entity, &DroppedItem, &Transform)>,
-) {
-    for (entity, item, transform) in &items {
-        let p = transform.translation.floor().as_ivec3();
-        if world.world.is_loaded(BlockPos::new(p.x, p.y, p.z).chunk()) {
-            continue;
-        }
-        known.0.remove(&item.id);
-        commands.entity(entity).despawn();
     }
 }
 

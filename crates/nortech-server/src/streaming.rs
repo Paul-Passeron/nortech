@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use nortech_core::{
     BlockPos, ChunkPos,
     player::PlayerId,
-    protocol::{ChunkDataMsg, ChunkUnloadMsg, ItemDroppedMsg},
+    protocol::{ChunkDataMsg, ChunkUnloadMsg},
     streaming::closest_chunks,
 };
 
@@ -113,6 +113,7 @@ impl Server {
         for pos in to_unload {
             self.send(Target::Client(client), ChunkUnloadMsg { pos });
             self.clients.get_mut(&client).unwrap().sent_chunks.remove(&pos);
+            self.forget_dropped_items_in_chunk(client, pos);
         }
 
         let mut sent = 0;
@@ -146,30 +147,26 @@ impl Server {
         }
     }
 
+    /// Shows `client` every dropped item in the chunk it was just sent.
     fn send_all_dropped_items_in_chunk_to_client(
         &mut self,
         client: ClientId,
         pos: ChunkPos,
     ) {
-        for dropped_item_id in self.world.dropped_items().collect::<Vec<_>>() {
-            let Some(dropped_item) =
-                self.world.get_dropped_item(dropped_item_id)
-            else {
-                continue;
-            };
-            if dropped_item.chunk_pos() != pos {
-                continue;
-            }
-            let drop_pos = dropped_item.pos();
-            let drop_item = dropped_item.stack().clone();
-            self.send(
-                Target::Client(client),
-                ItemDroppedMsg {
-                    id: dropped_item_id,
-                    pos: drop_pos,
-                    item: drop_item,
-                },
-            );
+        let Some(player) = self.player_of_client(client) else {
+            return;
+        };
+        let in_chunk: Vec<_> = self
+            .world
+            .dropped_items()
+            .filter(|&id| {
+                self.world
+                    .get_dropped_item(id)
+                    .is_some_and(|item| item.chunk_pos() == pos)
+            })
+            .collect();
+        for id in in_chunk {
+            self.show_dropped_item(player, id);
         }
     }
 }

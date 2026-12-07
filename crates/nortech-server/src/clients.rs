@@ -7,7 +7,7 @@ use nortech_core::{
     items::ItemStack,
     player::{PlayerId, PlayerPosition, default_player_inventory},
     protocol::{
-        ClientMsg, PlayerDisconnectedMsg, PlayerInfo, ServerMsg,
+        ClientMsg, DroppedItemId, PlayerDisconnectedMsg, PlayerInfo, ServerMsg,
         transport::Connection,
     },
 };
@@ -41,6 +41,10 @@ pub struct PlayerState {
 
     pub inventory: Inventory,
     pub held: Option<ItemStack>,
+
+    /// Dropped items this player's client was told about and still shows.
+    /// Every message about one of them goes to the players that saw it.
+    pub seen_dropped_items: HashSet<DroppedItemId>,
 }
 
 impl Server {
@@ -107,6 +111,7 @@ impl Server {
             pitch: 0.0,
             inventory: default_player_inventory(&self.registries.items),
             held: None,
+            seen_dropped_items: HashSet::new(),
         };
         let player_id = PlayerId(self.next_player_id);
         self.next_player_id += 1;

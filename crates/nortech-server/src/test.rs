@@ -8,9 +8,10 @@ use nortech_core::{
     menu::ClickButton,
     player::INVENTORY_CAPACITY,
     protocol::{
-        BlockChangedMsg, BreakBlockMsg, CloseMenuMsg, EditId, EditResultMsg,
-        HelloMsg, InventoryClickMsg, PlaceBlockMsg, MoveId,
-        PlayerMoveMsg, UseBlockMsg, transport::ConnectionError,
+        BlockChangedMsg, BreakBlockMsg, CloseMenuMsg, DropItemMsg,
+        DroppedItemId, EditId, EditResultMsg, HelloMsg, InventoryClickMsg,
+        MoveId, PlaceBlockMsg, PlayerMoveMsg, UseBlockMsg,
+        transport::ConnectionError,
     },
     registry::blocks::BlockDef,
 };
@@ -449,4 +450,82 @@ fn block_placed_by_a_world_command_is_sent_to_every_client() {
     // The breaker must get the change after its edit answer, or the answer
     // (air) would overwrite it on the client.
     assert!(answer.unwrap() < placed_back.unwrap());
+}
+
+/// `a` drops one coal from slot 0. Both players spawn at the same place, so
+/// both have the item's chunk.
+fn drop_coal(s: &mut Server, a: ClientId) -> DroppedItemId {
+    give(s, a, 0, "coal", 3);
+    s.outbox.clear();
+    s.handle(a, DropItemMsg { slot: 0, amount: 1.try_into().unwrap() }.into());
+    s.world.dropped_items().next().unwrap()
+}
+
+fn has_seen(s: &Server, client: ClientId, id: DroppedItemId) -> bool {
+    let player = s.player_of_client(client).unwrap();
+    s.player_state(player).seen_dropped_items.contains(&id)
+}
+
+#[test]
+fn dropping_shows_the_item_to_players_with_its_chunk() {
+    let (mut s, a, b, _) = two_players();
+    let id = drop_coal(&mut s, a);
+    for client in [a, b] {
+        assert!(has_seen(&s, client, id));
+        assert!(sent_to(&s, client, |m| matches!(
+            m,
+            ServerMsg::ItemDropped(msg) if msg.id == id
+        )));
+    }
+}
+
+#[test]
+fn updates_follow_the_players_that_saw_the_item() {
+    let (mut s, a, b, _) = two_players();
+    let id = drop_coal(&mut s, a);
+    let chunk = s.world.get_dropped_item(id).unwrap().chunk_pos();
+    // `b` no longer has the chunk, without having been told to unload it.
+    s.clients.get_mut(&b).unwrap().sent_chunks.remove(&chunk);
+    s.outbox.clear();
+
+    s.send_dropped_item_update(id);
+    for client in [a, b] {
+        assert!(sent_to(&s, client, |m| matches!(
+            m,
+            ServerMsg::DroppedItemUpdate(msg) if msg.id == id
+        )));
+    }
+}
+
+#[test]
+fn deleting_tells_every_player_that_saw_the_item() {
+    let (mut s, a, b, _) = two_players();
+    let id = drop_coal(&mut s, a);
+    s.outbox.clear();
+
+    s.delete_dropped_item(id);
+    for client in [a, b] {
+        assert!(!has_seen(&s, client, id));
+        assert!(sent_to(&s, client, |m| matches!(
+            m,
+            ServerMsg::DroppedItemsDelete(msg) if msg.id == id
+        )));
+    }
+}
+
+#[test]
+fn unloading_a_chunk_forgets_its_items_for_that_player_only() {
+    let (mut s, a, b, _) = two_players();
+    let id = drop_coal(&mut s, a);
+    let chunk = s.world.get_dropped_item(id).unwrap().chunk_pos();
+    s.outbox.clear();
+
+    s.forget_dropped_items_in_chunk(b, chunk);
+    assert!(has_seen(&s, a, id));
+    assert!(!has_seen(&s, b, id));
+    assert!(sent_to(&s, b, |m| matches!(
+        m,
+        ServerMsg::DroppedItemsDelete(msg) if msg.id == id
+    )));
+    assert!(!sent_to(&s, a, |m| matches!(m, ServerMsg::DroppedItemsDelete(_))));
 }

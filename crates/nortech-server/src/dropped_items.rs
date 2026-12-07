@@ -2,14 +2,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use glam::Vec3;
 use nortech_core::{
+    ChunkPos,
     player::PlayerId,
     protocol::{
         DroppedItemDeleteMsg, DroppedItemId, DroppedItemMergeMsg,
-        DroppedItemUpdateMsg, InventorySyncMsg,
+        DroppedItemUpdateMsg, InventorySyncMsg, ItemDroppedMsg, ServerMsg,
     },
 };
 
-use crate::{Server, Target};
+use crate::{Server, Target, clients::ClientId};
 
 impl Server {
     fn tick_dropped_items_physics(&mut self) -> BTreeSet<DroppedItemId> {
@@ -39,17 +40,12 @@ impl Server {
             pick_ups.entry(player).or_default().push(dropped_id);
         }
         for (player, pick_ups) in pick_ups {
-            let client = self.client_of_player(player);
             for pick_up in pick_ups {
                 if !self.pick_up(player, pick_up) {
                     continue;
                 }
                 updates.remove(&pick_up);
-                self.remove_dropped_item(pick_up);
-                self.send(
-                    Target::Client(client),
-                    DroppedItemDeleteMsg { id: pick_up },
-                );
+                self.delete_dropped_item(pick_up);
             }
         }
     }
@@ -145,18 +141,7 @@ impl Server {
             self.remove_dropped_item(dropped_id);
             self.remove_dropped_item(mergee_id);
 
-            let Some(new) = self.world.get_dropped_item(new_id) else {
-                continue;
-            };
-
-            self.send(
-                Target::HasChunk(new.chunk_pos()),
-                DroppedItemMergeMsg {
-                    items: [dropped_id, mergee_id],
-                    new_id,
-                    pos: new.pos(),
-                },
-            );
+            self.send_dropped_items_merge([dropped_id, mergee_id], new_id);
         }
     }
 
@@ -165,15 +150,147 @@ impl Server {
         self.try_to_pickup_dropped_items(&mut updates);
         self.try_to_merge_items(&mut updates);
         for update_id in updates {
-            let Some(update) = self.world.get_dropped_item(update_id) else {
-                continue;
-            };
-            let chunk = update.chunk_pos();
-            let pos = update.pos();
-            self.send(
-                Target::HasChunk(chunk),
-                DroppedItemUpdateMsg { id: update_id, pos },
-            );
+            self.send_dropped_item_update(update_id);
+        }
+    }
+
+    fn send_to_player(&mut self, player: PlayerId, msg: impl Into<ServerMsg>) {
+        let client = self.client_of_player(player);
+        self.send(Target::Client(client), msg);
+    }
+
+    fn has_seen(&self, player: PlayerId, id: DroppedItemId) -> bool {
+        self.player_state(player).seen_dropped_items.contains(&id)
+    }
+
+    fn set_seen(&mut self, player: PlayerId, id: DroppedItemId, seen: bool) {
+        let seen_items =
+            &mut self.players.get_mut(&player).unwrap().seen_dropped_items;
+        if seen {
+            seen_items.insert(id);
+        } else {
+            seen_items.remove(&id);
+        }
+    }
+
+    fn players_who_saw(&self, id: DroppedItemId) -> Vec<PlayerId> {
+        self.players().filter(|&p| self.has_seen(p, id)).collect()
+    }
+
+    /// Sends `player` the full state of `id` and marks it as seen.
+    pub(crate) fn show_dropped_item(
+        &mut self,
+        player: PlayerId,
+        id: DroppedItemId,
+    ) {
+        let Some(item) = self.world.get_dropped_item(id) else {
+            return;
+        };
+        let msg =
+            ItemDroppedMsg { id, pos: item.pos(), item: item.stack().clone() };
+        self.send_to_player(player, msg);
+        self.set_seen(player, id, true);
+    }
+
+    /// Shows `id` to every player that has its chunk but hasn't seen it yet.
+    pub(crate) fn announce_dropped_item(&mut self, id: DroppedItemId) {
+        let Some(item) = self.world.get_dropped_item(id) else {
+            return;
+        };
+        let chunk = item.chunk_pos();
+        let newcomers: Vec<_> = self
+            .players()
+            .filter(|&p| {
+                !self.has_seen(p, id)
+                    && self
+                        .client_state(self.client_of_player(p))
+                        .sent_chunks
+                        .contains(&chunk)
+            })
+            .collect();
+        for player in newcomers {
+            self.show_dropped_item(player, id);
+        }
+    }
+
+    /// Sends the new position of `id` to every player that saw it, and shows
+    /// it to the players whose chunks it just entered.
+    pub(crate) fn send_dropped_item_update(&mut self, id: DroppedItemId) {
+        let Some(item) = self.world.get_dropped_item(id) else {
+            return;
+        };
+        let msg = DroppedItemUpdateMsg { id, pos: item.pos() };
+        for player in self.players_who_saw(id) {
+            self.send_to_player(player, msg.clone());
+        }
+        self.announce_dropped_item(id);
+    }
+
+    /// Removes `id` from the world and tells every player that saw it.
+    pub(crate) fn delete_dropped_item(&mut self, id: DroppedItemId) {
+        self.remove_dropped_item(id);
+        for player in self.players_who_saw(id) {
+            self.send_to_player(player, DroppedItemDeleteMsg { id });
+            self.set_seen(player, id, false);
+        }
+    }
+
+    fn send_dropped_items_merge(
+        &mut self,
+        items: [DroppedItemId; 2],
+        new_id: DroppedItemId,
+    ) {
+        let Some(new) = self.world.get_dropped_item(new_id) else {
+            return;
+        };
+        let merge = DroppedItemMergeMsg { items, new_id, pos: new.pos() };
+
+        for player in self.players().collect::<Vec<_>>() {
+            let seen = items.map(|id| self.has_seen(player, id));
+            for id in items {
+                self.set_seen(player, id, false);
+            }
+            match seen {
+                [true, true] => {
+                    self.send_to_player(player, merge.clone());
+                    self.set_seen(player, new_id, true);
+                }
+                [true, false] | [false, true] => {
+                    let old = if seen[0] { items[0] } else { items[1] };
+                    self.send_to_player(
+                        player,
+                        DroppedItemDeleteMsg { id: old },
+                    );
+                    self.show_dropped_item(player, new_id);
+                }
+                [false, false] => (),
+            }
+        }
+        self.announce_dropped_item(new_id);
+    }
+
+    pub(crate) fn forget_dropped_items_in_chunk(
+        &mut self,
+        client: ClientId,
+        chunk: ChunkPos,
+    ) {
+        let Some(player) = self.player_of_client(client) else {
+            return;
+        };
+        let in_chunk: Vec<_> = self
+            .player_state(player)
+            .seen_dropped_items
+            .iter()
+            .copied()
+            .filter(|&id| {
+                self.world
+                    .get_dropped_item(id)
+                    .is_some_and(|item| item.chunk_pos() == chunk)
+            })
+            .collect();
+        for id in in_chunk {
+            self.send_to_player(player, DroppedItemDeleteMsg { id });
+            self.set_seen(player, id, false);
         }
     }
 }

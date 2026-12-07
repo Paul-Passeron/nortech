@@ -8,10 +8,9 @@ use nortech_core::{
     player::{PlayerId, player_aabb_from_eye_position},
     protocol::{
         BreakBlockMsg, ClientMsg, CloseMenuMsg, DropItemMsg, HeldSyncMsg,
-        HelloMsg, InventoryClickMsg, InventorySyncMsg, ItemDroppedMsg,
-        MenuClickMsg, OpenMenuMsg, PlaceBlockMsg, PlayerConnectedMsg,
-        PlayerMoveMsg, PlayerMovedMsg, UseBlockMsg, WelcomeMsg,
-        transport::ConnectionError,
+        HelloMsg, InventoryClickMsg, InventorySyncMsg, MenuClickMsg,
+        OpenMenuMsg, PlaceBlockMsg, PlayerConnectedMsg, PlayerMoveMsg,
+        PlayerMovedMsg, UseBlockMsg, WelcomeMsg, transport::ConnectionError,
     },
 };
 
@@ -381,14 +380,8 @@ impl Server {
             return;
         };
 
-        let dropped_item = DroppedItem::new_with_default_velocity(
-            removed.clone(),
-            pos,
-            yaw,
-            pitch,
-        );
-        let chunk = dropped_item.chunk_pos();
-
+        let dropped_item =
+            DroppedItem::new_with_default_velocity(removed, pos, yaw, pitch);
         let id = self.world.add_dropped_item(dropped_item);
 
         self.send(
@@ -397,10 +390,7 @@ impl Server {
                 inventory: self.player_state(player).inventory.clone(),
             },
         );
-        self.send(
-            Target::HasChunk(chunk),
-            ItemDroppedMsg { id, pos, item: removed },
-        );
+        self.announce_dropped_item(id);
     }
 
     fn handle_bye(&mut self, client: ClientId) {
