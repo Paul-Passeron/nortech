@@ -2,12 +2,15 @@ use bevy::{
     ecs::spawn::SpawnIter, input::mouse::AccumulatedMouseScroll, prelude::*,
 };
 use nortech_core::{
-    inventory::Inventory,
+    inventory::{ExtractResponse, Inventory},
     player::{HOTBAR_COUNT, INVENTORY_CAPACITY},
+    protocol::DropItemMsg,
 };
 
 use crate::{
+    logging::Logger,
     menus::Menu,
+    net::ClientConnectionRes,
     player::Player,
     sets::ClientSet,
     ui::{
@@ -38,6 +41,7 @@ impl PlayerInventoryPlugin {
         KeyCode::Digit8,
         KeyCode::Digit9,
     ];
+    const DROP_KEY: KeyCode = KeyCode::KeyQ;
 
     /// Spawns the hotbar when no menu is open and there is none yet (see
     /// `build`). Despawned when a menu opens.
@@ -99,6 +103,47 @@ impl PlayerInventoryPlugin {
         }
     }
 
+    fn drop_selected_item(
+        keys: Res<ButtonInput<KeyCode>>,
+        mut connection: ResMut<ClientConnectionRes>,
+        logger: Res<Logger>,
+        player: Single<
+            (&mut InventoryComponent, &PlayerInventoryState),
+            With<Player>,
+        >,
+    ) {
+        if !keys.just_pressed(Self::DROP_KEY) {
+            return;
+        }
+        let (mut inventory, state) = player.into_inner();
+        let slot = state.selected_slot;
+        let Ok(slot_u16) = u16::try_from(slot) else {
+            logger.error(format!("slot {slot} does not fit in a drop message"));
+            return;
+        };
+
+        let whole_stack =
+            keys.any_pressed([KeyCode::ControlLeft, KeyCode::ControlRight]);
+        let max_amount = if whole_stack { u32::MAX } else { 1 };
+
+        let amount = match inventory.extract(slot, max_amount) {
+            Ok(ExtractResponse { removed: Some(removed) }) => removed.count,
+            // Empty slot: nothing to drop.
+            Ok(ExtractResponse { removed: None }) => return,
+            Err(err) => {
+                logger
+                    .error(format!("could not drop from slot {slot}: {err:?}"));
+                return;
+            }
+        };
+
+        if let Err(err) =
+            connection.send(DropItemMsg { slot: slot_u16, amount }, &logger)
+        {
+            logger.error(format!("Error sending drop item msg: {err:?}"));
+        }
+    }
+
     fn outline_selected_slot(
         state: Single<Ref<PlayerInventoryState>, With<Player>>,
         mut slots: Query<(Ref<SlotView>, &mut Outline), With<HotbarSlot>>,
@@ -119,6 +164,10 @@ impl PlayerInventoryPlugin {
 impl Plugin for PlayerInventoryPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Update, Self::select_slot.in_set(ClientSet::Input))
+            .add_systems(
+                Update,
+                Self::drop_selected_item.in_set(ClientSet::GameplayInput),
+            )
             .add_systems(
                 Update,
                 (
