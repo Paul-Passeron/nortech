@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::BlockCtx;
 use crate::{
-    entities::{BlockEntity, BlockEntityType},
+    entities::{BlockEntity, BlockEntityType, extension::BlockEntityExtension},
     inventory::{ExtractResponse, Inventory, SlotRule},
     items::{ItemMetadata, ItemStack, ItemType},
     menu::{MenuElement, MenuView, ProgressKind},
@@ -133,6 +133,11 @@ impl BlockEntity for FurnaceEntity {
     fn inventory_mut(&mut self) -> Option<&mut Inventory> {
         Some(&mut self.inventory)
     }
+
+    fn on_removed(&mut self, ctx: &mut BlockCtx<'_>) {
+        self.drop_inventory(ctx);
+        self.drop_current_recipe(ctx);
+    }
 }
 
 impl FurnaceSlot {
@@ -262,6 +267,27 @@ impl FurnaceEntity {
     fn max_progress(&self, registries: &Registries) -> Option<u16> {
         let recipe = Self::smelting_recipe(registries, self.current_recipe?)?;
         Some(recipe.processing_time)
+    }
+
+    fn drop_current_recipe(&mut self, ctx: &mut BlockCtx<'_>) {
+        let Some(recipe_id) = self.current_recipe else {
+            return;
+        };
+        let Some(recipe) = ctx.registries.recipes.get_from_id(recipe_id) else {
+            return;
+        };
+        let recipe = match recipe {
+            Recipe::Smelting(recipe) => recipe,
+        };
+
+        let input_stack = ItemStack {
+            item: ItemType {
+                id: recipe.input.0,
+                metadata: ItemMetadata { stack_size_override: None },
+            },
+            count: recipe.input.1,
+        };
+        Self::drop_stack(ctx, input_stack);
     }
 }
 
