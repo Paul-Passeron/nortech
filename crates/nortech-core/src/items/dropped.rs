@@ -20,6 +20,8 @@ pub struct DroppedItem {
     pos: Vec3,
     velocity: Vec3,
     lifespan: u32,
+
+    pickup_delay: u32,
 }
 
 const DT: f32 = 1.0 / TICK_PER_SECOND as f32;
@@ -32,11 +34,20 @@ impl DroppedItem {
     const NEG_AABB_SPLAT_OFFSET: Vec3 = Vec3::splat(-Self::SIZE * 0.5);
     const CENTERED_AABB: Aabb =
         Aabb::new(Self::NEG_AABB_SPLAT_OFFSET, Self::AABB_SPLAT_OFFSET);
-    const PICKUP_RADIUS: f32 = 2.0;
-    const MERGE_RADIUS: f32 = 0.8;
-    const MIN_PICK_UP_LIFETIME: u32 = 20;
+
+    const MAX_PICKUP_RADIUS_LIFETIME: u32 = 200;
+    const MAX_PICKUP_RADIUS: f32 = 2.0;
+    const MIN_PICKUP_RADIUS: f32 = 2.0;
+
+    const MAX_MERGE_RADIUS_LIFETIME: u32 = 200;
+    const MIN_MERGE_RADIUS: f32 = 0.375;
+    const MAX_MERGE_RADIUS: f32 = 0.375;
+
     const DEFAULT_THROW_SPEED: f32 = 8.0;
     const GRAVITY: f32 = -0.90;
+
+    const THROWN_DELAY: u32 = 40;
+    const DROPPED_DELAY: u32 = 10;
 
     const EYE_POS_DELTA: Vec3 = Vec3::new(0.0, 0.2, 0.0);
 
@@ -45,8 +56,9 @@ impl DroppedItem {
     }
 
     pub fn pickup_radius(&self) -> f32 {
-        let _ = self;
-        Self::PICKUP_RADIUS
+        let t = self.lifespan().min(Self::MAX_PICKUP_RADIUS_LIFETIME) as f32
+            / Self::MAX_PICKUP_RADIUS_LIFETIME as f32;
+        Self::MAX_PICKUP_RADIUS * t + Self::MIN_PICKUP_RADIUS * (1.0 - t)
     }
 
     pub fn stack(&self) -> &ItemStack {
@@ -69,8 +81,12 @@ impl DroppedItem {
         self.lifespan
     }
 
+    pub fn pickup_delay(&self) -> u32 {
+        self.pickup_delay
+    }
+
     pub fn can_be_picked_up(&self) -> bool {
-        self.lifespan() > Self::MIN_PICK_UP_LIFETIME
+        self.lifespan() > self.pickup_delay()
     }
 
     /// Returns true if the item moved
@@ -95,12 +111,20 @@ impl DroppedItem {
         !self.pos.abs_diff_eq(old_pos, 1e-6)
     }
 
+    pub fn merge_radius(&self) -> f32 {
+        let t = self.lifespan().min(Self::MAX_MERGE_RADIUS_LIFETIME) as f32
+            / Self::MAX_MERGE_RADIUS as f32;
+        Self::MAX_MERGE_RADIUS * t + Self::MIN_MERGE_RADIUS * (1.0 - t)
+    }
+
     pub fn can_merge(&self, other: &Self, registry: &ItemRegistry) -> bool {
         if self.item_type() != other.item_type() {
             return false;
         }
 
-        if self.pos.distance(other.pos) > Self::MERGE_RADIUS {
+        if self.pos.distance(other.pos)
+            > (self.merge_radius() + other.merge_radius())
+        {
             return false;
         }
 
@@ -125,10 +149,25 @@ impl DroppedItem {
             self.pos.midpoint(mergee.pos),
             self.velocity.midpoint(mergee.velocity),
         )
+        .with_pickup_delay(self.pickup_delay().max(mergee.pickup_delay()))
     }
 
     pub fn new(stack: ItemStack, pos: Vec3, velocity: Vec3) -> Self {
-        Self { stack, pos, velocity, lifespan: 0 }
+        Self {
+            stack,
+            pos,
+            velocity,
+            lifespan: 0,
+            pickup_delay: Self::DROPPED_DELAY,
+        }
+    }
+
+    pub fn with_thrown_delay(self) -> Self {
+        self.with_pickup_delay(Self::THROWN_DELAY)
+    }
+
+    pub fn with_pickup_delay(self, delay: u32) -> Self {
+        Self { pickup_delay: delay, ..self }
     }
 
     pub fn new_with_default_velocity(
