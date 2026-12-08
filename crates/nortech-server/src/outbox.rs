@@ -14,6 +14,7 @@ impl Server {
         self.outbox.push((target, msg.into()));
     }
 
+    #[allow(unused)]
     fn try_to_add_block_to_player(
         &mut self,
         client: ClientId,
