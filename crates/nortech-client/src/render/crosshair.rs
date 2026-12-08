@@ -26,6 +26,9 @@ impl Plugin for CrosshairPlugin {
     }
 }
 
+#[derive(Default, Component)]
+pub struct CrosshairMarker;
+
 #[derive(Component, ExtractComponent, Clone, Copy, ShaderType)]
 #[extract_app(RenderApp)]
 pub struct Crosshair {
@@ -53,7 +56,14 @@ impl FullscreenMaterial for Crosshair {
     }
 }
 
-fn add_crosshair_to_camera(add: On<Add<Camera3d>>, mut commands: Commands) {
+fn add_crosshair_to_camera(
+    add: On<Add<Camera3d>>,
+    query: Query<(), With<CrosshairMarker>>,
+    mut commands: Commands,
+) {
+    if !query.contains(add.entity) {
+        return;
+    }
     commands.entity(add.entity).insert(Crosshair::default());
 }
 

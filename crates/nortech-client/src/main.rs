@@ -15,9 +15,9 @@ use crate::{
     registry::RegistryPlugin,
     render::{
         chunk::ChunkRenderPlugin, crosshair::CrosshairPlugin,
-        dropped_items::DroppedItemRenderPlugin, items::ItemTexturesPlugin,
-        lighting::LightingPlugin, players::PlayerRenderPlugin,
-        textures::BlockTexturesPlugin,
+        dropped_items::DroppedItemRenderPlugin, item_icon::ItemIconPlugin,
+        items::ItemTexturesPlugin, lighting::LightingPlugin,
+        players::PlayerRenderPlugin, textures::BlockTexturesPlugin,
     },
     sets::ClientSetsPlugin,
     ui::UiPlugin,
@@ -83,7 +83,7 @@ fn main() {
             LoggingPlugin { level: logging_level },
             RegistryPlugin,
             BlockTexturesPlugin,
-            ItemTexturesPlugin,
+            (ItemTexturesPlugin, ItemIconPlugin),
             MenuPlugin,
             UiPlugin,
             (

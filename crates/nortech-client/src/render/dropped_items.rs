@@ -3,17 +3,17 @@ use std::f32::consts::TAU;
 use bevy::{
     light::NotShadowCaster, platform::collections::HashMap, prelude::*,
 };
-use nortech_core::{
-    BlockId, meshing::build_block_mesh, registry::items::ItemId,
-};
+use nortech_core::registry::items::ItemId;
 
 use crate::{
     dropped_items::DroppedItem,
     player::movement::FlyCamera,
     registry::ItemRegistryRes,
     render::{
-        chunk::ChunkMaterialHandle, items::ItemTextures,
-        mesh::mesh_data_to_bevy, textures::BlockTexturesRes,
+        block_items::{BlockItemMeshes, block_mesh},
+        chunk::ChunkMaterialHandle,
+        items::ItemTextures,
+        textures::BlockTexturesRes,
     },
     sets::ClientSet,
 };
@@ -39,9 +39,6 @@ struct BillboardMesh(Handle<Mesh>);
 
 #[derive(Default, Resource)]
 struct BillboardMaterials(HashMap<ItemId, Handle<StandardMaterial>>);
-
-#[derive(Default, Resource)]
-struct BlockItemMeshes(HashMap<BlockId, Option<Handle<Mesh>>>);
 
 impl DroppedItemRenderPlugin {
     const SIZE: f32 = 0.5;
@@ -80,29 +77,6 @@ impl DroppedItemRenderPlugin {
             .clone()
     }
 
-    /// Mesh of `block` as a cube of `BLOCK_SIZE` centred on the origin.
-    fn block_mesh(
-        block: BlockId,
-        cache: &mut BlockItemMeshes,
-        meshes: &mut Assets<Mesh>,
-        textures: &BlockTexturesRes,
-    ) -> Option<Handle<Mesh>> {
-        cache
-            .0
-            .entry(block)
-            .or_insert_with(|| {
-                let data = build_block_mesh(textures, block)?;
-                Some(
-                    meshes.add(
-                        mesh_data_to_bevy(&data)
-                            .translated_by(Vec3::splat(-0.5))
-                            .scaled_by(Vec3::splat(Self::BLOCK_SIZE)),
-                    ),
-                )
-            })
-            .clone()
-    }
-
     #[allow(clippy::too_many_arguments)]
     fn assign_materials(
         mut commands: Commands,
@@ -127,7 +101,7 @@ impl DroppedItemRenderPlugin {
             }
         }
         if block_textures.is_changed() {
-            for handle in block_meshes.0.drain().filter_map(|(_, h)| h) {
+            for handle in block_meshes.drain().filter_map(|(_, h)| h) {
                 meshes.remove(&handle);
             }
         }
@@ -144,18 +118,12 @@ impl DroppedItemRenderPlugin {
             if let Some(sprite) = sprite {
                 commands.entity(sprite.0).despawn();
             }
-            let sprite = (
-                ItemSprite { phase: Self::phase_of(item) },
-                NotShadowCaster,
-                Transform::default(),
-                ChildOf(entity),
-            );
             let block = items_registry
                 .get_from_id(item.stack.item.id)
                 .and_then(|def| def.block)
                 .zip(chunk_material.as_ref())
                 .and_then(|(block, material)| {
-                    let mesh = Self::block_mesh(
+                    let mesh = block_mesh(
                         block,
                         &mut block_meshes,
                         &mut meshes,
@@ -163,6 +131,13 @@ impl DroppedItemRenderPlugin {
                     )?;
                     Some((mesh, material.0.clone()))
                 });
+            let scale = if block.is_some() { Self::BLOCK_SIZE } else { 1.0 };
+            let sprite = (
+                ItemSprite { phase: Self::phase_of(item) },
+                NotShadowCaster,
+                Transform::from_scale(Vec3::splat(scale)),
+                ChildOf(entity),
+            );
             let sprite = if let Some((mesh, material)) = block {
                 commands.spawn((
                     sprite,
