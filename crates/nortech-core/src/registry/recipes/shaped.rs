@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::registry::{
     blocks::BlockRegistry,
     items::{ItemId, ItemRegistry},
+    recipes::CraftingGrid,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -19,8 +20,30 @@ pub struct RawShapedRecipe {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShapedRecipe {
     pub name: String,
-    pub pattern: [[Option<ItemId>; 3]; 3],
+    pub pattern: CraftingGrid,
     pub result: (ItemId, NonZeroU32),
+}
+
+impl ShapedRecipe {
+    pub fn matches(&self, grid: &CraftingGrid) -> bool {
+        trim(&self.pattern) == trim(grid)
+    }
+}
+
+fn trim(grid: &CraftingGrid) -> Vec<&[Option<ItemId>]> {
+    let row_filled = |r: &usize| grid[*r].iter().any(Option::is_some);
+    let col_filled = |c: &usize| grid.iter().any(|row| row[*c].is_some());
+
+    let (Some(top), Some(bottom)) =
+        ((0..3).find(row_filled), (0..3).rev().find(row_filled))
+    else {
+        return Vec::new();
+    };
+
+    let left = (0..3).find(col_filled).unwrap_or(0);
+    let right = (0..3).rev().find(col_filled).unwrap_or(2);
+
+    grid[top..=bottom].iter().map(|row| &row[left..=right]).collect()
 }
 
 impl RawShapedRecipe {

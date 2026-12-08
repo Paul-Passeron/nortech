@@ -1,10 +1,11 @@
-use std::{collections::HashSet, num::NonZeroU32};
+use std::{collections::HashMap, num::NonZeroU32};
 
 use serde::{Deserialize, Serialize};
 
 use crate::registry::{
     blocks::BlockRegistry,
     items::{ItemId, ItemRegistry},
+    recipes::CraftingGrid,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -18,8 +19,23 @@ pub struct RawShapelessRecipe {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShapelessRecipe {
     pub name: String,
-    pub ingredients: HashSet<ItemId>,
+    pub ingredients: HashMap<ItemId, u32>,
     pub result: (ItemId, NonZeroU32),
+}
+
+impl ShapelessRecipe {
+    pub fn matches(&self, grid: &CraftingGrid) -> bool {
+        count_items(grid.iter().flatten().flatten().copied())
+            == self.ingredients
+    }
+}
+
+fn count_items(items: impl Iterator<Item = ItemId>) -> HashMap<ItemId, u32> {
+    let mut counts = HashMap::new();
+    for item in items {
+        *counts.entry(item).or_insert(0) += 1;
+    }
+    counts
 }
 
 impl RawShapelessRecipe {
@@ -28,11 +44,15 @@ impl RawShapelessRecipe {
         _block_registry: &BlockRegistry,
         item_registry: &ItemRegistry,
     ) -> Option<ShapelessRecipe> {
-        let ingredients = self
+        if self.ingredients.is_empty() || self.ingredients.len() > 9 {
+            return None;
+        }
+        let ids = self
             .ingredients
             .iter()
             .map(|ingredient| item_registry.get_id(ingredient))
-            .collect::<Option<HashSet<_>>>()?;
+            .collect::<Option<Vec<_>>>()?;
+        let ingredients = count_items(ids.into_iter());
         Some(ShapelessRecipe {
             name: self.name.clone(),
             ingredients,

@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::registry::{
     Registry, RegistryId, RegistryObject,
     blocks::BlockRegistry,
-    items::ItemRegistry,
+    items::{ItemId, ItemRegistry},
     recipes::{
         shaped::{RawShapedRecipe, ShapedRecipe},
         shapeless::{RawShapelessRecipe, ShapelessRecipe},
@@ -14,6 +14,8 @@ use crate::registry::{
 pub mod shaped;
 pub mod shapeless;
 pub mod smelting;
+
+pub type CraftingGrid = [[Option<ItemId>; 3]; 3];
 
 // TODO: I think in the future, recipes will have to be a trait of some kind to
 // allow users to register custom recipe types. For the moment though, I thunk
