@@ -1,9 +1,11 @@
 use serde::{Deserialize, Serialize};
 
+use super::BlockCtx;
 use crate::{
     entities::{BlockEntity, BlockEntityType},
     inventory::{Inventory, SlotRule},
-    menu::{MenuElement, MenuView, ProgressKind},
+    items::ItemStack,
+    menu::{ClickButton, MenuElement, MenuView, ProgressKind},
 };
 
 const GRID_SIZE: usize = 3 * 3;
@@ -70,7 +72,7 @@ impl CraftingTableEntity {
 }
 
 impl BlockEntity for CraftingTableEntity {
-    fn tick(&mut self, _ctx: &mut super::BlockCtx<'_>) {}
+    fn tick(&mut self, _ctx: &mut BlockCtx<'_>) {}
 
     fn save(&self) -> Vec<u8> {
         vec![]
@@ -78,7 +80,7 @@ impl BlockEntity for CraftingTableEntity {
 
     fn on_use(
         &mut self,
-        _ctx: &mut super::BlockCtx<'_>,
+        _ctx: &mut BlockCtx<'_>,
         _by: crate::player::PlayerId,
     ) -> Option<MenuView> {
         Some(MenuView {
@@ -95,7 +97,7 @@ impl BlockEntity for CraftingTableEntity {
         })
     }
 
-    fn on_removed(&mut self, _ctx: &mut super::BlockCtx<'_>) {}
+    fn on_removed(&mut self, _ctx: &mut BlockCtx<'_>) {}
 
     fn inventory(&self) -> Option<&Inventory> {
         Some(&self.inventory)
@@ -105,14 +107,14 @@ impl BlockEntity for CraftingTableEntity {
         Some(&mut self.inventory)
     }
 
-    fn on_inventory_changed(&mut self, _ctx: &mut super::BlockCtx<'_>) {}
+    fn on_inventory_changed(&mut self, _ctx: &mut BlockCtx<'_>) {}
 
     fn on_menu_click(
         &mut self,
-        ctx: &mut super::BlockCtx<'_>,
+        ctx: &mut BlockCtx<'_>,
         slot: u16,
-        button: crate::menu::ClickButton,
-        held: &mut Option<crate::items::ItemStack>,
+        button: ClickButton,
+        held: &mut Option<ItemStack>,
     ) {
         let Some(inventory) = self.inventory_mut() else { return };
         if let Ok(res) = inventory.click_slot(
@@ -125,6 +127,7 @@ impl BlockEntity for CraftingTableEntity {
             *held = res.held;
             self.on_inventory_changed(ctx);
         }
+        
     }
 }
 
