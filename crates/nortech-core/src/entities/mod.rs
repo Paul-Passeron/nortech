@@ -1,5 +1,7 @@
 use std::error::Error;
 
+use glam::Vec3;
+
 use crate::{
     BlockId, BlockPos, World,
     inventory::Inventory,
@@ -9,6 +11,7 @@ use crate::{
     registry::Registries,
 };
 
+pub mod extension;
 pub mod furnace;
 pub mod greeter;
 
@@ -26,6 +29,9 @@ pub enum WorldCmd {
     /// Places `block` at `pos` if the containing chunk is loaded. `block` ==
     /// `BlockId::AIR` is not accepted, and will simply be discarded
     PlaceBlock { block: BlockId, pos: BlockPos },
+
+    /// Drop `item` on the ground at the given position and velocity
+    Drop { item: ItemStack, pos: Vec3, velocity: Vec3 },
 }
 
 impl<'a> BlockCtx<'a> {
@@ -64,6 +70,16 @@ impl<'a> BlockCtx<'a> {
             return false;
         }
         self.cmds.push(WorldCmd::PlaceBlock { block, pos });
+        true
+    }
+
+    pub fn drop(&mut self, item: ItemStack, pos: Vec3, velocity: Vec3) -> bool {
+        let floored = pos.floor().as_ivec3();
+        let chunk = BlockPos::new(floored.x, floored.y, floored.z).chunk();
+        if !self.world.is_loaded(chunk) {
+            return false;
+        }
+        self.cmds.push(WorldCmd::Drop { item, pos, velocity });
         true
     }
 }

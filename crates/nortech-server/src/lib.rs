@@ -10,6 +10,7 @@ use glam::Vec3;
 use nortech_core::{
     BlockId, BlockPos, CHUNK_SIZE, ChunkPos, TICK_PER_SECOND,
     entities::{BlockCtx, WorldCmd},
+    items::{ItemStack, dropped::DroppedItem},
     menu::MenuId,
     player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{BlockChangedMsg, ClientMsg, ServerMsg, transport::Connection},
@@ -191,28 +192,48 @@ impl Server {
     pub fn apply_world_cmd(&mut self, cmd: WorldCmd) {
         match cmd {
             WorldCmd::BreakBlock { pos } => {
-                if self.world.get_block_or_air(pos) == BlockId::AIR {
-                    return;
-                }
-                if self.set_block(pos, BlockId::AIR) {
-                    self.send(
-                        Target::HasChunk(pos.chunk()),
-                        BlockChangedMsg { pos, block: BlockId::AIR },
-                    );
-                }
+                self.apply_break_block_cmd(pos);
             }
             WorldCmd::PlaceBlock { block, pos } => {
-                if self.world.get_block(pos) != Some(BlockId::AIR) {
-                    return;
-                }
-                if self.set_block(pos, block) {
-                    self.send(
-                        Target::HasChunk(pos.chunk()),
-                        BlockChangedMsg { pos, block },
-                    );
-                }
+                self.apply_place_block_cmd(block, pos);
+            }
+            WorldCmd::Drop { item, pos, velocity } => {
+                self.apply_drop_block_cmd(item, pos, velocity);
             }
         }
+    }
+
+    fn apply_place_block_cmd(&mut self, block: BlockId, pos: BlockPos) {
+        if self.world.get_block(pos) != Some(BlockId::AIR) {
+            return;
+        }
+        if self.set_block(pos, block) {
+            self.send(
+                Target::HasChunk(pos.chunk()),
+                BlockChangedMsg { pos, block },
+            );
+        }
+    }
+
+    fn apply_break_block_cmd(&mut self, pos: BlockPos) {
+        if self.world.get_block_or_air(pos) == BlockId::AIR {
+            return;
+        }
+        if self.set_block(pos, BlockId::AIR) {
+            self.send(
+                Target::HasChunk(pos.chunk()),
+                BlockChangedMsg { pos, block: BlockId::AIR },
+            );
+        }
+    }
+
+    fn apply_drop_block_cmd(
+        &mut self,
+        item: ItemStack,
+        pos: Vec3,
+        velocity: Vec3,
+    ) {
+        self.world.add_dropped_item(DroppedItem::new(item, pos, velocity));
     }
 
     pub fn tick(&mut self) {
