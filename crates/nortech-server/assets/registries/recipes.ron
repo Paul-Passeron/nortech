@@ -12,4 +12,32 @@
         output: ("furnace", 1),
         processing_time: 200,
     ),
+
+    Shaped(
+        name: "furnace_from_stone",
+        keys: {"X": "stone"},
+        pattern: [
+            "XXX",
+            "X X",
+            "XXX",
+        ],
+        result: ("furnace", 1),
+    ),
+
+
+    Shaped(
+        name: "coal_from_small_coal",
+        keys: {"X": "small_coal"},
+        pattern: [
+            "XXX",
+            "X X",
+            "XXX",
+        ],
+        result: ("coal", 1),
+    ),
+    Shapeless(
+        name: "small_coal_from_coal",
+        ingredients: ["small_coal"],
+        result: ("small_coal", 8),
+    ),
 ]
