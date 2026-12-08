@@ -18,6 +18,9 @@ pub fn menu_root() -> impl Bundle {
 pub fn row() -> impl Bundle {
     Node {
         flex_direction: FlexDirection::Row,
+        // Shorter children (an output slot next to a 3x3 grid) sit in the
+        // middle instead of being stretched and drawn at the top.
+        align_items: AlignItems::Center,
         column_gap: px(SLOT_GAP),
         ..default()
     }
