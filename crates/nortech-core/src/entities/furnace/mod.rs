@@ -1,9 +1,8 @@
-use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 use super::BlockCtx;
 use crate::{
-    entities::{BlockEntity, BlockEntityType},
+    entities::{BlockEntity, BlockEntityType, extension::BlockEntityExtension},
     inventory::{ExtractResponse, Inventory, SlotRule},
     items::{ItemMetadata, ItemStack, ItemType},
     menu::{MenuElement, MenuView, ProgressKind},
@@ -270,23 +269,6 @@ impl FurnaceEntity {
         Some(recipe.processing_time)
     }
 
-    fn drop_stack(&mut self, ctx: &mut BlockCtx<'_>, stack: ItemStack) {
-        ctx.drop(stack, ctx.pos.as_vec3() + Vec3::splat(0.5), Vec3::ZERO);
-    }
-
-    fn drop_slot(&mut self, ctx: &mut BlockCtx<'_>, slot: usize) {
-        let Some(stack) = self.inventory.get(slot) else {
-            return;
-        };
-        self.drop_stack(ctx, stack.clone());
-    }
-
-    fn drop_inventory(&mut self, ctx: &mut BlockCtx<'_>) {
-        for slot in 0..self.inventory.slot_count() {
-            self.drop_slot(ctx, slot);
-        }
-    }
-
     fn drop_current_recipe(&mut self, ctx: &mut BlockCtx<'_>) {
         let Some(recipe_id) = self.current_recipe else {
             return;
@@ -305,7 +287,7 @@ impl FurnaceEntity {
             },
             count: recipe.input.1,
         };
-        self.drop_stack(ctx, input_stack);
+        Self::drop_stack(ctx, input_stack);
     }
 }
 
