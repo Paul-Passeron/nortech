@@ -14,6 +14,9 @@ use crate::{
     },
 };
 
+#[cfg(test)]
+mod test;
+
 const GRID_WIDTH: usize = 3;
 const GRID_SIZE: usize = GRID_WIDTH * GRID_WIDTH;
 
