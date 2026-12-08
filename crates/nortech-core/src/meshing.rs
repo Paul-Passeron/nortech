@@ -39,36 +39,16 @@ impl MeshData {
         self.indices.push([base, base + 1, base + 2]);
         self.indices.push([base, base + 2, base + 3]);
     }
-}
 
-impl Default for MeshData {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-pub fn build_chunk_mesh(
-    world: &World,
-    textures: &BlockTextures,
-    chunk_pos: ChunkPos,
-) -> MeshData {
-    let mut mesh = MeshData::new();
-    for pos in LocalPos::all() {
-        let block_pos = chunk_pos + pos;
-        let block = world.get_block_or_air(block_pos);
-        let texture_id = match textures.get(block) {
-            TextureLookup::Some(id) => id,
-            TextureLookup::None => continue,
-            TextureLookup::Missing => MISSING_TEXTURE_LAYER,
-        };
-
-        let (x, y, z) = (pos.x(), pos.y(), pos.z());
-
+    pub fn add_block(
+        &mut self,
+        [x, y, z]: [u32; 3],
+        texture_id: u32,
+        mut is_open: impl FnMut(BlockPos) -> bool,
+    ) {
         // Add +y face
-        if world.get_block_or_air(block_pos + BlockPos::new(0, 1, 0))
-            == BlockId::AIR
-        {
-            mesh.add_quad(
+        if is_open(BlockPos::new(0, 1, 0)) {
+            self.add_quad(
                 [
                     [x, y + 1, z],
                     [x, y + 1, z + 1],
@@ -81,10 +61,8 @@ pub fn build_chunk_mesh(
         }
 
         // Add -y face
-        if world.get_block_or_air(block_pos - BlockPos::new(0, 1, 0))
-            == BlockId::AIR
-        {
-            mesh.add_quad(
+        if is_open(BlockPos::new(0, -1, 0)) {
+            self.add_quad(
                 [[x, y, z], [x + 1, y, z], [x + 1, y, z + 1], [x, y, z + 1]],
                 [0, -1, 0],
                 texture_id,
@@ -92,10 +70,8 @@ pub fn build_chunk_mesh(
         }
 
         // Add +x face
-        if world.get_block_or_air(block_pos + BlockPos::new(1, 0, 0))
-            == BlockId::AIR
-        {
-            mesh.add_quad(
+        if is_open(BlockPos::new(1, 0, 0)) {
+            self.add_quad(
                 // Seen from outside, "right" is -z.
                 [
                     [x + 1, y, z + 1],
@@ -109,10 +85,8 @@ pub fn build_chunk_mesh(
         }
 
         // Add -x face
-        if world.get_block_or_air(block_pos - BlockPos::new(1, 0, 0))
-            == BlockId::AIR
-        {
-            mesh.add_quad(
+        if is_open(BlockPos::new(-1, 0, 0)) {
+            self.add_quad(
                 [[x, y, z], [x, y, z + 1], [x, y + 1, z + 1], [x, y + 1, z]],
                 [-1, 0, 0],
                 texture_id,
@@ -120,10 +94,8 @@ pub fn build_chunk_mesh(
         }
 
         // Add +z face
-        if world.get_block_or_air(block_pos + BlockPos::new(0, 0, 1))
-            == BlockId::AIR
-        {
-            mesh.add_quad(
+        if is_open(BlockPos::new(0, 0, 1)) {
+            self.add_quad(
                 [
                     [x, y, z + 1],
                     [x + 1, y, z + 1],
@@ -136,10 +108,8 @@ pub fn build_chunk_mesh(
         }
 
         // Add -z face
-        if world.get_block_or_air(block_pos - BlockPos::new(0, 0, 1))
-            == BlockId::AIR
-        {
-            mesh.add_quad(
+        if is_open(BlockPos::new(0, 0, -1)) {
+            self.add_quad(
                 // Seen from outside, "right" is -x.
                 [[x + 1, y, z], [x, y, z], [x, y + 1, z], [x + 1, y + 1, z]],
                 [0, 0, -1],
@@ -147,7 +117,49 @@ pub fn build_chunk_mesh(
             );
         }
     }
+}
+
+impl Default for MeshData {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn texture_layer(textures: &BlockTextures, block: BlockId) -> Option<u32> {
+    match textures.get(block) {
+        TextureLookup::Some(id) => Some(id),
+        TextureLookup::None => None,
+        TextureLookup::Missing => Some(MISSING_TEXTURE_LAYER),
+    }
+}
+
+pub fn build_chunk_mesh(
+    world: &World,
+    textures: &BlockTextures,
+    chunk_pos: ChunkPos,
+) -> MeshData {
+    let mut mesh = MeshData::new();
+    for pos in LocalPos::all() {
+        let block_pos = chunk_pos + pos;
+        let block = world.get_block_or_air(block_pos);
+        let Some(texture_id) = texture_layer(textures, block) else {
+            continue;
+        };
+        mesh.add_block([pos.x(), pos.y(), pos.z()], texture_id, |offset| {
+            world.get_block_or_air(block_pos + offset) == BlockId::AIR
+        });
+    }
     mesh
+}
+
+pub fn build_block_mesh(
+    textures: &BlockTextures,
+    block: BlockId,
+) -> Option<MeshData> {
+    let texture_id = texture_layer(textures, block)?;
+    let mut mesh = MeshData::new();
+    mesh.add_block([0, 0, 0], texture_id, |_| true);
+    Some(mesh)
 }
 
 #[cfg(test)]
