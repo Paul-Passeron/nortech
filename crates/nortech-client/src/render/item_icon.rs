@@ -1,7 +1,10 @@
 use bevy::{
     camera::{RenderTarget, ScalingMode, visibility::RenderLayers},
     prelude::*,
-    render::render_resource::TextureFormat,
+    render::{
+        gpu_readback::{Readback, ReadbackComplete},
+        render_resource::{TextureFormat, TextureUsages},
+    },
 };
 
 use crate::{
@@ -28,6 +31,18 @@ impl ItemIconPlugin {
 
     const fn layer() -> RenderLayers {
         RenderLayers::layer(Self::ICON_SCENE_RENDER_LAYER)
+    }
+
+    fn despawn_when_rendered(
+        mesh: Entity,
+    ) -> impl Fn(On<ReadbackComplete>, Commands) {
+        move |event, mut commands| {
+            if event.data.as_chunks::<4>().0.iter().any(|[_, _, _, a]| *a != 0)
+            {
+                commands.entity(mesh).try_despawn();
+                commands.entity(event.entity).try_despawn();
+            }
+        }
     }
 
     fn spawn(mut commands: Commands) {
@@ -65,45 +80,52 @@ impl ItemIconPlugin {
             ) else {
                 continue;
             };
-            let image = images.add(Image::new_target_texture(
+            let mut target = Image::new_target_texture(
                 Self::ICON_SIZE,
                 Self::ICON_SIZE,
                 TextureFormat::Bgra8UnormSrgb,
                 None,
-            ));
+            );
+            target.texture_descriptor.usage |= TextureUsages::COPY_SRC;
+            let image = images.add(target);
             let center = Vec3::X * (i as f32 * Self::SPACING);
-            commands.spawn((
-                IconScene,
-                Mesh3d(mesh),
-                MeshMaterial3d(chunk_material.0.clone()),
-                Transform::from_translation(center),
-                Self::layer(),
-            ));
-            commands.spawn((
-                IconScene,
-                Camera3d::default(),
-                Camera {
-                    order: -1,
-                    clear_color: ClearColorConfig::Custom(Color::NONE),
-                    ..default()
-                },
-                RenderTarget::from(image.clone()),
-                Projection::Orthographic(OrthographicProjection {
-                    scaling_mode: ScalingMode::Fixed {
-                        width: Self::VIEW_SIZE,
-                        height: Self::VIEW_SIZE,
+            let mesh = commands
+                .spawn((
+                    IconScene,
+                    Mesh3d(mesh),
+                    MeshMaterial3d(chunk_material.0.clone()),
+                    Transform::from_translation(center),
+                    Self::layer(),
+                ))
+                .id();
+            commands
+                .spawn((
+                    IconScene,
+                    Camera3d::default(),
+                    Camera {
+                        order: -1,
+                        clear_color: ClearColorConfig::Custom(Color::NONE),
+                        ..default()
                     },
-                    ..OrthographicProjection::default_3d()
-                }),
-                AmbientLight {
-                    color: Color::WHITE,
-                    brightness: 400.0,
-                    ..default()
-                },
-                Transform::from_translation(center + Vec3::ONE * 2.0)
-                    .looking_at(center, Vec3::Y),
-                Self::layer(),
-            ));
+                    RenderTarget::from(image.clone()),
+                    Projection::Orthographic(OrthographicProjection {
+                        scaling_mode: ScalingMode::Fixed {
+                            width: Self::VIEW_SIZE,
+                            height: Self::VIEW_SIZE,
+                        },
+                        ..OrthographicProjection::default_3d()
+                    }),
+                    AmbientLight {
+                        color: Color::WHITE,
+                        brightness: 400.0,
+                        ..default()
+                    },
+                    Transform::from_translation(center + Vec3::ONE * 2.0)
+                        .looking_at(center, Vec3::Y),
+                    Self::layer(),
+                    Readback::texture(image.clone()),
+                ))
+                .observe(Self::despawn_when_rendered(mesh));
             textures.insert_item(item, image);
         }
     }
