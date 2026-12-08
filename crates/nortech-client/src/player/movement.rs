@@ -14,6 +14,7 @@ use crate::{
     net::ClientConnectionRes,
     player::Player,
     registry::BlockRegistryRes,
+    render::crosshair::CrosshairMarker,
     world::{WorldRes, prediction::movement::PendingMovements},
 };
 
@@ -22,7 +23,7 @@ pub const PLAYER_FLY_SPEED: f32 = 6.0;
 pub const PITCH_LIMIT: f32 = FRAC_PI_2 - 0.01;
 
 #[derive(Component)]
-#[require(Camera3d, Projection = fly_projection())]
+#[require(Camera3d, CrosshairMarker, Projection = fly_projection())]
 pub struct FlyCamera;
 
 #[derive(Debug, Component, Deref, DerefMut)]
