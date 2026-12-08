@@ -72,8 +72,9 @@ impl Server {
                 Target::HasChunkExcept(pos.chunk(), client),
                 BlockChangedMsg { pos, block },
             );
-            let _ =
-                self.try_to_add_block_to_player(client, previous_block, block);
+            // let _ =
+            //     self.try_to_add_block_to_player(client, previous_block,
+            // block);
         }
         let block = self.world.get_block_or_air(pos);
         self.send(Target::Client(client), EditResultMsg { id, pos, block });
