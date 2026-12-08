@@ -14,6 +14,7 @@ impl Server {
         self.outbox.push((target, msg.into()));
     }
 
+    #[allow(unused)]
     fn try_to_add_block_to_player(
         &mut self,
         client: ClientId,
@@ -66,14 +67,11 @@ impl Server {
         new_block: Option<BlockId>,
     ) {
         if let Some(block) = new_block {
-            let previous_block = self.world.get_block_or_air(pos);
             self.set_block(pos, block);
             self.send(
                 Target::HasChunkExcept(pos.chunk(), client),
                 BlockChangedMsg { pos, block },
             );
-            let _ =
-                self.try_to_add_block_to_player(client, previous_block, block);
         }
         let block = self.world.get_block_or_air(pos);
         self.send(Target::Client(client), EditResultMsg { id, pos, block });

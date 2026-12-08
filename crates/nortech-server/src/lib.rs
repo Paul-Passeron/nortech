@@ -8,12 +8,11 @@ use std::{
 
 use glam::Vec3;
 use nortech_core::{
-    BlockId, BlockPos, CHUNK_SIZE, ChunkPos, TICK_PER_SECOND,
+    BlockPos, CHUNK_SIZE, ChunkPos, TICK_PER_SECOND,
     entities::{BlockCtx, WorldCmd},
-    items::{ItemStack, dropped::DroppedItem},
     menu::MenuId,
     player::{PLAYER_EYE_HEIGHT, PlayerId},
-    protocol::{BlockChangedMsg, ClientMsg, ServerMsg, transport::Connection},
+    protocol::{ClientMsg, ServerMsg, transport::Connection},
     registry::{Registries, entities::BlockEntityTypeRegistry},
 };
 
@@ -34,6 +33,7 @@ mod outbox;
 pub mod registry;
 mod streaming;
 mod world;
+mod world_cmd;
 pub mod world_gen;
 
 #[cfg(test)]
@@ -201,39 +201,6 @@ impl Server {
                 self.apply_drop_block_cmd(item, pos, velocity);
             }
         }
-    }
-
-    fn apply_place_block_cmd(&mut self, block: BlockId, pos: BlockPos) {
-        if self.world.get_block(pos) != Some(BlockId::AIR) {
-            return;
-        }
-        if self.set_block(pos, block) {
-            self.send(
-                Target::HasChunk(pos.chunk()),
-                BlockChangedMsg { pos, block },
-            );
-        }
-    }
-
-    fn apply_break_block_cmd(&mut self, pos: BlockPos) {
-        if self.world.get_block_or_air(pos) == BlockId::AIR {
-            return;
-        }
-        if self.set_block(pos, BlockId::AIR) {
-            self.send(
-                Target::HasChunk(pos.chunk()),
-                BlockChangedMsg { pos, block: BlockId::AIR },
-            );
-        }
-    }
-
-    fn apply_drop_block_cmd(
-        &mut self,
-        item: ItemStack,
-        pos: Vec3,
-        velocity: Vec3,
-    ) {
-        self.world.add_dropped_item(DroppedItem::new(item, pos, velocity));
     }
 
     pub fn tick(&mut self) {

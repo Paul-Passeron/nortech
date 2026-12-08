@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
 
+use glam::Vec3;
 use nortech_core::{
     BlockId, BlockPos, Chunk, ChunkPos, LocalPos, World, WorldStore,
     entities::{BlockCtx, BlockEntity, WorldCmd},
-    items::dropped::DroppedItem,
+    items::{ItemMetadata, ItemStack, ItemType, dropped::DroppedItem},
     protocol::DroppedItemId,
     registry::{Registries, entities::BlockEntityTypeRegistry},
 };
@@ -242,8 +243,35 @@ impl Server {
         self.world.get_block(pos)
     }
 
+    fn on_set_block_change(&mut self, pos: BlockPos, previous_block: BlockId) {
+        self.close_menus_at(pos);
+        if previous_block == BlockId::AIR {
+            return;
+        }
+        let Some(b) = self.registries.blocks.get_from_id(previous_block) else {
+            return;
+        };
+        let Some(item) = b.item else {
+            return;
+        };
+        let stack = ItemStack {
+            item: ItemType {
+                id: item,
+                metadata: ItemMetadata { stack_size_override: None },
+            },
+            count: 1.try_into().unwrap(),
+        };
+        let id = self.world.add_dropped_item(DroppedItem::new(
+            stack,
+            pos.as_vec3() + Vec3::splat(0.5),
+            Vec3::ZERO,
+        ));
+        self.announce_dropped_item(id);
+    }
+
     /// Also closes the menus open on the block it replaces.
     pub fn set_block(&mut self, pos: BlockPos, block: BlockId) -> bool {
+        let previous_block = self.get_block_or_air(pos);
         let changed = self.world.set_block(
             pos,
             block,
@@ -252,7 +280,7 @@ impl Server {
             &mut self.cmds,
         );
         if changed {
-            self.close_menus_at(pos);
+            self.on_set_block_change(pos, previous_block);
         }
         changed
     }
