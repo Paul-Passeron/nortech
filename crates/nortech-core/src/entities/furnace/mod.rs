@@ -244,6 +244,7 @@ impl FurnaceEntity {
                 Recipe::Smelting(smelting_recipe) => {
                     Some((id, smelting_recipe))
                 }
+                _ => None,
             });
 
         smelting_recipes.find_map(|(id, recipe)| {
@@ -261,6 +262,7 @@ impl FurnaceEntity {
     ) -> Option<&SmeltingRecipe> {
         match registries.recipes.get_from_id(id)? {
             Recipe::Smelting(recipe) => Some(recipe),
+            _ => None,
         }
     }
 
@@ -278,6 +280,7 @@ impl FurnaceEntity {
         };
         let recipe = match recipe {
             Recipe::Smelting(recipe) => recipe,
+            _ => return,
         };
 
         let input_stack = ItemStack {

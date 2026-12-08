@@ -55,6 +55,9 @@ pub enum MenuElement {
     Label(String),
     /// Elements laid out left to right.
     Row(Vec<Self>),
+
+    /// Elements laid top to bottom, as a single row element
+    Col(Vec<Self>),
 }
 
 // Indicative too, this can grow as well

@@ -1,7 +1,9 @@
 use std::{any::type_name, fs::read_to_string, path::Path};
 
 use nortech_core::{
-    entities::{furnace::Furnace, greeter::Greeter},
+    entities::{
+        crafting_table::CraftingTable, furnace::Furnace, greeter::Greeter,
+    },
     registry::{
         DuplicateName, Registries, Registry, RegistryObject,
         blocks::{BlockDef, BlockRegistry, RawBlockDef},
@@ -42,6 +44,10 @@ pub fn get_default_entity_registry()
     })?;
 
     entities.insert_entity("furnace", Furnace).map_err(|err| {
+        RegistryError::duplicate::<BlockEntityTypeEntry>(err.name)
+    })?;
+
+    entities.insert_entity("crafting_table", CraftingTable).map_err(|err| {
         RegistryError::duplicate::<BlockEntityTypeEntry>(err.name)
     })?;
 

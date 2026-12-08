@@ -212,12 +212,14 @@ fn same_layout(a: &[MenuElement], b: &[MenuElement]) -> bool {
                 MenuElement::Progress { kind: k2, .. },
             ) => k1 == k2,
             (MenuElement::Label(_), MenuElement::Label(_)) => true,
-            (MenuElement::Row(r1), MenuElement::Row(r2)) => same_layout(r1, r2),
+            (MenuElement::Row(r1), MenuElement::Row(r2))
+            | (MenuElement::Col(r1), MenuElement::Col(r2)) => {
+                same_layout(r1, r2)
+            }
             _ => false,
         })
 }
 
-/// Every `Slots`, `Progress` and `Label` of `elements`, in reading order.
 fn walk<'a>(
     elements: &'a [MenuElement],
     on_slots: &mut impl FnMut(&'a MenuElement),
@@ -229,8 +231,8 @@ fn walk<'a>(
             MenuElement::Slots { .. } => on_slots(element),
             MenuElement::Progress { .. } => on_progress(element),
             MenuElement::Label(_) => on_label(element),
-            MenuElement::Row(row) => {
-                walk(row, on_slots, on_progress, on_label);
+            MenuElement::Row(children) | MenuElement::Col(children) => {
+                walk(children, on_slots, on_progress, on_label);
             }
         }
     }
@@ -390,6 +392,11 @@ fn spawn_elements(
             MenuElement::Row(row) => {
                 parent.spawn(widgets::row()).with_children(|row_parent| {
                     spawn_elements(row_parent, row, groups, fills, labels);
+                });
+            }
+            MenuElement::Col(col) => {
+                parent.spawn(widgets::column()).with_children(|col_parent| {
+                    spawn_elements(col_parent, col, groups, fills, labels);
                 });
             }
         }

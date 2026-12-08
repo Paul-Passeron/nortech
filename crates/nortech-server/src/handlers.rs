@@ -381,7 +381,8 @@ impl Server {
         };
 
         let dropped_item =
-            DroppedItem::new_with_default_velocity(removed, pos, yaw, pitch);
+            DroppedItem::new_with_default_velocity(removed, pos, yaw, pitch)
+                .with_thrown_delay();
         let id = self.world.add_dropped_item(dropped_item);
 
         self.send(

@@ -3,11 +3,19 @@ use serde::{Deserialize, Serialize};
 use crate::registry::{
     Registry, RegistryId, RegistryObject,
     blocks::BlockRegistry,
-    items::ItemRegistry,
-    recipes::smelting::{RawSmeltingRecipe, SmeltingRecipe},
+    items::{ItemId, ItemRegistry},
+    recipes::{
+        shaped::{RawShapedRecipe, ShapedRecipe},
+        shapeless::{RawShapelessRecipe, ShapelessRecipe},
+        smelting::{RawSmeltingRecipe, SmeltingRecipe},
+    },
 };
 
+pub mod shaped;
+pub mod shapeless;
 pub mod smelting;
+
+pub type CraftingGrid = [[Option<ItemId>; 3]; 3];
 
 // TODO: I think in the future, recipes will have to be a trait of some kind to
 // allow users to register custom recipe types. For the moment though, I thunk
@@ -16,11 +24,15 @@ pub mod smelting;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RawRecipe {
     Smelting(RawSmeltingRecipe),
+    Shaped(RawShapedRecipe),
+    Shapeless(RawShapelessRecipe),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Recipe {
     Smelting(SmeltingRecipe),
+    Shaped(ShapedRecipe),
+    Shapeless(ShapelessRecipe),
 }
 
 #[derive(
@@ -53,6 +65,8 @@ impl RegistryObject for Recipe {
     fn name(&self) -> &str {
         match self {
             Self::Smelting(smelting_recipe) => &smelting_recipe.name,
+            Self::Shaped(shaped_recipe) => &shaped_recipe.name,
+            Self::Shapeless(shapeless_recipe) => &shapeless_recipe.name,
         }
     }
 }
@@ -63,6 +77,8 @@ impl RegistryObject for RawRecipe {
     fn name(&self) -> &str {
         match self {
             Self::Smelting(smelting_recipe) => &smelting_recipe.name,
+            Self::Shaped(shaped_recipe) => &shaped_recipe.name,
+            Self::Shapeless(shapeless_recipe) => &shapeless_recipe.name,
         }
     }
 }
@@ -77,6 +93,15 @@ impl RawRecipe {
             RawRecipe::Smelting(raw_smelting_recipe) => Some(Recipe::Smelting(
                 raw_smelting_recipe.resolve(block_registry, item_registry)?,
             )),
+            RawRecipe::Shaped(raw_shaped_recipe) => Some(Recipe::Shaped(
+                raw_shaped_recipe.resolve(block_registry, item_registry)?,
+            )),
+            RawRecipe::Shapeless(raw_shapeless_recipe) => {
+                Some(Recipe::Shapeless(
+                    raw_shapeless_recipe
+                        .resolve(block_registry, item_registry)?,
+                ))
+            }
         }
     }
 }
