@@ -37,7 +37,7 @@
     ),
     Shapeless(
         name: "small_coal_from_coal",
-        ingredients: ["small_coal"],
+        ingredients: ["coal"],
         result: ("small_coal", 8),
     ),
 ]
