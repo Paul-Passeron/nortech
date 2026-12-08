@@ -118,12 +118,6 @@ impl DroppedItemRenderPlugin {
             if let Some(sprite) = sprite {
                 commands.entity(sprite.0).despawn();
             }
-            let sprite = (
-                ItemSprite { phase: Self::phase_of(item) },
-                NotShadowCaster,
-                Transform::default(),
-                ChildOf(entity),
-            );
             let block = items_registry
                 .get_from_id(item.stack.item.id)
                 .and_then(|def| def.block)
@@ -131,13 +125,19 @@ impl DroppedItemRenderPlugin {
                 .and_then(|(block, material)| {
                     let mesh = block_mesh(
                         block,
-                        Self::BLOCK_SIZE,
                         &mut block_meshes,
                         &mut meshes,
                         &block_textures,
                     )?;
                     Some((mesh, material.0.clone()))
                 });
+            let scale = if block.is_some() { Self::BLOCK_SIZE } else { 1.0 };
+            let sprite = (
+                ItemSprite { phase: Self::phase_of(item) },
+                NotShadowCaster,
+                Transform::from_scale(Vec3::splat(scale)),
+                ChildOf(entity),
+            );
             let sprite = if let Some((mesh, material)) = block {
                 commands.spawn((
                     sprite,
