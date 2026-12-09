@@ -442,24 +442,27 @@ impl Server {
             return;
         };
 
-        let mut has_inventory = false;
+        let has_inventory =
+            self.player_menus.get(&player).is_some_and(|menus| {
+                menus
+                    .iter()
+                    .any(|menu| self.menus[menu].src == MenuSource::Player)
+            });
 
         let menus = self.player_menus.get(&player).cloned().unwrap_or_default();
 
-        for menu in menus {
-            if self.menus[&menu].src == MenuSource::Player {
-                has_inventory = true;
-            }
-            self.close_menu(menu, true);
-        }
-
-        if has_inventory {
+        if !has_inventory && !menus.is_empty() {
             return;
         }
 
-        let view = Self::update_player_menu(player, &self.registries);
-
-        self.open_player_menu(player, view);
+        if has_inventory {
+            for menu in menus {
+                self.close_menu(menu, true);
+            }
+        } else {
+            let view = Self::update_player_menu(player, &self.registries);
+            self.open_player_menu(player, view);
+        }
     }
 
     fn handle_bye(&mut self, client: ClientId) {
