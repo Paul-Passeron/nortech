@@ -56,7 +56,7 @@ impl MenuPlugin {
         menu: Res<State<Menu>>,
         mut next: ResMut<NextState<Menu>>,
     ) {
-        let e = keys.just_pressed(KeyCode::KeyE);
+        let e = false;
         let escape = keys.just_pressed(KeyCode::Escape);
         match (menu.get(), e, escape) {
             (Menu::None, true, _) => next.set(Menu::Inventory),
