@@ -1,14 +1,8 @@
-//! Generic display of a server menu (`MenuView`): furnaces, chests, ... all
-//! go through here, with no per-menu client code.
-//!
-//! Input: the `ServerMenu` resource. Inserting it opens the menu, changing it
-//! updates what is shown, and the menu closes like any other (`Menu::None`).
-
 use bevy::{ecs::hierarchy::ChildSpawnerCommands, prelude::*};
 use nortech_core::{
     menu::{ClickButton, MenuElement, MenuId, MenuView, SlotRef},
     player::{HOTBAR_COUNT, INVENTORY_CAPACITY},
-    protocol::{CloseMenuMsg, InventoryClickMsg, MenuClickMsg},
+    protocol::{CloseMenuMsg, MenuClickMsg},
 };
 
 use crate::{
@@ -90,7 +84,6 @@ impl MenuViewPlugin {
         views: Query<&SlotView>,
         groups: Query<&MenuSlotGroup>,
         players: Query<(), With<Player>>,
-        state: Res<State<Menu>>,
         menu: Option<Res<ServerMenu>>,
         mut connection: ResMut<ClientConnectionRes>,
         logger: Res<Logger>,
@@ -108,19 +101,6 @@ impl MenuViewPlugin {
             return;
         };
 
-        if *state.get() == Menu::Inventory {
-            if players.contains(view.source) {
-                let msg = InventoryClickMsg { slot: index, button };
-                if let Err(err) = connection.send(msg, &logger) {
-                    logger.error(format!(
-                        "failed to send InventoryClick: {err:?}"
-                    ));
-                }
-            }
-            return;
-        }
-
-        // Fine, this is a server menu
         let Some(menu) = menu else { return };
         let slot = if let Ok(group) = groups.get(view.source) {
             SlotRef::Menu(group.0 + index)
