@@ -461,7 +461,8 @@ impl Server {
             }
         } else {
             let view = Self::update_player_menu(player, &self.registries);
-            self.open_player_menu(player, view);
+            let menu = self.open_player_menu(player, view.clone());
+            self.send(Target::Client(client), OpenMenuMsg { menu, view });
         }
     }
 
