@@ -1,6 +1,12 @@
+//! WARNING
+//! This assumes that the crafting inventory is laid out in a specific way:
+//! - `0..n` are input slots
+//! - `n + 1` is the output slot
+
 use crate::{
     inventory::Inventory,
     items::{ItemMetadata, ItemStack, ItemType},
+    menu::ClickButton,
     registry::{
         Registries,
         recipes::{CraftingGrid, Recipe, RecipeRegistry},
@@ -68,4 +74,26 @@ pub fn take_output(
         let _ = inventory.extract(slot, 1);
     }
     *held = Some(new_held);
+}
+
+pub fn on_menu_click(
+    inventory: &mut Inventory,
+    width: usize,
+    height: usize,
+    registries: &Registries,
+    slot: u16,
+    button: ClickButton,
+    held: &mut Option<ItemStack>,
+) {
+    let slot = slot as usize;
+    let size = width * height;
+    if slot < size {
+        if let Ok(res) =
+            inventory.click_slot(slot, button, held.clone(), &registries.items)
+        {
+            *held = res.held;
+        }
+    } else if slot == size {
+        take_output(inventory, width, height, registries, held);
+    }
 }

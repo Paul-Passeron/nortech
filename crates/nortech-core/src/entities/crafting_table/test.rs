@@ -81,7 +81,7 @@ fn take(
     let mut cmds = Vec::new();
     table.on_menu_click(
         &mut BlockCtx::new(BlockPos::new(0, 0, 0), &world, r, &mut cmds),
-        CraftingTableSlot::Output.index() as u16,
+        OUTPUT_INDEX as u16,
         ClickButton::Primary,
         held,
     );
