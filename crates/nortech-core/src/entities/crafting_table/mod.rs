@@ -1,17 +1,15 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    crafting,
     entities::{
         BlockCtx, BlockEntity, BlockEntityType, extension::BlockEntityExtension,
     },
     inventory::Inventory,
-    items::{ItemMetadata, ItemStack, ItemType},
+    items::ItemStack,
     menu::{ClickButton, MenuElement, MenuView, ProgressKind},
     player::PlayerId,
-    registry::{
-        Registries,
-        recipes::{CraftingGrid, Recipe, RecipeRegistry},
-    },
+    registry::{Registries, recipes::RecipeRegistry},
 };
 
 #[cfg(test)]
@@ -57,33 +55,8 @@ impl Default for CraftingTableEntity {
 }
 
 impl CraftingTableEntity {
-    fn grid(&self) -> CraftingGrid {
-        std::array::from_fn(|row| {
-            std::array::from_fn(|col| {
-                self.inventory.get(row * GRID_WIDTH + col).map(ItemStack::id)
-            })
-        })
-    }
-
     fn preview(&self, recipes: &RecipeRegistry) -> Option<ItemStack> {
-        let grid = self.grid();
-        let shaped = || {
-            recipes.iter().find_map(|(_, recipe)| match recipe {
-                Recipe::Shaped(r) if r.matches(&grid) => Some(r.result),
-                _ => None,
-            })
-        };
-        let shapeless = || {
-            recipes.iter().find_map(|(_, recipe)| match recipe {
-                Recipe::Shapeless(r) if r.matches(&grid) => Some(r.result),
-                _ => None,
-            })
-        };
-        let (id, count) = shaped().or_else(shapeless)?;
-        Some(ItemStack {
-            item: ItemType { id, metadata: ItemMetadata::default() },
-            count,
-        })
+        crafting::preview(&self.inventory, GRID_WIDTH, recipes)
     }
 
     fn take_output(
@@ -91,29 +64,13 @@ impl CraftingTableEntity {
         registries: &Registries,
         held: &mut Option<ItemStack>,
     ) {
-        let Some(result) = self.preview(&registries.recipes) else {
-            return;
-        };
-        let new_held = match held {
-            None => result,
-            Some(h) if h.item == result.item => {
-                let Some(count) = h.count.checked_add(result.count.get())
-                else {
-                    return;
-                };
-                if count > Inventory::get_stack_size(&registries.items, &h.item)
-                {
-                    return;
-                }
-                ItemStack { item: h.item.clone(), count }
-            }
-            Some(_) => return,
-        };
-
-        for slot in 0..GRID_SIZE {
-            let _ = self.inventory.extract(slot, 1);
-        }
-        *held = Some(new_held);
+        crafting::take_output(
+            &mut self.inventory,
+            GRID_WIDTH,
+            GRID_WIDTH,
+            registries,
+            held,
+        );
     }
 
     fn grid_slots(&self) -> Vec<MenuElement> {

@@ -3,10 +3,11 @@ use std::{collections::HashMap, num::NonZeroU32};
 use super::*;
 use crate::{
     BlockPos, World,
+    items::{ItemMetadata, ItemType},
     registry::{
         blocks::BlockRegistry,
         items::{ItemDef, ItemId, ItemRegistry},
-        recipes::{shaped::ShapedRecipe, shapeless::ShapelessRecipe},
+        recipes::{Recipe, shaped::ShapedRecipe, shapeless::ShapelessRecipe},
     },
 };
 
