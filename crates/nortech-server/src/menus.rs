@@ -1,30 +1,34 @@
 use nortech_core::{
     BlockPos,
-    entities::BlockCtx,
+    entities::{BlockCtx, WorldCmd},
     menu::{MenuId, MenuView},
     player::PlayerId,
     protocol::{MenuClosedMsg, MenuUpdateMsg},
+    registry::Registries,
 };
 
-use crate::{Server, Target};
+use crate::{Server, Target, world::ServerWorld};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MenuSource {
+    Block(BlockPos),
+    Player,
+}
 
 /// A menu the server has open for a player, on the block entity at `pos`.
 pub struct OpenMenu {
     pub player: PlayerId,
-    pub pos: BlockPos,
+    pub src: MenuSource,
     /// The view last sent to the player, to only send it again when it
     /// changes.
     pub view: MenuView,
 }
 
 impl Server {
-    /// Opens a menu on the block entity at `pos` for `player`, replacing the
-    /// one they had open (the client does the same on `OpenMenu`). The caller
-    /// sends the `OpenMenu`.
     pub(crate) fn open_menu(
         &mut self,
         player: PlayerId,
-        pos: BlockPos,
+        src: MenuSource,
         view: MenuView,
     ) -> MenuId {
         self.close_menus_of(player);
@@ -32,10 +36,32 @@ impl Server {
         let menu = self.next_menu_id;
         self.next_menu_id = menu.next();
 
-        self.menus.insert(menu, OpenMenu { player, pos, view });
+        self.menus.insert(menu, OpenMenu { player, src, view });
         self.player_menus.entry(player).or_default().insert(menu);
-        self.menus_by_pos.entry(pos).or_default().insert(menu);
+        if let MenuSource::Block(pos) = src {
+            self.menus_by_pos.entry(pos).or_default().insert(menu);
+        }
         menu
+    }
+
+    /// Opens a menu on the block entity at `pos` for `player`, replacing the
+    /// one they had open (the client does the same on `OpenMenu`). The caller
+    /// sends the `OpenMenu`.
+    pub(crate) fn open_entity_menu(
+        &mut self,
+        player: PlayerId,
+        pos: BlockPos,
+        view: MenuView,
+    ) -> MenuId {
+        self.open_menu(player, MenuSource::Block(pos), view)
+    }
+
+    pub(crate) fn open_player_menu(
+        &mut self,
+        player: PlayerId,
+        view: MenuView,
+    ) -> MenuId {
+        self.open_menu(player, MenuSource::Player, view)
     }
 
     /// Forgets `menu`, and tells its player with `MenuClosed` if `notify`
@@ -50,10 +76,12 @@ impl Server {
                 self.player_menus.remove(&open.player);
             }
         }
-        if let Some(menus) = self.menus_by_pos.get_mut(&open.pos) {
+        if let MenuSource::Block(pos) = open.src
+            && let Some(menus) = self.menus_by_pos.get_mut(&pos)
+        {
             menus.remove(&menu);
             if menus.is_empty() {
-                self.menus_by_pos.remove(&open.pos);
+                self.menus_by_pos.remove(&pos);
             }
         }
         if notify && let Some(player) = self.players.get(&open.player) {
@@ -79,26 +107,46 @@ impl Server {
         }
     }
 
+    fn update_entity_menu(
+        pos: BlockPos,
+        player: PlayerId,
+        world: &mut ServerWorld,
+        registries: &Registries,
+        cmds: &mut Vec<WorldCmd>,
+    ) -> Option<MenuView> {
+        world.mut_entity_at_and_world(pos).and_then(|(world, entity)| {
+            entity.on_use(
+                &mut BlockCtx::new(pos, world, registries, cmds),
+                player,
+            )
+        })
+    }
+
+    pub fn update_player_menu(
+        _player: PlayerId,
+        _registries: &Registries,
+    ) -> MenuView {
+        MenuView { title: "Player".to_owned(), elements: vec![] }
+    }
+
     /// Sends each open menu's new view to its player if it changed, and
     /// closes the menus whose block entity is gone.
     pub(crate) fn update_menus(&mut self) {
         let mut gone = Vec::new();
         for (&menu, open) in &mut self.menus {
-            let Some(view) = self
-                .world
-                .mut_entity_at_and_world(open.pos)
-                .and_then(|(world, entity)| {
-                    entity.on_use(
-                        &mut BlockCtx::new(
-                            open.pos,
-                            world,
-                            &self.registries,
-                            &mut self.cmds,
-                        ),
-                        open.player,
-                    )
-                })
-            else {
+            let Some(view) = (match open.src {
+                MenuSource::Block(pos) => Self::update_entity_menu(
+                    pos,
+                    open.player,
+                    &mut self.world,
+                    &self.registries,
+                    &mut self.cmds,
+                ),
+                MenuSource::Player => Some(Self::update_player_menu(
+                    open.player,
+                    &self.registries,
+                )),
+            }) else {
                 gone.push(menu);
                 continue;
             };
