@@ -11,6 +11,7 @@ use crate::{
     player::{
         inventory::{
             InventoryComponent, PlayerInventoryPlugin, PlayerInventoryState,
+            toggle_inventory,
         },
         movement::{
             BodyStateComponent, BufferedInput, MovementMode,
@@ -118,6 +119,7 @@ impl Plugin for PlayerPlugin {
         .add_systems(Startup, Self::spawn_player)
         .add_systems(Update, update_look.in_set(ClientSet::GameplayInput))
         .add_systems(Update, change_movement_mode.in_set(ClientSet::Input))
+        .add_systems(Update, toggle_inventory.in_set(ClientSet::Input))
         .add_systems(
             RunFixedMainLoop,
             (

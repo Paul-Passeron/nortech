@@ -86,6 +86,10 @@ messages! {
             pub amount: NonZeroU32,
         },
 
+        #[derive(PartialEq)]
+        ToggleInventory(ToggleInventoryMsg) {
+        },
+
         #[derive(Copy, PartialEq, Eq)]
         Bye(ByeMsg) {},
     }
