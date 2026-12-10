@@ -9,6 +9,8 @@ use crate::world_gen::WorldGen;
 #[cfg(test)]
 mod test;
 
+mod trees;
+
 const BASE_HEIGHT: i32 = 8;
 
 const DETAIL_AMPLITUDE: f64 = 3.0;
