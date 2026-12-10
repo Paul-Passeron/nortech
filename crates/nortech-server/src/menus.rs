@@ -2,6 +2,7 @@ use nortech_core::{
     BlockPos, crafting,
     entities::{BlockCtx, WorldCmd},
     inventory::Inventory,
+    items::dropped::DroppedItem,
     menu::{MenuElement, MenuId, MenuView, ProgressKind},
     player::PlayerId,
     protocol::{MenuClosedMsg, MenuUpdateMsg},
@@ -84,10 +85,29 @@ impl Server {
             if menus.is_empty() {
                 self.menus_by_pos.remove(&pos);
             }
+        } else {
+            // Drop crafting inventory contents
+            self.drop_crafting_inventory_contents(open.player);
         }
         if notify && let Some(player) = self.players.get(&open.player) {
             self.send(Target::Client(player.client), MenuClosedMsg { menu });
         }
+    }
+
+    fn drop_crafting_inventory_contents(&mut self, player: PlayerId) {
+        let state = self.player_state(player);
+
+        for slot in 0..state.crafting_inventory.slot_count() - 1 {
+            let Some(dropped) =
+                self.get_dropped_item_for_player_at_slot(player, slot)
+            else {
+                continue;
+            };
+            let id = self.world.add_dropped_item(dropped);
+            self.announce_dropped_item(id);
+        }
+
+        self.players.get_mut(&player).unwrap().crafting_inventory.clear();
     }
 
     /// Closes the menus open on the block at `pos`, telling their players:
@@ -201,5 +221,22 @@ impl Server {
         for menu in gone {
             self.close_menu(menu, true);
         }
+    }
+
+    fn get_dropped_item_for_player_at_slot(
+        &self,
+        player: PlayerId,
+        slot: usize,
+    ) -> Option<DroppedItem> {
+        let state = self.player_state(player);
+        let stack = state.crafting_inventory.get(slot)?.clone();
+        let dropped = DroppedItem::new_with_default_velocity(
+            stack,
+            state.pos,
+            state.yaw,
+            state.pitch,
+        )
+        .with_thrown_delay();
+        Some(dropped)
     }
 }
