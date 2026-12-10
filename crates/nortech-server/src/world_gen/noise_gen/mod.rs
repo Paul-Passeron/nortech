@@ -35,7 +35,7 @@ const MIN_IRON_ORE_SPAWN: i32 = -40;
 /// 0, so the higher this is, the rarer and smaller the veins.
 const IRON_ORE_THRESHOLD: f64 = 0.6;
 
-const COAL_ORE_SCALE: f64 = 1.0 / 10.0;
+const COAL_ORE_SCALE: f64 = 1.0 / 3.0;
 
 const MAX_COAL_ORE_SPAWN: i32 = -10;
 const MIN_COAL_ORE_SPAWN: i32 = -40;
