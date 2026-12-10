@@ -38,5 +38,21 @@
         name: "coal_from_coal_ore",
         ingredients: ["coal_ore"],
         result: ("coal", 1),
-    )
+    ),
+
+    Shapeless(
+        name: "planks_from_log",
+        ingredients: ["log"],
+        result: ("plank", 4),
+    ),
+
+    Shaped(
+        name: "crafting_table_from_small_planks",
+        keys: {"X": "plank"},
+        pattern: [
+            "XX",
+            "XX",
+        ],
+        result: ("crafting_table", 1),
+    ),
 ]
