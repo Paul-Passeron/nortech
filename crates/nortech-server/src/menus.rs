@@ -149,7 +149,7 @@ impl Server {
         crafting_inventory: &Inventory,
     ) -> MenuView {
         let preview =
-            crafting::preview(crafting_inventory, 2, &registries.recipes);
+            crafting::preview(crafting_inventory, 2, 2, &registries.recipes);
         MenuView {
             title: "Player".to_owned(),
             elements: vec![MenuElement::Row(vec![

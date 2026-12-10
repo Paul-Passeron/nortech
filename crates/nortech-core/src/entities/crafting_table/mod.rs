@@ -34,7 +34,7 @@ impl Default for CraftingTableEntity {
 
 impl CraftingTableEntity {
     pub fn preview(&self, recipes: &RecipeRegistry) -> Option<ItemStack> {
-        crafting::preview(&self.inventory, GRID_WIDTH, recipes)
+        crafting::preview(&self.inventory, GRID_WIDTH, GRID_WIDTH, recipes)
     }
 
     pub fn take_output(
