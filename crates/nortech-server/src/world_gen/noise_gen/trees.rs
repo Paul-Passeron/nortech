@@ -1,6 +1,6 @@
 pub const TREE_CELL: i32 = 8;
 
-pub const TREE_CHANCE: u64 = 10;
+pub const TREE_CHANCE: u64 = 24;
 
 pub const LEAF_RADIUS: i32 = 2;
 
@@ -79,12 +79,13 @@ pub fn shape(trunk_height: i32) -> Vec<((i32, i32, i32), TreePart)> {
         (top - 2, LEAF_RADIUS),
         (top - 1, LEAF_RADIUS),
         (top, 1),
-        (top + 1, 1),
+        (top + 1, 0),
     ];
     for (y, radius) in layers {
         for dx in -radius..=radius {
             for dz in -radius..=radius {
-                let corner = dx.abs() == radius && dz.abs() == radius;
+                let corner =
+                    radius != 0 && dx.abs() == radius && dz.abs() == radius;
                 let is_trunk = dx == 0 && dz == 0 && y <= top;
                 if !corner && !is_trunk {
                     blocks.push(((dx, y, dz), TreePart::Leaves));
