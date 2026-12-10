@@ -9,11 +9,7 @@ use glam::Vec3;
 pub use movement::*;
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    inventory::Inventory,
-    items::{ItemMetadata, ItemStack, ItemType},
-    registry::items::ItemRegistry,
-};
+use crate::inventory::Inventory;
 
 #[derive(
     Debug,
@@ -50,22 +46,6 @@ pub struct PlayerPosition {
     pub pitch: f32,
 }
 
-pub fn default_player_inventory(registry: &ItemRegistry) -> Inventory {
-    let mut this = Inventory::new(INVENTORY_CAPACITY as usize);
-    let crafting_table = registry.get_id("crafting_table").unwrap();
-    let _ = this
-        .insert(
-            registry,
-            0,
-            ItemStack {
-                item: ItemType {
-                    id: crafting_table,
-                    metadata: ItemMetadata { stack_size_override: None },
-                },
-                count: 1.try_into().unwrap(),
-            },
-        )
-        .ok()
-        .unwrap();
-    this
+pub fn default_player_inventory() -> Inventory {
+    Inventory::new(INVENTORY_CAPACITY as usize)
 }

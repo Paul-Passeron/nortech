@@ -8,7 +8,7 @@ use std::{
 
 use glam::Vec3;
 use nortech_core::{
-    BlockPos, CHUNK_SIZE, ChunkPos, TICK_PER_SECOND,
+    BlockPos, ChunkPos, TICK_PER_SECOND,
     entities::{BlockCtx, WorldCmd},
     menu::MenuId,
     player::{PLAYER_EYE_HEIGHT, PlayerId},
@@ -113,7 +113,7 @@ impl Server {
         )
         .unwrap();
 
-        let mut this = Self {
+        Self {
             world: ServerWorld::empty(),
             generator: Box::new(generator),
             wanted_chunks_changed: false,
@@ -139,29 +139,7 @@ impl Server {
             menus: HashMap::new(),
             next_menu_id: MenuId(0),
             cmds: Vec::new(),
-        };
-
-        let greeter = this.registries.blocks.get_id("furnace").unwrap();
-
-        let pos = ChunkPos::new(0, 0, 0);
-        let chunk = this.generator.generate_chunk(pos, &this.registries.blocks);
-        this.add_chunk_unchecked(pos, chunk);
-
-        let height = this.generator.surface_height(1, 1);
-        let height = if height % CHUNK_SIZE == CHUNK_SIZE - 1 {
-            height
-        } else {
-            height + 1
-        };
-        this.world.set_block(
-            BlockPos::new(1, height, 1),
-            greeter,
-            &this.entities,
-            &this.registries,
-            &mut this.cmds,
-        );
-
-        this
+        }
     }
 
     pub fn spawn_position(&self) -> Vec3 {

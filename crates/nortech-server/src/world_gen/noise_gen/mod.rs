@@ -4,10 +4,15 @@ use nortech_core::{
     registry::blocks::BlockRegistry,
 };
 
-use crate::world_gen::WorldGen;
+use crate::world_gen::{
+    WorldGen,
+    noise_gen::trees::{TreePart, cells_reaching},
+};
 
 #[cfg(test)]
 mod test;
+
+mod trees;
 
 const BASE_HEIGHT: i32 = 8;
 
@@ -55,6 +60,9 @@ pub struct NoiseGen {
     iron_ore: Perlin,
     /// Where coal ore veins are.
     coal_ore: Perlin,
+
+    /// Seed of the tree hash (see `trees`).
+    tree_seed: u32,
 }
 
 impl NoiseGen {
@@ -64,13 +72,14 @@ impl NoiseGen {
         let detail = grass.wrapping_mul(31).wrapping_add(1);
         let iron_ore = detail.wrapping_mul(31).wrapping_add(1);
         let coal_ore = iron_ore.wrapping_mul(31).wrapping_add(1);
+        let tree_seed = coal_ore.wrapping_mul(31).wrapping_add(1);
         Self {
-            // Wrapping so big seeds don't overflow (which panics in debug).
             terrain: Perlin::new(terrain),
             grass: Perlin::new(grass),
             detail: Perlin::new(detail),
             iron_ore: Perlin::new(iron_ore),
             coal_ore: Perlin::new(coal_ore),
+            tree_seed,
         }
     }
 
@@ -113,21 +122,58 @@ const fn column_index(x: u32, z: u32) -> usize {
     (x + z * CHUNK_SIZE as u32) as usize
 }
 
-impl WorldGen for NoiseGen {
-    fn surface_height(&self, x: i32, z: i32) -> i32 {
-        let (x, z) = (f64::from(x), f64::from(z));
-        let terrain = self.terrain.get([x * TERRAIN_SCALE, z * TERRAIN_SCALE]);
-        let detail = self.detail.get([x * DETAIL_SCALE, z * DETAIL_SCALE]);
-        let height =
-            terrain.mul_add(TERRAIN_AMPLITUDE, detail * DETAIL_AMPLITUDE);
-        BASE_HEIGHT + height.round() as i32
+impl NoiseGen {
+    fn trees_reaching(
+        &self,
+        pos: ChunkPos,
+    ) -> impl Iterator<Item = (i32, i32, i32, i32)> + '_ {
+        let origin = pos.origin();
+        let cells_x = cells_reaching(origin.x(), origin.x() + CHUNK_SIZE - 1);
+        let cells_z = cells_reaching(origin.z(), origin.z() + CHUNK_SIZE - 1);
+        cells_x
+            .flat_map(move |cx| cells_z.clone().map(move |cz| (cx, cz)))
+            .filter_map(|(cx, cz)| trees::candidate(self.tree_seed, cx, cz))
+            .filter(|tree| self.grass(tree.x, tree.z))
+            .map(|tree| {
+                let base_y = self.surface_height(tree.x, tree.z) + 1;
+                (tree.x, base_y, tree.z, tree.trunk_height)
+            })
     }
 
-    fn generate_chunk(
-        &mut self,
+    fn place_trees(
+        &self,
         pos: ChunkPos,
+        chunk: &mut Chunk,
         registry: &BlockRegistry,
-    ) -> Chunk {
+    ) {
+        let log_id = registry.get_id("log").unwrap();
+        let leaves_id = registry.get_id("leaves").unwrap();
+        let chunk_bottom = pos.origin().y();
+        let chunk_top = chunk_bottom + CHUNK_SIZE - 1;
+
+        for (x, base_y, z, trunk_height) in self.trees_reaching(pos) {
+            if base_y > chunk_top || base_y + trunk_height < chunk_bottom {
+                continue;
+            }
+            for ((dx, dy, dz), part) in trees::shape(trunk_height) {
+                let block = BlockPos::new(x + dx, base_y + dy, z + dz);
+                if block.chunk() != pos {
+                    continue;
+                }
+                let local = block.local();
+                if chunk.get(local) != BlockId::AIR {
+                    continue;
+                }
+                let id = match part {
+                    TreePart::Log => log_id,
+                    TreePart::Leaves => leaves_id,
+                };
+                chunk.set(local, id);
+            }
+        }
+    }
+
+    fn terrain_chunk(&self, pos: ChunkPos, registry: &BlockRegistry) -> Chunk {
         let origin = pos.origin();
 
         let mut heights = [0; COLUMN_COUNT];
@@ -175,5 +221,26 @@ impl WorldGen for NoiseGen {
                 stone_id
             }
         })
+    }
+}
+
+impl WorldGen for NoiseGen {
+    fn surface_height(&self, x: i32, z: i32) -> i32 {
+        let (x, z) = (f64::from(x), f64::from(z));
+        let terrain = self.terrain.get([x * TERRAIN_SCALE, z * TERRAIN_SCALE]);
+        let detail = self.detail.get([x * DETAIL_SCALE, z * DETAIL_SCALE]);
+        let height =
+            terrain.mul_add(TERRAIN_AMPLITUDE, detail * DETAIL_AMPLITUDE);
+        BASE_HEIGHT + height.round() as i32
+    }
+
+    fn generate_chunk(
+        &mut self,
+        pos: ChunkPos,
+        registry: &BlockRegistry,
+    ) -> Chunk {
+        let mut chunk = self.terrain_chunk(pos, registry);
+        self.place_trees(pos, &mut chunk, registry);
+        chunk
     }
 }

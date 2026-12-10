@@ -96,6 +96,7 @@ pub fn get_linked_registries(
             texture: block.texture.clone(),
             item,
             entity,
+            seethrough: block.seethrough,
         };
 
         block_reg

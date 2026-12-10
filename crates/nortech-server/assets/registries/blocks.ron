@@ -8,4 +8,6 @@
     (name: "greeter", texture: "textures/blocks/greeter.png", item: "greeter", entity: "greeter"),
     (name: "furnace", texture: "textures/blocks/furnace.png", item: "furnace", entity: "furnace"),
     (name: "crafting_table", texture: "textures/blocks/crafting_table.png", item: "crafting_table", entity: "crafting_table"),
+    (name: "leaves", texture: "textures/blocks/leaves.png", item: "leaves", seethrough: true),
+    (name: "log", texture: "textures/blocks/log.png", item: "log"),
 ]

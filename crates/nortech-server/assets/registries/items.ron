@@ -10,6 +10,8 @@
     (name: "greeter", texture: "textures/blocks/greeter.png", block: "greeter"),
     (name: "furnace", texture: "textures/blocks/furnace.png", block: "furnace"),
     (name: "crafting_table", texture: "textures/blocks/crafting_table.png", block: "crafting_table"),
+    (name: "leaves", texture: "textures/blocks/leaves.png", block: "leaves"),
+    (name: "log", texture: "textures/blocks/log.png", block: "log"),
 
 
     (name: "iron_ingot", texture: "textures/items/iron_ingot.png"),

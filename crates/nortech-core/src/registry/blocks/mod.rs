@@ -17,12 +17,19 @@ const fn default_solid() -> bool {
     true
 }
 
+const fn default_seethrough() -> bool {
+    false
+}
+
 #[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RawBlockDef {
     pub name: String,
 
     #[serde(default = "default_solid")]
     pub solid: bool,
+
+    #[serde(default = "default_seethrough")]
+    pub seethrough: bool,
 
     // TODO: Maybe have the texture be a path to the actual texture, the atlas
     // being stitched dynamically and resolved that way
@@ -41,6 +48,7 @@ pub struct RawBlockDef {
 pub struct BlockDef {
     pub name: String,
     pub solid: bool,
+    pub seethrough: bool,
     pub texture: Option<String>,
     pub item: Option<ItemId>,
     pub entity: Option<BlockEntityTypeId>,
@@ -80,6 +88,7 @@ impl RawBlockDef {
         Self {
             name: AIR_NAME.into(),
             solid: false,
+            seethrough: true,
             texture: None,
             item: None,
             entity: None,
@@ -92,6 +101,7 @@ impl BlockDef {
         Self {
             name: AIR_NAME.into(),
             solid: false,
+            seethrough: true,
             texture: None,
             item: None,
             entity: None,
@@ -168,6 +178,7 @@ fn regular_block(
     BlockDef {
         name: name.into(),
         solid: true,
+        seethrough: false,
         texture: Some(texture.into()),
         item: None,
         entity: None,
