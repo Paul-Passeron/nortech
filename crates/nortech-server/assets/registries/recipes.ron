@@ -33,4 +33,10 @@
         ingredients: ["coal"],
         result: ("small_coal", 8),
     ),
+
+    Shapeless(
+        name: "coal_from_coal_ore",
+        ingredients: ["coal_ore"],
+        result: ("coal", 1),
+    )
 ]

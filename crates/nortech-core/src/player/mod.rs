@@ -52,48 +52,17 @@ pub struct PlayerPosition {
 
 pub fn default_player_inventory(registry: &ItemRegistry) -> Inventory {
     let mut this = Inventory::new(INVENTORY_CAPACITY as usize);
-    let coal = registry.get_id("coal").unwrap();
+    let crafting_table = registry.get_id("crafting_table").unwrap();
     let _ = this
         .insert(
             registry,
             0,
             ItemStack {
                 item: ItemType {
-                    id: coal,
-                    metadata: ItemMetadata { stack_size_override: None },
-                },
-                count: 64.try_into().unwrap(),
-            },
-        )
-        .ok()
-        .unwrap();
-    let small_coal = registry.get_id("small_coal").unwrap();
-    let _ = this
-        .insert(
-            registry,
-            1,
-            ItemStack {
-                item: ItemType {
-                    id: small_coal,
-                    metadata: ItemMetadata { stack_size_override: None },
-                },
-                count: 64.try_into().unwrap(),
-            },
-        )
-        .ok()
-        .unwrap();
-
-    let crafting_table = registry.get_id("crafting_table").unwrap();
-    let _ = this
-        .insert(
-            registry,
-            2,
-            ItemStack {
-                item: ItemType {
                     id: crafting_table,
                     metadata: ItemMetadata { stack_size_override: None },
                 },
-                count: 64.try_into().unwrap(),
+                count: 1.try_into().unwrap(),
             },
         )
         .ok()
