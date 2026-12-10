@@ -30,6 +30,7 @@ fn air_cannot_be_redefined() {
     let air = BlockDef {
         name: "air".into(),
         solid: true,
+        seethrough: true,
         texture: None,
         item: None,
         entity: None,

@@ -97,6 +97,7 @@ pub fn chunk_material(array_texture: Handle<Image>) -> ChunkMaterial {
         base: StandardMaterial {
             perceptual_roughness: 1.0,
             reflectance: 0.0,
+            alpha_mode: AlphaMode::Mask(0.5),
             ..default()
         },
         extension: ChunkExtension { array_texture },

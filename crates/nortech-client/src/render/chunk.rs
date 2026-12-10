@@ -4,10 +4,14 @@ use std::{
 };
 
 use bevy::prelude::*;
-use nortech_core::{BlockPos, ChunkPos, meshing::build_chunk_mesh};
+use nortech_core::{
+    BlockPos, ChunkPos, meshing::build_chunk_mesh,
+    registry::blocks::BlockRegistry,
+};
 
 use crate::{
     player::Player,
+    registry::BlockRegistryRes,
     render::{
         mesh::{ChunkMaterial, mesh_data_to_bevy},
         textures::BlockTexturesRes,
@@ -42,11 +46,12 @@ impl ChunkRenderPlugin {
         meshes: &mut Assets<Mesh>,
         material: &Handle<ChunkMaterial>,
         textures: &BlockTexturesRes,
+        registry: &BlockRegistry,
     ) {
         if let Some(old) = old {
             commands.entity(old).despawn();
         }
-        let mesh_data = build_chunk_mesh(world, textures, chunk_pos);
+        let mesh_data = build_chunk_mesh(world, textures, chunk_pos, registry);
         if mesh_data.positions.is_empty() {
             return;
         }
@@ -118,6 +123,7 @@ impl ChunkRenderPlugin {
         query: Query<(Entity, &ChunkMesh)>,
         textures: Res<BlockTexturesRes>,
         player: Single<&Transform, With<Player>>,
+        registry: Res<BlockRegistryRes>,
     ) {
         let mut entities = HashMap::new();
         for (entity, chunk) in &query {
@@ -158,6 +164,7 @@ impl ChunkRenderPlugin {
                 &mut meshes,
                 &chunk_material.0,
                 &textures,
+                &registry,
             );
         }
     }

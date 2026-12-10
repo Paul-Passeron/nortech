@@ -18,6 +18,7 @@ fn block(name: &str, entity: Option<BlockEntityTypeId>) -> BlockDef {
     BlockDef {
         name: name.into(),
         solid: true,
+        seethrough: false,
         texture: None,
         item: None,
         entity,

@@ -67,5 +67,21 @@ pub fn default_player_inventory(registry: &ItemRegistry) -> Inventory {
         )
         .ok()
         .unwrap();
+
+    let crafting_table = registry.get_id("leaves").unwrap();
+    let _ = this
+        .insert(
+            registry,
+            1,
+            ItemStack {
+                item: ItemType {
+                    id: crafting_table,
+                    metadata: ItemMetadata { stack_size_override: None },
+                },
+                count: 64.try_into().unwrap(),
+            },
+        )
+        .ok()
+        .unwrap();
     this
 }
