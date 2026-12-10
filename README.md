@@ -22,9 +22,12 @@ It has some features though:
 - Naive infinite world generation using noise (a single biome, iron ore generating, ...)
 - Block registry, so adding blocks is as easy as adding them to the registry, adding their textures and using them in the engine
 - Item registry, both registries use names to refer to each other and they are the linked together.
-- Recipe registry that supports smelting, referring to the input and outputs items by name, resolved in a later pass as well.
-- Furnace that accepts any smelting recipe and smelts it. For now, iron ore can be smelted into iron ingots.
-- Inventory UI and menu UI described by a view sent over the wire by the server. The furnace has its own inventory and UI for interaction.
+- Recipe registry that supports smelting, shaped and shapeless crafting, referring to the input and outputs items by name, resolved in a later pass as well.
+- Furnace that accepts any smelting recipe and smelts it, burning fuel (coal and small coal) from its fuel slot. For now, iron ore can be smelted into iron ingots.
+- Crafting table with a 3x3 grid, and a 2x2 crafting grid directly in the player inventory, both with a live output preview. Items left in the grid are dropped when the menu closes.
+- Inventory UI and menu UI described by a view sent over the wire by the server. The furnace, the crafting table and the player inventory all use it.
+- Dropped items: the player can throw items, broken blocks and furnaces drop their contents, and nearby items merge together and get picked up after a short delay.
+- Dropped block items render as spinning cubes, and block item icons are rendered from an orthographic view of the block.
 
 ## Building
 This game uses bevy, so you must first be able to run [bevy projects on your machine](https://bevy.org/learn/quick-start/getting-started/)
@@ -71,3 +74,13 @@ Options:
 ```
 
 where `LOG_LEVEL` is either `info`, `warn` or `error`.
+
+## Controls
+
+- `WASD` to move, `Space` to jump (or go up when flying), `Shift` to go down when flying
+- `F` to toggle between fly and walk modes
+- Left click to break a block, right click to place the held block or open a block entity's menu
+- `1`-`8` to select a hotbar slot
+- `E` to open / close the inventory, `Escape` to close a menu
+- `Q` to drop one item from the selected slot, `Ctrl + Q` to drop the whole stack
+- Hold `Shift` while right-clicking a block entity (furnace, crafting table) to place a block against it instead of opening it
