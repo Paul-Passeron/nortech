@@ -38,7 +38,11 @@ fn columns_are_air_above_dirt_above_stone() {
             } else if y > surface - DIRT_DEPTH {
                 vec![r.get_id("dirt").unwrap(), r.get_id("grass").unwrap()]
             } else if (MIN_IRON_ORE_SPAWN..MAX_IRON_ORE_SPAWN).contains(&y) {
-                vec![r.get_id("stone").unwrap(), r.get_id("iron_ore").unwrap()]
+                vec![
+                    r.get_id("stone").unwrap(),
+                    r.get_id("iron_ore").unwrap(),
+                    r.get_id("coal_ore").unwrap(),
+                ]
             } else {
                 vec![r.get_id("stone").unwrap()]
             };

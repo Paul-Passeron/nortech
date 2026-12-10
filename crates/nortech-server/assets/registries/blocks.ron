@@ -4,6 +4,7 @@
     (name: "grass", texture: "textures/blocks/grass.png", item: "grass"),
     (name: "plank", texture: "textures/blocks/plank.png", item: "plank"),
     (name: "iron_ore", texture: "textures/blocks/iron_ore.png", item: "iron_ore"),
+    (name: "coal_ore", texture: "textures/blocks/coal_ore.png", item: "coal_ore"),
     (name: "greeter", texture: "textures/blocks/greeter.png", item: "greeter", entity: "greeter"),
     (name: "furnace", texture: "textures/blocks/furnace.png", item: "furnace", entity: "furnace"),
     (name: "crafting_table", texture: "textures/blocks/crafting_table.png", item: "crafting_table", entity: "crafting_table"),

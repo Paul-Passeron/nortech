@@ -33,7 +33,14 @@ const MIN_IRON_ORE_SPAWN: i32 = -40;
 
 /// Iron ore spawns where its noise is above this. Perlin noise is centered on
 /// 0, so the higher this is, the rarer and smaller the veins.
-const IRON_ORE_THRESHOLD: f64 = 0.5;
+const IRON_ORE_THRESHOLD: f64 = 0.6;
+
+const COAL_ORE_SCALE: f64 = 1.0 / 3.0;
+
+const MAX_COAL_ORE_SPAWN: i32 = -10;
+const MIN_COAL_ORE_SPAWN: i32 = -40;
+
+const COAL_ORE_THRESHOLD: f64 = 0.5;
 
 /// Heightmap terrain: every `(x, z)` column gets a surface height from two
 /// layers of Perlin noise, stone below it with a few blocks of dirt on top.
@@ -46,6 +53,8 @@ pub struct NoiseGen {
     grass: Perlin,
     /// Where iron ore veins are.
     iron_ore: Perlin,
+    /// Where coal ore veins are.
+    coal_ore: Perlin,
 }
 
 impl NoiseGen {
@@ -54,12 +63,14 @@ impl NoiseGen {
         let grass = terrain.wrapping_mul(31).wrapping_add(1);
         let detail = grass.wrapping_mul(31).wrapping_add(1);
         let iron_ore = detail.wrapping_mul(31).wrapping_add(1);
+        let coal_ore = iron_ore.wrapping_mul(31).wrapping_add(1);
         Self {
             // Wrapping so big seeds don't overflow (which panics in debug).
             terrain: Perlin::new(terrain),
             grass: Perlin::new(grass),
             detail: Perlin::new(detail),
             iron_ore: Perlin::new(iron_ore),
+            coal_ore: Perlin::new(coal_ore),
         }
     }
 
@@ -81,6 +92,20 @@ impl NoiseGen {
             z * IRON_ORE_SCALE,
         ]);
         ore > IRON_ORE_THRESHOLD
+    }
+
+    fn coal_ore(&self, pos: BlockPos) -> bool {
+        if !(MIN_COAL_ORE_SPAWN..MAX_COAL_ORE_SPAWN).contains(&pos.y()) {
+            return false;
+        }
+        let (x, y, z) =
+            (f64::from(pos.x()), f64::from(pos.y()), f64::from(pos.z()));
+        let ore = self.coal_ore.get([
+            x * COAL_ORE_SCALE,
+            y * COAL_ORE_SCALE,
+            z * COAL_ORE_SCALE,
+        ]);
+        ore > COAL_ORE_THRESHOLD
     }
 }
 
@@ -117,6 +142,7 @@ impl WorldGen for NoiseGen {
         let dirt_id = registry.get_id("dirt").unwrap();
         let grass_id = registry.get_id("grass").unwrap();
         let iron_ore_id = registry.get_id("iron_ore").unwrap();
+        let coal_ore_id = registry.get_id("coal_ore").unwrap();
 
         let chunk_bottom = origin.y();
         let chunk_top = origin.y() + CHUNK_SIZE - 1;
@@ -143,6 +169,8 @@ impl WorldGen for NoiseGen {
                 if grass { grass_id } else { dirt_id }
             } else if self.iron_ore(current_pos) {
                 iron_ore_id
+            } else if self.coal_ore(current_pos) {
+                coal_ore_id
             } else {
                 stone_id
             }
