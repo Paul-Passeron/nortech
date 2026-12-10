@@ -12,7 +12,9 @@ use nortech_core::{
     },
 };
 
-use crate::{Server, Target, streaming::WantedChunks};
+use crate::{
+    Server, Target, inventory::crafting_inventory, streaming::WantedChunks,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ClientId(pub u32);
@@ -40,6 +42,7 @@ pub struct PlayerState {
     pub pitch: f32,
 
     pub inventory: Inventory,
+    pub crafting_inventory: Inventory,
     pub held: Option<ItemStack>,
 
     /// Dropped items this player's client was told about and still shows.
@@ -112,6 +115,7 @@ impl Server {
             inventory: default_player_inventory(&self.registries.items),
             held: None,
             seen_dropped_items: HashSet::new(),
+            crafting_inventory: crafting_inventory(),
         };
         let player_id = PlayerId(self.next_player_id);
         self.next_player_id += 1;

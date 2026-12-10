@@ -402,4 +402,8 @@ impl Inventory {
     pub fn get(&self, slot: usize) -> Option<&ItemStack> {
         self.slots.get(slot)?.as_ref()
     }
+
+    pub fn clear(&mut self) {
+        self.slots.iter_mut().for_each(|slot| *slot = None);
+    }
 }

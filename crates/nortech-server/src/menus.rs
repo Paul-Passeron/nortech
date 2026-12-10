@@ -1,7 +1,9 @@
 use nortech_core::{
-    BlockPos,
+    BlockPos, crafting,
     entities::{BlockCtx, WorldCmd},
-    menu::{MenuId, MenuView},
+    inventory::Inventory,
+    items::dropped::DroppedItem,
+    menu::{MenuElement, MenuId, MenuView, ProgressKind},
     player::PlayerId,
     protocol::{MenuClosedMsg, MenuUpdateMsg},
     registry::Registries,
@@ -83,10 +85,29 @@ impl Server {
             if menus.is_empty() {
                 self.menus_by_pos.remove(&pos);
             }
+        } else {
+            // Drop crafting inventory contents
+            self.drop_crafting_inventory_contents(open.player);
         }
         if notify && let Some(player) = self.players.get(&open.player) {
             self.send(Target::Client(player.client), MenuClosedMsg { menu });
         }
+    }
+
+    fn drop_crafting_inventory_contents(&mut self, player: PlayerId) {
+        let state = self.player_state(player);
+
+        for slot in 0..state.crafting_inventory.slot_count() - 1 {
+            let Some(dropped) =
+                self.get_dropped_item_for_player_at_slot(player, slot)
+            else {
+                continue;
+            };
+            let id = self.world.add_dropped_item(dropped);
+            self.announce_dropped_item(id);
+        }
+
+        self.players.get_mut(&player).unwrap().crafting_inventory.clear();
     }
 
     /// Closes the menus open on the block at `pos`, telling their players:
@@ -124,9 +145,44 @@ impl Server {
 
     pub fn update_player_menu(
         _player: PlayerId,
-        _registries: &Registries,
+        registries: &Registries,
+        crafting_inventory: &Inventory,
     ) -> MenuView {
-        MenuView { title: "Player".to_owned(), elements: vec![] }
+        let preview =
+            crafting::preview(crafting_inventory, 2, &registries.recipes);
+        MenuView {
+            title: "Player".to_owned(),
+            elements: vec![MenuElement::Row(vec![
+                MenuElement::Col(vec![
+                    MenuElement::Slots {
+                        colums: 2,
+                        first: 0,
+                        stacks: vec![
+                            crafting_inventory.get(0).cloned(),
+                            crafting_inventory.get(1).cloned(),
+                        ],
+                    },
+                    MenuElement::Slots {
+                        colums: 2,
+                        first: 2,
+                        stacks: vec![
+                            crafting_inventory.get(2).cloned(),
+                            crafting_inventory.get(3).cloned(),
+                        ],
+                    },
+                ]),
+                MenuElement::Progress {
+                    value: if preview.is_some() { 1 } else { 0 },
+                    max: 1,
+                    kind: ProgressKind::Arrow,
+                },
+                MenuElement::Slots {
+                    colums: 1,
+                    first: 4,
+                    stacks: vec![preview],
+                },
+            ])],
+        }
     }
 
     /// Sends each open menu's new view to its player if it changed, and
@@ -145,6 +201,7 @@ impl Server {
                 MenuSource::Player => Some(Self::update_player_menu(
                     open.player,
                     &self.registries,
+                    &self.players[&open.player].crafting_inventory,
                 )),
             }) else {
                 gone.push(menu);
@@ -164,5 +221,22 @@ impl Server {
         for menu in gone {
             self.close_menu(menu, true);
         }
+    }
+
+    fn get_dropped_item_for_player_at_slot(
+        &self,
+        player: PlayerId,
+        slot: usize,
+    ) -> Option<DroppedItem> {
+        let state = self.player_state(player);
+        let stack = state.crafting_inventory.get(slot)?.clone();
+        let dropped = DroppedItem::new_with_default_velocity(
+            stack,
+            state.pos,
+            state.yaw,
+            state.pitch,
+        )
+        .with_thrown_delay();
+        Some(dropped)
     }
 }
