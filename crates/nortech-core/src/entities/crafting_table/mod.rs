@@ -1,17 +1,15 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    crafting,
     entities::{
         BlockCtx, BlockEntity, BlockEntityType, extension::BlockEntityExtension,
     },
     inventory::Inventory,
-    items::{ItemMetadata, ItemStack, ItemType},
+    items::ItemStack,
     menu::{ClickButton, MenuElement, MenuView, ProgressKind},
     player::PlayerId,
-    registry::{
-        Registries,
-        recipes::{CraftingGrid, Recipe, RecipeRegistry},
-    },
+    registry::{Registries, recipes::RecipeRegistry},
 };
 
 #[cfg(test)]
@@ -19,29 +17,7 @@ mod test;
 
 const GRID_WIDTH: usize = 3;
 const GRID_SIZE: usize = GRID_WIDTH * GRID_WIDTH;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum CraftingTableSlot {
-    Grid(u8),
-    Output,
-}
-
-impl CraftingTableSlot {
-    fn from_index(index: u16) -> Option<Self> {
-        match usize::from(index) {
-            i if i < GRID_SIZE => Some(Self::Grid(i as u8)),
-            GRID_SIZE => Some(Self::Output),
-            _ => None,
-        }
-    }
-
-    const fn index(self) -> usize {
-        match self {
-            Self::Grid(idx) => idx as usize,
-            Self::Output => GRID_SIZE,
-        }
-    }
-}
+const OUTPUT_INDEX: usize = GRID_SIZE;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CraftingTableEntity {
@@ -57,63 +33,22 @@ impl Default for CraftingTableEntity {
 }
 
 impl CraftingTableEntity {
-    fn grid(&self) -> CraftingGrid {
-        std::array::from_fn(|row| {
-            std::array::from_fn(|col| {
-                self.inventory.get(row * GRID_WIDTH + col).map(ItemStack::id)
-            })
-        })
+    pub fn preview(&self, recipes: &RecipeRegistry) -> Option<ItemStack> {
+        crafting::preview(&self.inventory, GRID_WIDTH, recipes)
     }
 
-    fn preview(&self, recipes: &RecipeRegistry) -> Option<ItemStack> {
-        let grid = self.grid();
-        let shaped = || {
-            recipes.iter().find_map(|(_, recipe)| match recipe {
-                Recipe::Shaped(r) if r.matches(&grid) => Some(r.result),
-                _ => None,
-            })
-        };
-        let shapeless = || {
-            recipes.iter().find_map(|(_, recipe)| match recipe {
-                Recipe::Shapeless(r) if r.matches(&grid) => Some(r.result),
-                _ => None,
-            })
-        };
-        let (id, count) = shaped().or_else(shapeless)?;
-        Some(ItemStack {
-            item: ItemType { id, metadata: ItemMetadata::default() },
-            count,
-        })
-    }
-
-    fn take_output(
+    pub fn take_output(
         &mut self,
         registries: &Registries,
         held: &mut Option<ItemStack>,
     ) {
-        let Some(result) = self.preview(&registries.recipes) else {
-            return;
-        };
-        let new_held = match held {
-            None => result,
-            Some(h) if h.item == result.item => {
-                let Some(count) = h.count.checked_add(result.count.get())
-                else {
-                    return;
-                };
-                if count > Inventory::get_stack_size(&registries.items, &h.item)
-                {
-                    return;
-                }
-                ItemStack { item: h.item.clone(), count }
-            }
-            Some(_) => return,
-        };
-
-        for slot in 0..GRID_SIZE {
-            let _ = self.inventory.extract(slot, 1);
-        }
-        *held = Some(new_held);
+        crafting::take_output(
+            &mut self.inventory,
+            GRID_WIDTH,
+            GRID_WIDTH,
+            registries,
+            held,
+        );
     }
 
     fn grid_slots(&self) -> Vec<MenuElement> {
@@ -127,6 +62,22 @@ impl CraftingTableEntity {
                 }),
             }
         })
+    }
+
+    fn progress(preview: Option<&ItemStack>) -> MenuElement {
+        MenuElement::Progress {
+            value: u16::from(preview.is_some()),
+            max: 1,
+            kind: ProgressKind::Arrow,
+        }
+    }
+
+    fn output_slot(preview: Option<ItemStack>) -> MenuElement {
+        MenuElement::Slots {
+            colums: 1,
+            first: OUTPUT_INDEX as u16,
+            stacks: vec![preview],
+        }
     }
 }
 
@@ -147,16 +98,8 @@ impl BlockEntity for CraftingTableEntity {
             title: "Crafting Table".to_owned(),
             elements: vec![MenuElement::Row(vec![
                 MenuElement::Col(self.grid_slots()),
-                MenuElement::Progress {
-                    value: u16::from(preview.is_some()),
-                    max: 1,
-                    kind: ProgressKind::Arrow,
-                },
-                MenuElement::Slots {
-                    colums: 1,
-                    first: CraftingTableSlot::Output.index() as u16,
-                    stacks: vec![preview],
-                },
+                Self::progress(preview.as_ref()),
+                Self::output_slot(preview),
             ])],
         })
     }
@@ -180,22 +123,15 @@ impl BlockEntity for CraftingTableEntity {
         button: ClickButton,
         held: &mut Option<ItemStack>,
     ) {
-        match CraftingTableSlot::from_index(slot) {
-            Some(CraftingTableSlot::Grid(idx)) => {
-                if let Ok(res) = self.inventory.click_slot(
-                    idx.into(),
-                    button,
-                    held.clone(),
-                    &ctx.registries.items,
-                ) {
-                    *held = res.held;
-                }
-            }
-            Some(CraftingTableSlot::Output) => {
-                self.take_output(ctx.registries, held);
-            }
-            None => {}
-        }
+        crafting::on_menu_click(
+            &mut self.inventory,
+            GRID_WIDTH,
+            GRID_WIDTH,
+            &ctx.registries,
+            slot,
+            button,
+            held,
+        );
     }
 }
 

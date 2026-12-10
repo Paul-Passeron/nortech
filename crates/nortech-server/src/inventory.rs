@@ -1,5 +1,8 @@
 use nortech_core::{
-    BlockId, inventory::InsertResponse, items::ItemStack, player::PlayerId,
+    BlockId,
+    inventory::{InsertResponse, Inventory, SlotRule},
+    items::ItemStack,
+    player::PlayerId,
 };
 
 use crate::Server;
@@ -30,4 +33,10 @@ impl Server {
         let stack = self.player_state(player).inventory.get(slot)?;
         self.registries.items.get_from_id(stack.id())?.block
     }
+}
+
+pub fn crafting_inventory() -> Inventory {
+    const GRID_SIZE: usize = 4;
+    Inventory::new(GRID_SIZE + 1)
+        .with_slot_rule(GRID_SIZE, SlotRule::CannotInsertByClick)
 }

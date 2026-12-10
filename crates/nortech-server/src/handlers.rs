@@ -1,22 +1,26 @@
 use glam::Vec3;
 use nortech_core::{
-    BlockId, BlockPos,
-    entities::BlockCtx,
-    inventory::ExtractResponse,
-    items::dropped::DroppedItem,
+    BlockId, BlockPos, crafting,
+    entities::{BlockCtx, WorldCmd},
+    inventory::{ExtractResponse, Inventory},
+    items::{ItemStack, dropped::DroppedItem},
     menu::{ClickButton, SlotRef},
     player::{PlayerId, player_aabb_from_eye_position},
     protocol::{
         BreakBlockMsg, ClientMsg, CloseMenuMsg, DropItemMsg, HeldSyncMsg,
         HelloMsg, InventoryClickMsg, InventorySyncMsg, MenuClickMsg,
         OpenMenuMsg, PlaceBlockMsg, PlayerConnectedMsg, PlayerMoveMsg,
-        PlayerMovedMsg, UseBlockMsg, WelcomeMsg, transport::ConnectionError,
+        PlayerMovedMsg, ToggleInventoryMsg, UseBlockMsg, WelcomeMsg,
+        transport::ConnectionError,
     },
+    registry::Registries,
 };
 
 use crate::{
     Server, Target,
     clients::{ClientId, ClientPhase},
+    menus::MenuSource,
+    world::ServerWorld,
 };
 
 impl Server {
@@ -222,7 +226,7 @@ impl Server {
             return;
         };
 
-        let menu = self.open_menu(player, use_block.pos, view.clone());
+        let menu = self.open_entity_menu(player, use_block.pos, view.clone());
         self.send(Target::Client(client), OpenMenuMsg { menu, view });
     }
 
@@ -233,7 +237,7 @@ impl Server {
         if self.client_of_player(menu.player) != client {
             return;
         }
-        let (player, pos) = (menu.player, menu.pos);
+        let (player, src) = (menu.player, menu.src);
 
         match click.slot {
             SlotRef::Menu(slot) => {
@@ -241,22 +245,26 @@ impl Server {
                     return;
                 };
                 let previous_held = state.held.clone();
-                let Some((world, entity)) =
-                    self.world.mut_entity_at_and_world(pos)
-                else {
-                    return;
-                };
-                entity.on_menu_click(
-                    &mut BlockCtx::new(
+
+                match src {
+                    MenuSource::Block(pos) => Self::handle_entity_menu_click(
+                        click,
+                        slot,
+                        &mut state.held,
                         pos,
-                        world,
+                        &mut self.world,
                         &self.registries,
                         &mut self.cmds,
                     ),
-                    slot,
-                    click.button,
-                    &mut state.held,
-                );
+                    MenuSource::Player => Self::handle_player_menu_click(
+                        click,
+                        slot,
+                        &mut state.held,
+                        &self.registries,
+                        &mut state.crafting_inventory,
+                    ),
+                }
+
                 let new_held = state.held.clone();
                 if previous_held != new_held {
                     self.send(
@@ -269,6 +277,44 @@ impl Server {
                 self.click_player_slot(client, player, slot, click.button);
             }
         }
+    }
+
+    fn handle_entity_menu_click(
+        click: MenuClickMsg,
+        slot: u16,
+        held: &mut Option<ItemStack>,
+        pos: BlockPos,
+        world: &mut ServerWorld,
+        registries: &Registries,
+        cmds: &mut Vec<WorldCmd>,
+    ) {
+        let Some((world, entity)) = world.mut_entity_at_and_world(pos) else {
+            return;
+        };
+        entity.on_menu_click(
+            &mut BlockCtx::new(pos, world, registries, cmds),
+            slot,
+            click.button,
+            held,
+        );
+    }
+
+    fn handle_player_menu_click(
+        click: MenuClickMsg,
+        slot: u16,
+        held: &mut Option<ItemStack>,
+        registries: &Registries,
+        crafting_inventory: &mut Inventory,
+    ) {
+        crafting::on_menu_click(
+            crafting_inventory,
+            2,
+            2,
+            registries,
+            slot,
+            click.button,
+            held,
+        );
     }
 
     fn handle_inventory_click(
@@ -354,6 +400,9 @@ impl Server {
             ClientMsg::DropItem(drop_item) => {
                 self.handle_drop_item(client, drop_item)
             }
+            ClientMsg::ToggleInventory(toggle_inventory) => {
+                self.handle_toggle_inventory(client, toggle_inventory)
+            }
         }
     }
 
@@ -392,6 +441,43 @@ impl Server {
             },
         );
         self.announce_dropped_item(id);
+    }
+
+    fn handle_toggle_inventory(
+        &mut self,
+        client: ClientId,
+        _toggle_inventory: ToggleInventoryMsg,
+    ) {
+        let Some(player) = self.player_of_client(client) else {
+            return;
+        };
+
+        let has_inventory =
+            self.player_menus.get(&player).is_some_and(|menus| {
+                menus
+                    .iter()
+                    .any(|menu| self.menus[menu].src == MenuSource::Player)
+            });
+
+        let menus = self.player_menus.get(&player).cloned().unwrap_or_default();
+
+        if !has_inventory && !menus.is_empty() {
+            return;
+        }
+
+        if has_inventory {
+            for menu in menus {
+                self.close_menu(menu, true);
+            }
+        } else {
+            let view = Self::update_player_menu(
+                player,
+                &self.registries,
+                &self.players[&player].crafting_inventory,
+            );
+            let menu = self.open_player_menu(player, view.clone());
+            self.send(Target::Client(client), OpenMenuMsg { menu, view });
+        }
     }
 
     fn handle_bye(&mut self, client: ClientId) {

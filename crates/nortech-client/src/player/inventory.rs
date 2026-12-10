@@ -4,7 +4,7 @@ use bevy::{
 use nortech_core::{
     inventory::{ExtractResponse, Inventory},
     player::{HOTBAR_COUNT, INVENTORY_CAPACITY},
-    protocol::DropItemMsg,
+    protocol::{DropItemMsg, ToggleInventoryMsg},
 };
 
 use crate::{
@@ -201,5 +201,18 @@ impl PlayerInventoryState {
 impl InventoryComponent {
     pub fn default_for_player() -> Self {
         Self(Inventory::new(INVENTORY_CAPACITY as usize))
+    }
+}
+
+pub fn toggle_inventory(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut conn: ResMut<ClientConnectionRes>,
+    logger: Res<Logger>,
+) {
+    if !keys.just_pressed(KeyCode::KeyE) {
+        return;
+    }
+    if let Err(err) = conn.send(ToggleInventoryMsg {}, &logger) {
+        logger.error(format!("error sending toggle inventory message: {err:?}"))
     }
 }

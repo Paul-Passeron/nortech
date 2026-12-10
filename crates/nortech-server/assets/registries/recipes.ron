@@ -6,13 +6,6 @@
         processing_time: 50,
     ),
 
-    Smelting(
-        name: "furnace_smelted_from_iron_ingot",
-        input: ("iron_ingot", 10),
-        output: ("furnace", 1),
-        processing_time: 200,
-    ),
-
     Shaped(
         name: "furnace_from_stone",
         keys: {"X": "stone"},
