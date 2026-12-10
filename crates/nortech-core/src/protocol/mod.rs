@@ -35,12 +35,6 @@ messages! {
             pub pitch: f32,
         },
 
-        #[derive(Copy, PartialEq, Eq)]
-        BreakBlock(BreakBlockMsg) {
-            pub id: EditId,
-            pub pos: BlockPos,
-        },
-
         /// Places the block of the item in inventory slot `slot` at `pos`,
         /// using up one of that item. The server works out the block from the
         /// slot's item, so a client can only place what it actually holds.
@@ -92,6 +86,20 @@ messages! {
 
         #[derive(Copy, PartialEq, Eq)]
         Bye(ByeMsg) {},
+
+        #[derive(Copy, PartialEq, Eq)]
+        StartBreaking(StartBreakingMsg) {
+            pos: BlockPos,
+        },
+
+        #[derive(Copy, PartialEq, Eq)]
+        AbortBreaking(AbortBreakingMsg) {},
+
+        #[derive(Copy, PartialEq, Eq)]
+        BreakBlock(BreakBlockMsg) {
+            pub id: EditId,
+            pub pos: BlockPos,
+        },
     }
 }
 

@@ -7,11 +7,11 @@ use nortech_core::{
     menu::{ClickButton, SlotRef},
     player::{PlayerId, player_aabb_from_eye_position},
     protocol::{
-        BreakBlockMsg, ClientMsg, CloseMenuMsg, DropItemMsg, HeldSyncMsg,
-        HelloMsg, InventoryClickMsg, InventorySyncMsg, MenuClickMsg,
-        OpenMenuMsg, PlaceBlockMsg, PlayerConnectedMsg, PlayerMoveMsg,
-        PlayerMovedMsg, ToggleInventoryMsg, UseBlockMsg, WelcomeMsg,
-        transport::ConnectionError,
+        AbortBreakingMsg, BreakBlockMsg, ClientMsg, CloseMenuMsg, DropItemMsg,
+        HeldSyncMsg, HelloMsg, InventoryClickMsg, InventorySyncMsg,
+        MenuClickMsg, OpenMenuMsg, PlaceBlockMsg, PlayerConnectedMsg,
+        PlayerMoveMsg, PlayerMovedMsg, StartBreakingMsg, ToggleInventoryMsg,
+        UseBlockMsg, WelcomeMsg, transport::ConnectionError,
     },
     registry::Registries,
 };
@@ -378,9 +378,6 @@ impl Server {
             ClientMsg::PlayerMove(player_move_msg) => {
                 self.handle_player_move(client, player_move_msg);
             }
-            ClientMsg::BreakBlock(break_block_msg) => {
-                self.handle_break_block(client, break_block_msg);
-            }
             ClientMsg::PlaceBlock(place_block_msg) => {
                 self.handle_place_block(client, place_block_msg);
             }
@@ -402,6 +399,15 @@ impl Server {
             }
             ClientMsg::ToggleInventory(toggle_inventory) => {
                 self.handle_toggle_inventory(client, toggle_inventory)
+            }
+            ClientMsg::BreakBlock(break_block_msg) => {
+                self.handle_break_block(client, break_block_msg);
+            }
+            ClientMsg::StartBreaking(start_breaking) => {
+                self.handle_start_breaking(client, start_breaking)
+            }
+            ClientMsg::AbortBreaking(abort_breaking) => {
+                self.handle_abort_breaking(client, abort_breaking)
             }
         }
     }
@@ -525,5 +531,23 @@ impl Server {
         for client in disconnect {
             self.disconnect_client(client);
         }
+    }
+
+    fn handle_start_breaking(
+        &mut self,
+        client: ClientId,
+        start_breaking: StartBreakingMsg,
+    ) {
+        let _ = client;
+        eprintln!("TODO: handle_start_breaking: {start_breaking:?}");
+    }
+
+    fn handle_abort_breaking(
+        &mut self,
+        client: ClientId,
+        abort_breaking: AbortBreakingMsg,
+    ) {
+        let _ = client;
+        eprintln!("TODO: handle_abort_breaking: {abort_breaking:?}");
     }
 }
