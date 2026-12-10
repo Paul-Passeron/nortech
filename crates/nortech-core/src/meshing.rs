@@ -1,5 +1,6 @@
 use crate::{
     BlockId, BlockPos, ChunkPos, LocalPos, World,
+    registry::blocks::BlockRegistry,
     textures::{BlockTextures, MISSING_TEXTURE_LAYER, TextureLookup},
 };
 
@@ -137,6 +138,7 @@ pub fn build_chunk_mesh(
     world: &World,
     textures: &BlockTextures,
     chunk_pos: ChunkPos,
+    registry: &BlockRegistry,
 ) -> MeshData {
     let mut mesh = MeshData::new();
     for pos in LocalPos::all() {
@@ -146,7 +148,11 @@ pub fn build_chunk_mesh(
             continue;
         };
         mesh.add_block([pos.x(), pos.y(), pos.z()], texture_id, |offset| {
-            world.get_block_or_air(block_pos + offset) == BlockId::AIR
+            let block = world.get_block_or_air(block_pos + offset);
+            if block == BlockId::AIR {
+                return true;
+            }
+            registry.get_from_id(block).is_none_or(|def| def.seethrough)
         });
     }
     mesh
@@ -174,7 +180,7 @@ mod tests {
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
         world.add_chunk_unchecked(pos, Chunk::empty());
-        let mesh = build_chunk_mesh(&world, &block_textures, pos);
+        let mesh = build_chunk_mesh(&world, &block_textures, pos, &registry);
         assert_eq!(mesh.indices.len(), 0);
     }
 
@@ -193,7 +199,7 @@ mod tests {
             pos,
             Chunk::from_function(|q| if q == p { dirt } else { BlockId::AIR }),
         );
-        let mesh = build_chunk_mesh(&world, &block_textures, pos);
+        let mesh = build_chunk_mesh(&world, &block_textures, pos, &registry);
         assert_eq!(mesh.indices.len(), 12);
         assert!(mesh.texture_ids.iter().all(|&t| t == MISSING_TEXTURE_LAYER));
     }
@@ -233,7 +239,7 @@ mod tests {
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
         world.add_chunk_unchecked(pos, c);
-        let mesh = build_chunk_mesh(&world, &block_textures, pos);
+        let mesh = build_chunk_mesh(&world, &block_textures, pos, &registry);
         assert_eq!(mesh.indices.len(), 12);
     }
 
@@ -251,7 +257,7 @@ mod tests {
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
         world.add_chunk_unchecked(pos, c);
-        let mesh = build_chunk_mesh(&world, &block_textures, pos);
+        let mesh = build_chunk_mesh(&world, &block_textures, pos, &registry);
         assert_eq!(mesh.indices.len(), 20);
     }
 
@@ -269,7 +275,7 @@ mod tests {
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
         world.add_chunk_unchecked(pos, c);
-        let mesh = build_chunk_mesh(&world, &block_textures, pos);
+        let mesh = build_chunk_mesh(&world, &block_textures, pos, &registry);
         assert_eq!(mesh.indices.len(), 24);
     }
 
@@ -289,7 +295,8 @@ mod tests {
             let mut world = World::empty();
             let pos = ChunkPos::new(0, 0, 0);
             world.add_chunk_unchecked(pos, chunk);
-            let mesh = build_chunk_mesh(&world, &block_textures, pos);
+            let mesh =
+                build_chunk_mesh(&world, &block_textures, pos, &registry);
             assert_eq!(mesh.indices.len(), 12);
         }
     }
@@ -309,7 +316,7 @@ mod tests {
         let mut world = World::empty();
         let pos = ChunkPos::new(0, 0, 0);
         world.add_chunk_unchecked(pos, chunk);
-        build_chunk_mesh(&world, &block_textures, pos)
+        build_chunk_mesh(&world, &block_textures, pos, &registry)
     }
 
     fn sub(a: [u32; 3], b: [u32; 3]) -> [i64; 3] {
