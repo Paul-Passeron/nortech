@@ -1,8 +1,8 @@
 use glam::Vec3;
 use nortech_core::{
-    BlockId, BlockPos,
+    BlockId, BlockPos, crafting,
     entities::{BlockCtx, WorldCmd},
-    inventory::ExtractResponse,
+    inventory::{ExtractResponse, Inventory},
     items::{ItemStack, dropped::DroppedItem},
     menu::{ClickButton, SlotRef},
     player::{PlayerId, player_aabb_from_eye_position},
@@ -261,6 +261,7 @@ impl Server {
                         slot,
                         &mut state.held,
                         &self.registries,
+                        &mut state.crafting_inventory,
                     ),
                 }
 
@@ -299,12 +300,21 @@ impl Server {
     }
 
     fn handle_player_menu_click(
-        _click: MenuClickMsg,
-        _slot: u16,
-        _held: &mut Option<ItemStack>,
-        _registries: &Registries,
+        click: MenuClickMsg,
+        slot: u16,
+        held: &mut Option<ItemStack>,
+        registries: &Registries,
+        crafting_inventory: &mut Inventory,
     ) {
-        todo!()
+        crafting::on_menu_click(
+            crafting_inventory,
+            2,
+            2,
+            registries,
+            slot,
+            click.button,
+            held,
+        );
     }
 
     fn handle_inventory_click(
@@ -460,7 +470,11 @@ impl Server {
                 self.close_menu(menu, true);
             }
         } else {
-            let view = Self::update_player_menu(player, &self.registries);
+            let view = Self::update_player_menu(
+                player,
+                &self.registries,
+                &self.players[&player].crafting_inventory,
+            );
             let menu = self.open_player_menu(player, view.clone());
             self.send(Target::Client(client), OpenMenuMsg { menu, view });
         }

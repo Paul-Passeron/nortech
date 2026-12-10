@@ -1,7 +1,8 @@
 use nortech_core::{
-    BlockPos,
+    BlockPos, crafting,
     entities::{BlockCtx, WorldCmd},
-    menu::{MenuId, MenuView},
+    inventory::Inventory,
+    menu::{MenuElement, MenuId, MenuView, ProgressKind},
     player::PlayerId,
     protocol::{MenuClosedMsg, MenuUpdateMsg},
     registry::Registries,
@@ -124,9 +125,44 @@ impl Server {
 
     pub fn update_player_menu(
         _player: PlayerId,
-        _registries: &Registries,
+        registries: &Registries,
+        crafting_inventory: &Inventory,
     ) -> MenuView {
-        MenuView { title: "Player".to_owned(), elements: vec![] }
+        let preview =
+            crafting::preview(crafting_inventory, 2, &registries.recipes);
+        MenuView {
+            title: "Player".to_owned(),
+            elements: vec![MenuElement::Row(vec![
+                MenuElement::Col(vec![
+                    MenuElement::Slots {
+                        colums: 2,
+                        first: 0,
+                        stacks: vec![
+                            crafting_inventory.get(0).cloned(),
+                            crafting_inventory.get(1).cloned(),
+                        ],
+                    },
+                    MenuElement::Slots {
+                        colums: 2,
+                        first: 2,
+                        stacks: vec![
+                            crafting_inventory.get(2).cloned(),
+                            crafting_inventory.get(3).cloned(),
+                        ],
+                    },
+                ]),
+                MenuElement::Progress {
+                    value: if preview.is_some() { 1 } else { 0 },
+                    max: 1,
+                    kind: ProgressKind::Arrow,
+                },
+                MenuElement::Slots {
+                    colums: 1,
+                    first: 4,
+                    stacks: vec![preview],
+                },
+            ])],
+        }
     }
 
     /// Sends each open menu's new view to its player if it changed, and
@@ -145,6 +181,7 @@ impl Server {
                 MenuSource::Player => Some(Self::update_player_menu(
                     open.player,
                     &self.registries,
+                    &self.players[&open.player].crafting_inventory,
                 )),
             }) else {
                 gone.push(menu);
