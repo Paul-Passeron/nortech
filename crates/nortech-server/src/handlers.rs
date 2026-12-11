@@ -18,6 +18,7 @@ use nortech_core::{
 
 use crate::{
     Server, Target,
+    breaking::Breaking,
     clients::{ClientId, ClientPhase},
     menus::MenuSource,
     world::ServerWorld,
@@ -139,20 +140,6 @@ impl Server {
         // permissions, etc...
 
         true
-    }
-
-    fn handle_break_block(
-        &mut self,
-        client: ClientId,
-        break_block: BreakBlockMsg,
-    ) {
-        let broken = self.handle_break_block_impl(client, break_block);
-        self.finish_edit(
-            client,
-            break_block.id,
-            break_block.pos,
-            broken.then_some(BlockId::AIR),
-        );
     }
 
     /// Checks the placement and, if accepted, uses up one item of the slot.
@@ -533,21 +520,47 @@ impl Server {
         }
     }
 
+    fn handle_break_block(
+        &mut self,
+        client: ClientId,
+        break_block: BreakBlockMsg,
+    ) {
+        let Some(player) = self.player_of_client(client) else { return };
+        let Some(breaking) = self.player_state(player).breaking else { return };
+        let broken = self.can_break(&breaking)
+            && self.handle_break_block_impl(client, break_block);
+        if broken {
+            let Some(state) = self.players.get_mut(&player) else { return };
+            state.breaking = None;
+        }
+        self.finish_edit(
+            client,
+            break_block.id,
+            break_block.pos,
+            broken.then_some(BlockId::AIR),
+        );
+    }
+
     fn handle_start_breaking(
         &mut self,
         client: ClientId,
         start_breaking: StartBreakingMsg,
     ) {
-        let _ = client;
-        eprintln!("TODO: handle_start_breaking: {start_breaking:?}");
+        let Some(player) = self.player_of_client(client) else { return };
+        if self.hardness_at(start_breaking.pos).is_none() {
+            return;
+        }
+        let Some(state) = self.players.get_mut(&player) else { return };
+        state.breaking = Some(Breaking::new(start_breaking.pos));
     }
 
     fn handle_abort_breaking(
         &mut self,
         client: ClientId,
-        abort_breaking: AbortBreakingMsg,
+        _abort_breaking: AbortBreakingMsg,
     ) {
-        let _ = client;
-        eprintln!("TODO: handle_abort_breaking: {abort_breaking:?}");
+        let Some(player) = self.player_of_client(client) else { return };
+        let Some(state) = self.players.get_mut(&player) else { return };
+        state.breaking = None;
     }
 }
