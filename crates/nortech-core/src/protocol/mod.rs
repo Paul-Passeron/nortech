@@ -35,12 +35,6 @@ messages! {
             pub pitch: f32,
         },
 
-        #[derive(Copy, PartialEq, Eq)]
-        BreakBlock(BreakBlockMsg) {
-            pub id: EditId,
-            pub pos: BlockPos,
-        },
-
         /// Places the block of the item in inventory slot `slot` at `pos`,
         /// using up one of that item. The server works out the block from the
         /// slot's item, so a client can only place what it actually holds.
@@ -80,18 +74,32 @@ messages! {
             pub menu: MenuId,
         },
 
-        #[derive(PartialEq)]
+        #[derive(PartialEq, Eq)]
         DropItem(DropItemMsg) {
             pub slot: u16,
             pub amount: NonZeroU32,
         },
 
-        #[derive(PartialEq)]
+        #[derive(PartialEq, Eq)]
         ToggleInventory(ToggleInventoryMsg) {
         },
 
         #[derive(Copy, PartialEq, Eq)]
         Bye(ByeMsg) {},
+
+        #[derive(Copy, PartialEq, Eq)]
+        StartBreaking(StartBreakingMsg) {
+            pub pos: BlockPos,
+        },
+
+        #[derive(Copy, PartialEq, Eq)]
+        AbortBreaking(AbortBreakingMsg) {},
+
+        #[derive(Copy, PartialEq, Eq)]
+        BreakBlock(BreakBlockMsg) {
+            pub id: EditId,
+            pub pos: BlockPos,
+        },
     }
 }
 
@@ -107,7 +115,7 @@ messages! {
         Welcome(WelcomeMsg) {
             pub player_id: PlayerId,
             pub spawn: Vec3,
-            pub registries: Registries,
+            pub registries: Box<Registries>,
             pub inventory: Inventory,
             pub players: Vec<PlayerInfo>
 
@@ -262,7 +270,7 @@ pub struct DroppedItemId(pub u32);
 impl MoveId {
     /// That assumes that two ids meaningfully compared are at least `u32::MAX /
     /// 2` apart
-    pub fn is_newer(self, than: Self) -> bool {
+    pub const fn is_newer(self, than: Self) -> bool {
         self.0.wrapping_sub(than.0).cast_signed() > 0
     }
 
@@ -295,9 +303,11 @@ impl DroppedItemId {
 impl fmt::Debug for ChunkDataMsg {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let _ = &self.chunk;
+        let _ = &self.players_in_chunk;
         f.debug_struct("ChunkDataMsg")
             .field("pos", &self.pos)
             .field_with("chunk", |fmt| write!(fmt, "[...]"))
+            .field_with("players_in_chunk", |fmt| write!(fmt, "[...]"))
             .finish()
     }
 }

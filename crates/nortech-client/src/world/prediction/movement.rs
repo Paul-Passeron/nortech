@@ -57,7 +57,7 @@ impl PendingMovements {
     }
 
     pub fn reapply(&self, mut position: PlayerPosition) -> PlayerPosition {
-        for mvt in self.pending.iter() {
+        for mvt in &self.pending {
             position.position += mvt.delta_position;
         }
 

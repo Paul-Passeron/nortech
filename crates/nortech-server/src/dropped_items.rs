@@ -245,7 +245,8 @@ impl Server {
         };
         let merge = DroppedItemMergeMsg { items, new_id, pos: new.pos() };
 
-        for player in self.players().collect::<Vec<_>>() {
+        let players: Vec<_> = self.players().collect();
+        for player in players {
             let seen = items.map(|id| self.has_seen(player, id));
             for id in items {
                 self.set_seen(player, id, false);

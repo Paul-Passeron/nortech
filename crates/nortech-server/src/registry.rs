@@ -97,6 +97,7 @@ pub fn get_linked_registries(
             item,
             entity,
             seethrough: block.seethrough,
+            hardness: block.hardness,
         };
 
         block_reg
@@ -129,7 +130,7 @@ pub fn get_linked_registries(
             .insert(
                 recipe
                     .resolve(&block_reg, &item_reg)
-                    .ok_or_else(|| RegistryError::InvalidRecipe)?,
+                    .ok_or(RegistryError::InvalidRecipe)?,
             )
             .map_err(|err| RegistryError::duplicate::<Recipe>(err.name()))?;
     }

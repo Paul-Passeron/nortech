@@ -7,17 +7,18 @@ use nortech_core::{
     menu::{ClickButton, SlotRef},
     player::{PlayerId, player_aabb_from_eye_position},
     protocol::{
-        BreakBlockMsg, ClientMsg, CloseMenuMsg, DropItemMsg, HeldSyncMsg,
-        HelloMsg, InventoryClickMsg, InventorySyncMsg, MenuClickMsg,
-        OpenMenuMsg, PlaceBlockMsg, PlayerConnectedMsg, PlayerMoveMsg,
-        PlayerMovedMsg, ToggleInventoryMsg, UseBlockMsg, WelcomeMsg,
-        transport::ConnectionError,
+        AbortBreakingMsg, BreakBlockMsg, ClientMsg, CloseMenuMsg, DropItemMsg,
+        HeldSyncMsg, HelloMsg, InventoryClickMsg, InventorySyncMsg,
+        MenuClickMsg, OpenMenuMsg, PlaceBlockMsg, PlayerConnectedMsg,
+        PlayerMoveMsg, PlayerMovedMsg, StartBreakingMsg, ToggleInventoryMsg,
+        UseBlockMsg, WelcomeMsg, transport::ConnectionError,
     },
     registry::Registries,
 };
 
 use crate::{
     Server, Target,
+    breaking::Breaking,
     clients::{ClientId, ClientPhase},
     menus::MenuSource,
     world::ServerWorld,
@@ -35,7 +36,7 @@ impl Server {
             WelcomeMsg {
                 player_id,
                 spawn,
-                registries: self.registries.clone(),
+                registries: Box::new(self.registries.clone()),
                 inventory: player_state.inventory.clone(),
                 players: self.player_infos_for(player_id),
             },
@@ -44,7 +45,7 @@ impl Server {
             Target::AllExcept(client),
             PlayerConnectedMsg {
                 player: player_id,
-                name: hello.name.clone(),
+                name: hello.name,
                 position: nortech_core::player::PlayerPosition {
                     position: spawn,
                     yaw: 0.0,
@@ -139,20 +140,6 @@ impl Server {
         // permissions, etc...
 
         true
-    }
-
-    fn handle_break_block(
-        &mut self,
-        client: ClientId,
-        break_block: BreakBlockMsg,
-    ) {
-        let broken = self.handle_break_block_impl(client, break_block);
-        self.finish_edit(
-            client,
-            break_block.id,
-            break_block.pos,
-            broken.then_some(BlockId::AIR),
-        );
     }
 
     /// Checks the placement and, if accepted, uses up one item of the slot.
@@ -378,9 +365,6 @@ impl Server {
             ClientMsg::PlayerMove(player_move_msg) => {
                 self.handle_player_move(client, player_move_msg);
             }
-            ClientMsg::BreakBlock(break_block_msg) => {
-                self.handle_break_block(client, break_block_msg);
-            }
             ClientMsg::PlaceBlock(place_block_msg) => {
                 self.handle_place_block(client, place_block_msg);
             }
@@ -398,10 +382,19 @@ impl Server {
             }
             ClientMsg::Bye(_) => self.handle_bye(client),
             ClientMsg::DropItem(drop_item) => {
-                self.handle_drop_item(client, drop_item)
+                self.handle_drop_item(client, drop_item);
             }
             ClientMsg::ToggleInventory(toggle_inventory) => {
-                self.handle_toggle_inventory(client, toggle_inventory)
+                self.handle_toggle_inventory(client, toggle_inventory);
+            }
+            ClientMsg::BreakBlock(break_block_msg) => {
+                self.handle_break_block(client, break_block_msg);
+            }
+            ClientMsg::StartBreaking(start_breaking) => {
+                self.handle_start_breaking(client, start_breaking);
+            }
+            ClientMsg::AbortBreaking(abort_breaking) => {
+                self.handle_abort_breaking(client, abort_breaking);
             }
         }
     }
@@ -525,5 +518,49 @@ impl Server {
         for client in disconnect {
             self.disconnect_client(client);
         }
+    }
+
+    fn handle_break_block(
+        &mut self,
+        client: ClientId,
+        break_block: BreakBlockMsg,
+    ) {
+        let Some(player) = self.player_of_client(client) else { return };
+        let Some(breaking) = self.player_state(player).breaking else { return };
+        let broken = self.can_break(&breaking)
+            && self.handle_break_block_impl(client, break_block);
+        if broken {
+            let Some(state) = self.players.get_mut(&player) else { return };
+            state.breaking = None;
+        }
+        self.finish_edit(
+            client,
+            break_block.id,
+            break_block.pos,
+            broken.then_some(BlockId::AIR),
+        );
+    }
+
+    fn handle_start_breaking(
+        &mut self,
+        client: ClientId,
+        start_breaking: StartBreakingMsg,
+    ) {
+        let Some(player) = self.player_of_client(client) else { return };
+        if self.hardness_at(start_breaking.pos).is_none() {
+            return;
+        }
+        let Some(state) = self.players.get_mut(&player) else { return };
+        state.breaking = Some(Breaking::new(start_breaking.pos));
+    }
+
+    fn handle_abort_breaking(
+        &mut self,
+        client: ClientId,
+        _abort_breaking: AbortBreakingMsg,
+    ) {
+        let Some(player) = self.player_of_client(client) else { return };
+        let Some(state) = self.players.get_mut(&player) else { return };
+        state.breaking = None;
     }
 }

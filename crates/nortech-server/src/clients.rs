@@ -13,7 +13,8 @@ use nortech_core::{
 };
 
 use crate::{
-    Server, Target, inventory::crafting_inventory, streaming::WantedChunks,
+    Server, Target, breaking::Breaking, inventory::crafting_inventory,
+    streaming::WantedChunks,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -48,6 +49,8 @@ pub struct PlayerState {
     /// Dropped items this player's client was told about and still shows.
     /// Every message about one of them goes to the players that saw it.
     pub seen_dropped_items: HashSet<DroppedItemId>,
+
+    pub breaking: Option<Breaking>,
 }
 
 impl Server {
@@ -116,6 +119,7 @@ impl Server {
             held: None,
             seen_dropped_items: HashSet::new(),
             crafting_inventory: crafting_inventory(),
+            breaking: None,
         };
         let player_id = PlayerId(self.next_player_id);
         self.next_player_id += 1;

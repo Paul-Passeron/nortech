@@ -213,7 +213,7 @@ impl Default for Snapshots {
 }
 
 impl Snapshot {
-    pub fn now(position: Vec3) -> Self {
+    pub const fn now(position: Vec3) -> Self {
         Self { position, elapsed: Duration::ZERO }
     }
 }

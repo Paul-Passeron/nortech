@@ -34,6 +34,7 @@ fn air_cannot_be_redefined() {
         texture: None,
         item: None,
         entity: None,
+        hardness: None,
     };
     let mut r = BlockRegistry::with_air();
     let err = r.insert(air).unwrap_err();

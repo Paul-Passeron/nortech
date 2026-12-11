@@ -9,6 +9,7 @@ use crate::{
     Welcomed,
     logging::Logger,
     player::{
+        break_block::BreakOverlayPlugin,
         inventory::{
             InventoryComponent, PlayerInventoryPlugin, PlayerInventoryState,
             toggle_inventory,
@@ -26,6 +27,7 @@ use crate::{
     sets::ClientSet,
 };
 
+pub mod break_block;
 pub mod inventory;
 pub mod movement;
 pub mod place_blocks;
@@ -113,6 +115,7 @@ impl Plugin for PlayerPlugin {
             TargetedBlockPlugin,
             PlaceBreakBlocksPlugin,
             PlayerInventoryPlugin,
+            BreakOverlayPlugin,
         ))
         .insert_resource(Time::<Fixed>::from_hz(f64::from(TICK_PER_SECOND)))
         .init_resource::<BufferedInput>()

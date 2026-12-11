@@ -243,16 +243,42 @@ impl Server {
         self.world.get_block(pos)
     }
 
-    fn on_set_block_change(&mut self, pos: BlockPos, previous_block: BlockId) {
+    fn on_set_block_change(
+        &mut self,
+        pos: BlockPos,
+        previous_block: BlockId,
+        new_block: BlockId,
+    ) {
         self.close_menus_at(pos);
         if previous_block == BlockId::AIR {
             return;
         }
-        let Some(b) = self.registries.blocks.get_from_id(previous_block) else {
+        if new_block != BlockId::AIR {
+            self.reset_breakings_at(pos);
+        } else {
+            self.remove_breakings_at(pos);
+        }
+
+        let Some(stack) = self.get_item_stack_for_block(previous_block) else {
             return;
         };
+        let id = self.world.add_dropped_item(DroppedItem::new(
+            stack,
+            pos.as_vec3() + Vec3::splat(0.5),
+            Vec3::ZERO,
+        ));
+        self.announce_dropped_item(id);
+    }
+
+    fn get_item_stack_for_block(
+        &mut self,
+        previous_block: BlockId,
+    ) -> Option<ItemStack> {
+        let Some(b) = self.registries.blocks.get_from_id(previous_block) else {
+            return None;
+        };
         let Some(item) = b.item else {
-            return;
+            return None;
         };
         let stack = ItemStack {
             item: ItemType {
@@ -261,12 +287,7 @@ impl Server {
             },
             count: 1.try_into().unwrap(),
         };
-        let id = self.world.add_dropped_item(DroppedItem::new(
-            stack,
-            pos.as_vec3() + Vec3::splat(0.5),
-            Vec3::ZERO,
-        ));
-        self.announce_dropped_item(id);
+        Some(stack)
     }
 
     /// Also closes the menus open on the block it replaces.
@@ -280,7 +301,7 @@ impl Server {
             &mut self.cmds,
         );
         if changed {
-            self.on_set_block_change(pos, previous_block);
+            self.on_set_block_change(pos, previous_block, block);
         }
         changed
     }

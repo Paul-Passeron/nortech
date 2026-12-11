@@ -183,6 +183,7 @@ fn handle_error(logger: &Res<'_, Logger>, error: ConnectionError) -> bool {
     true
 }
 
+#[allow(clippy::too_many_arguments, clippy::option_option)]
 fn handle_server_message(
     commands: &mut Commands,
     world: &mut ResMut<WorldRes>,

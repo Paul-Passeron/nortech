@@ -213,6 +213,7 @@ pub fn toggle_inventory(
         return;
     }
     if let Err(err) = conn.send(ToggleInventoryMsg {}, &logger) {
-        logger.error(format!("error sending toggle inventory message: {err:?}"))
+        logger
+            .error(format!("error sending toggle inventory message: {err:?}"));
     }
 }
