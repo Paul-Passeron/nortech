@@ -1,8 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-use super::BlockCtx;
 use crate::{
-    entities::{BlockEntity, BlockEntityType, extension::BlockEntityExtension},
+    entities::{
+        BlockCtx, BlockEntity, BlockEntityType, extension::BlockEntityExtension,
+    },
     inventory::{ExtractResponse, Inventory, SlotRule},
     items::{ItemMetadata, ItemStack, ItemType},
     menu::{MenuElement, MenuView, ProgressKind},

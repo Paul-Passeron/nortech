@@ -8,7 +8,6 @@ use nortech_core::{
     registry::blocks::BlockRegistry,
 };
 
-use super::targetted_block::TargetedBlockPlugin;
 use crate::{
     logging::Logger,
     net::ClientConnectionRes,
@@ -16,7 +15,7 @@ use crate::{
         Player,
         inventory::{InventoryComponent, PlayerInventoryState},
         movement::PhysicalTranslation,
-        targetted_block::TargetedBlock,
+        targetted_block::{TargetedBlock, TargetedBlockPlugin},
     },
     registry::{BlockRegistryRes, ItemRegistryRes},
     sets::ClientSet,
