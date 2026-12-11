@@ -55,4 +55,42 @@
         ],
         result: ("crafting_table", 1),
     ),
+
+    Shaped(
+        name: "stick_from_planks",
+        keys: {"X": "plank"},
+        pattern: [
+            "X",
+            "X",
+        ],
+        result: ("stick", 1),
+    ),
+
+    Shaped(
+        name: "wood_pickaxe_shaped",
+        keys: {
+            "S": "stick",
+            "P": "plank",
+        },
+        pattern: [
+            "PPP",
+            " S ",
+            " S ",
+        ],
+        result: ("wood_pickaxe", 1),
+    ),
+
+    Shaped(
+        name: "iron_pickaxe_shaped",
+        keys: {
+            "S": "stick",
+            "I": "iron_ingot",
+        },
+        pattern: [
+            "III",
+            " S ",
+            " S ",
+        ],
+        result: ("iron_pickaxe", 1),
+    )
 ]

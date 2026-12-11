@@ -1,27 +1,20 @@
 use std::f32::consts::TAU;
 
-use bevy::{
-    light::NotShadowCaster, platform::collections::HashMap, prelude::*,
-};
-use nortech_core::registry::items::ItemId;
+use bevy::{light::NotShadowCaster, prelude::*};
 
 use crate::{
     dropped_items::DroppedItem,
-    player::movement::FlyCamera,
     registry::ItemRegistryRes,
     render::{
         block_items::{BlockItemMeshes, block_mesh},
         chunk::ChunkMaterialHandle,
-        items::ItemTextures,
+        item_models::ItemModels,
         textures::BlockTexturesRes,
     },
     sets::ClientSet,
 };
 
 pub struct DroppedItemRenderPlugin;
-
-type BillboardFilter =
-    (With<ItemSprite>, Without<ItemBlock>, Without<FlyCamera>);
 
 #[derive(Component)]
 struct ItemSprite {
@@ -31,17 +24,8 @@ struct ItemSprite {
 #[derive(Component)]
 struct ItemSpriteEntity(Entity);
 
-#[derive(Component)]
-struct ItemBlock;
-
-#[derive(Resource)]
-struct BillboardMesh(Handle<Mesh>);
-
-#[derive(Default, Resource)]
-struct BillboardMaterials(HashMap<ItemId, Handle<StandardMaterial>>);
-
 impl DroppedItemRenderPlugin {
-    const SIZE: f32 = 0.5;
+    const ITEM_SIZE: f32 = 0.5;
     const BOB_HEIGHT: f32 = 0.1;
     const BOB_PERIOD_SECS: f32 = 2.0;
     const BLOCK_SIZE: f32 = 0.3;
@@ -52,42 +36,14 @@ impl DroppedItemRenderPlugin {
         (item.id.0 as f32 * GOLDEN).fract() * TAU
     }
 
-    fn create_mesh(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>) {
-        let mesh = meshes.add(Rectangle::new(Self::SIZE, Self::SIZE));
-        commands.insert_resource(BillboardMesh(mesh));
-    }
-
-    fn material(
-        item: ItemId,
-        cache: &mut BillboardMaterials,
-        materials: &mut Assets<StandardMaterial>,
-        textures: &ItemTextures,
-    ) -> Handle<StandardMaterial> {
-        cache
-            .0
-            .entry(item)
-            .or_insert_with(|| {
-                materials.add(StandardMaterial {
-                    base_color_texture: Some(textures.get(item)),
-                    alpha_mode: AlphaMode::Mask(0.5),
-                    unlit: true,
-                    ..default()
-                })
-            })
-            .clone()
-    }
-
     #[allow(clippy::too_many_arguments)]
     fn assign_materials(
         mut commands: Commands,
-        mesh: Res<BillboardMesh>,
-        textures: Res<ItemTextures>,
+        item_models: Res<ItemModels>,
         items_registry: Res<ItemRegistryRes>,
         block_textures: Res<BlockTexturesRes>,
         chunk_material: Option<Res<ChunkMaterialHandle>>,
-        mut cache: ResMut<BillboardMaterials>,
         mut block_meshes: ResMut<BlockItemMeshes>,
-        mut materials: ResMut<Assets<StandardMaterial>>,
         mut meshes: ResMut<Assets<Mesh>>,
         changed: Query<
             (Entity, &DroppedItem, Option<&ItemSpriteEntity>),
@@ -95,17 +51,12 @@ impl DroppedItemRenderPlugin {
         >,
         all: Query<(Entity, &DroppedItem, Option<&ItemSpriteEntity>)>,
     ) {
-        if textures.is_changed() {
-            for (_, handle) in cache.0.drain() {
-                materials.remove(&handle);
-            }
-        }
         if block_textures.is_changed() {
             for handle in block_meshes.drain().filter_map(|(_, h)| h) {
                 meshes.remove(&handle);
             }
         }
-        let rebuild = textures.is_changed()
+        let rebuild = item_models.is_changed()
             || items_registry.is_changed()
             || block_textures.is_changed()
             || chunk_material.as_ref().is_some_and(DetectChanges::is_changed);
@@ -118,8 +69,13 @@ impl DroppedItemRenderPlugin {
             if let Some(sprite) = sprite {
                 commands.entity(sprite.0).despawn();
             }
+            commands
+                .entity(entity)
+                .remove::<ItemSpriteEntity>()
+                .insert(Visibility::default());
+            let item_id = item.stack.item.id;
             let block = items_registry
-                .get_from_id(item.stack.item.id)
+                .get_from_id(item_id)
                 .and_then(|def| def.block)
                 .zip(chunk_material.as_ref())
                 .and_then(|(block, material)| {
@@ -131,33 +87,33 @@ impl DroppedItemRenderPlugin {
                     )?;
                     Some((mesh, material.0.clone()))
                 });
-            let scale = if block.is_some() { Self::BLOCK_SIZE } else { 1.0 };
-            let sprite = (
-                ItemSprite { phase: Self::phase_of(item) },
-                NotShadowCaster,
-                Transform::from_scale(Vec3::splat(scale)),
-                ChildOf(entity),
-            );
+            let sprite = |scale: f32| {
+                (
+                    ItemSprite { phase: Self::phase_of(item) },
+                    NotShadowCaster,
+                    Transform::from_scale(Vec3::splat(scale)),
+                    ChildOf(entity),
+                )
+            };
             let sprite = if let Some((mesh, material)) = block {
                 commands.spawn((
-                    sprite,
-                    ItemBlock,
+                    sprite(Self::BLOCK_SIZE),
                     Mesh3d(mesh),
                     MeshMaterial3d(material),
                 ))
+            } else if let Some(model) = item_models.get(item_id) {
+                commands.spawn((
+                    sprite(Self::ITEM_SIZE),
+                    Mesh3d(model.mesh.clone()),
+                    MeshMaterial3d(model.material.clone()),
+                ))
             } else {
-                let material = MeshMaterial3d(Self::material(
-                    item.stack.item.id,
-                    &mut cache,
-                    &mut materials,
-                    &textures,
-                ));
-                commands.spawn((sprite, Mesh3d(mesh.0.clone()), material))
+                // Texture not loaded yet: `ItemModels` changes once it is,
+                // which rebuilds every dropped item.
+                continue;
             }
             .id();
-            commands
-                .entity(entity)
-                .insert((ItemSpriteEntity(sprite), Visibility::default()));
+            commands.entity(entity).insert(ItemSpriteEntity(sprite));
         }
     }
 
@@ -169,20 +125,7 @@ impl DroppedItemRenderPlugin {
         }
     }
 
-    fn face_camera(
-        camera: Single<&Transform, With<FlyCamera>>,
-        mut items: Query<&mut Transform, BillboardFilter>,
-    ) {
-        let rotation = camera.rotation;
-        for mut transform in &mut items {
-            transform.rotation = rotation;
-        }
-    }
-
-    fn spin(
-        time: Res<Time>,
-        mut blocks: Query<(&ItemSprite, &mut Transform), With<ItemBlock>>,
-    ) {
+    fn spin(time: Res<Time>, mut blocks: Query<(&ItemSprite, &mut Transform)>) {
         let t = time.elapsed_secs() * TAU / Self::SPIN_PERIOD_SECS;
         for (sprite, mut transform) in &mut blocks {
             transform.rotation = Quat::from_rotation_y(t + sprite.phase);
@@ -192,18 +135,10 @@ impl DroppedItemRenderPlugin {
 
 impl Plugin for DroppedItemRenderPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<BillboardMaterials>()
-            .init_resource::<BlockItemMeshes>()
-            .add_systems(Startup, Self::create_mesh)
-            .add_systems(
-                Update,
-                (
-                    Self::assign_materials,
-                    Self::bob,
-                    Self::face_camera,
-                    Self::spin,
-                )
-                    .in_set(ClientSet::Render),
-            );
+        app.init_resource::<BlockItemMeshes>().add_systems(
+            Update,
+            (Self::assign_materials, Self::bob, Self::spin)
+                .in_set(ClientSet::Render),
+        );
     }
 }

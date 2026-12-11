@@ -1,0 +1,144 @@
+use std::f32::consts::PI;
+
+use bevy::{light::NotShadowCaster, prelude::*};
+use nortech_core::{items::ItemStack, registry::items::ItemId};
+
+use crate::{
+    player::{
+        Player,
+        inventory::{InventoryComponent, PlayerInventoryState},
+    },
+    registry::ItemRegistryRes,
+    render::{
+        block_items::{BlockItemMeshes, block_mesh},
+        chunk::ChunkMaterialHandle,
+        item_models::ItemModels,
+        textures::BlockTexturesRes,
+    },
+    sets::ClientSet,
+};
+
+pub struct HandPlugin;
+
+#[derive(Component)]
+struct Hand {
+    shown: Option<ItemId>,
+    held: Option<Entity>,
+}
+
+impl HandPlugin {
+    const ARM_OFFSET: Vec3 = Vec3::new(0.32, -0.28, -0.32);
+    const ARM_SIZE: Vec3 = Vec3::new(0.1, 0.1, 0.3);
+    const ITEM_OFFSET: Vec3 = Vec3::new(0.0, 0.1, -0.15);
+    const BLOCK_SIZE: f32 = 0.16;
+    const SPRITE_SIZE: f32 = 0.4;
+    const ITEM_TILT: f32 = 0.6;
+
+    fn spawn_hand(
+        add: On<Add<Player>>,
+        mut commands: Commands,
+        mut meshes: ResMut<Assets<Mesh>>,
+        mut materials: ResMut<Assets<StandardMaterial>>,
+    ) {
+        let arm = (
+            Hand { shown: None, held: None },
+            Mesh3d(meshes.add(Cuboid::from_size(Self::ARM_SIZE))),
+            MeshMaterial3d(materials.add(Color::srgb(0.87, 0.67, 0.53))),
+            Transform::from_translation(Self::ARM_OFFSET)
+                .with_rotation(Quat::from_euler(EulerRot::YXZ, 0.15, 0.1, 0.0)),
+            NotShadowCaster,
+        );
+        commands.entity(add.entity).with_child(arm);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn update_held_item(
+        mut commands: Commands,
+        item_models: Res<ItemModels>,
+        items_registry: Res<ItemRegistryRes>,
+        block_textures: Res<BlockTexturesRes>,
+        chunk_material: Option<Res<ChunkMaterialHandle>>,
+        mut block_meshes: ResMut<BlockItemMeshes>,
+        mut meshes: ResMut<Assets<Mesh>>,
+        player: Single<
+            (&InventoryComponent, &PlayerInventoryState),
+            With<Player>,
+        >,
+        hand: Single<(Entity, &mut Hand)>,
+    ) {
+        let (inventory, state) = *player;
+        let (hand_entity, mut hand) = hand.into_inner();
+        let item = inventory.get(state.selected_slot()).map(ItemStack::id);
+
+        let rebuild = item_models.is_changed()
+            || items_registry.is_changed()
+            || block_textures.is_changed()
+            || chunk_material.as_ref().is_some_and(DetectChanges::is_changed);
+        if !rebuild && item == hand.shown {
+            return;
+        }
+
+        if let Some(old) = hand.held.take() {
+            commands.entity(old).despawn();
+        }
+        hand.shown = item;
+        let Some(item) = item else {
+            return;
+        };
+
+        let block = items_registry
+            .get_from_id(item)
+            .and_then(|def| def.block)
+            .zip(chunk_material.as_ref())
+            .and_then(|(block, material)| {
+                let mesh = block_mesh(
+                    block,
+                    &mut block_meshes,
+                    &mut meshes,
+                    &block_textures,
+                )?;
+                Some((mesh, material.0.clone()))
+            });
+
+        let common = (NotShadowCaster, ChildOf(hand_entity));
+        let held = if let Some((mesh, material)) = block {
+            commands.spawn((
+                common,
+                Mesh3d(mesh),
+                MeshMaterial3d(material),
+                Transform::from_translation(Self::ITEM_OFFSET)
+                    .with_rotation(Quat::from_rotation_y(0.6))
+                    .with_scale(Vec3::splat(Self::BLOCK_SIZE)),
+            ))
+        } else if let Some(model) = item_models.get(item) {
+            // Turned past edge-on so the tool head points away from the
+            // player (we see the back face, which mirrors the texture).
+            commands.spawn((
+                common,
+                Mesh3d(model.mesh.clone()),
+                MeshMaterial3d(model.material.clone()),
+                Transform::from_translation(Self::ITEM_OFFSET + Vec3::Y * 0.06)
+                    .with_rotation(
+                        Quat::from_rotation_y(PI - 1.2)
+                            * Quat::from_rotation_z(Self::ITEM_TILT),
+                    )
+                    .with_scale(Vec3::splat(Self::SPRITE_SIZE)),
+            ))
+        } else {
+            return;
+        }
+        .id();
+        hand.held = Some(held);
+    }
+}
+
+impl Plugin for HandPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<BlockItemMeshes>()
+            .add_systems(
+                Update,
+                Self::update_held_item.in_set(ClientSet::Render),
+            )
+            .add_observer(Self::spawn_hand);
+    }
+}
