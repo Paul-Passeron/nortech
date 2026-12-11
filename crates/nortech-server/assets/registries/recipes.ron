@@ -67,6 +67,20 @@
     ),
 
     Shaped(
+        name: "wood_pickaxe_shaped",
+        keys: {
+            "S": "stick",
+            "P": "plank",
+        },
+        pattern: [
+            "PPP",
+            " S ",
+            " S ",
+        ],
+        result: ("wood_pickaxe", 1),
+    ),
+
+    Shaped(
         name: "iron_pickaxe_shaped",
         keys: {
             "S": "stick",
@@ -77,6 +91,6 @@
             " S ",
             " S ",
         ],
-        result: ("pickaxe", 1),
+        result: ("iron_pickaxe", 1),
     )
 ]
