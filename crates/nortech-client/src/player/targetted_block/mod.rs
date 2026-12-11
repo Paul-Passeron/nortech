@@ -1,13 +1,7 @@
 use bevy::prelude::*;
 use nortech_core::raycast::RaycastHitInfo;
 
-use crate::{
-    player::{
-        Player,
-        break_block::{Breaking, BreakingState},
-    },
-    world::WorldRes,
-};
+use crate::{player::Player, world::WorldRes};
 
 #[cfg(test)]
 mod test;
@@ -18,7 +12,7 @@ pub struct TargetedBlockPlugin;
 pub struct TargettedBlock(pub Option<RaycastHitInfo>);
 
 #[derive(Resource, Default, Deref, DerefMut)]
-pub struct PreviousTargettedBlock(TargettedBlock);
+pub struct PreviousTargettedBlock(pub TargettedBlock);
 
 #[derive(Default, Reflect, GizmoConfigGroup)]
 struct BlockGizmos;
@@ -44,12 +38,8 @@ impl TargetedBlockPlugin {
         world: Res<WorldRes>,
         mut target: ResMut<TargettedBlock>,
         mut previous_target: ResMut<PreviousTargettedBlock>,
-        mut breaking: ResMut<BreakingState>,
     ) {
         let raycast = Self::raycast(player, world);
-        if previous_target.0.0 != raycast {
-            breaking.0 = raycast.map(Breaking::new);
-        }
         previous_target.0.0 = target.0;
         target.0 = raycast;
     }

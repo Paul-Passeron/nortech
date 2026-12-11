@@ -5,7 +5,10 @@ use bevy::{
 use nortech_core::{BlockId, raycast::RaycastHitInfo};
 
 use crate::{
-    player::targetted_block::TargetedBlockPlugin, registry::BlockRegistryRes,
+    player::targetted_block::{
+        PreviousTargettedBlock, TargetedBlockPlugin, TargettedBlock,
+    },
+    registry::BlockRegistryRes,
     world::WorldRes,
 };
 
@@ -107,11 +110,16 @@ impl BreakOverlayMaterials {
 impl BreakingState {
     fn update(
         mut state: ResMut<BreakingState>,
+        target: Res<TargettedBlock>,
+        previous_target: Res<PreviousTargettedBlock>,
         time: Res<Time>,
         world: Res<WorldRes>,
         registry: Res<BlockRegistryRes>,
     ) {
         eprintln!("FUNCTION");
+        if previous_target.0.0 != target.0 {
+            state.0 = target.0.map(Breaking::new);
+        }
         let Some(breaking) = state.0.as_mut() else {
             eprintln!("No target");
             return;
