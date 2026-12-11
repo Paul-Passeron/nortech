@@ -162,10 +162,9 @@ impl HandPlugin {
                 common,
                 Mesh3d(assets.sprite_mesh.clone()),
                 MeshMaterial3d(material),
-                // Upright, turned edge-on-ish like a held tool.
                 Transform::from_translation(Self::ITEM_OFFSET + Vec3::Y * 0.06)
                     .with_rotation(Quat::from_rotation_y(-1.2))
-                    .with_scale(Vec3::splat(Self::SPRITE_SIZE)),
+                    .with_scale(Self::SPRITE_SIZE * Vec3::new(-1.0, 1.0, 1.0)),
             ))
         }
         .id();
