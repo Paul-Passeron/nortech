@@ -2,40 +2,61 @@ use bevy::{
     image::{ImageLoaderSettings, ImageSampler},
     prelude::*,
 };
-use nortech_core::BlockId;
+use nortech_core::{BlockId, raycast::RaycastHitInfo};
 
 use crate::{
-    player::targetted_block::TargettedBlock, registry::BlockRegistryRes,
+    player::targetted_block::TargetedBlockPlugin, registry::BlockRegistryRes,
     world::WorldRes,
 };
 
 pub struct BreakOverlayPlugin;
 
-#[derive(Debug, Default, Component)]
-pub struct BreakOverlay {
+/// The block currently being broken and how far along it is.
+#[derive(Debug, Clone, Copy)]
+pub struct Breaking {
+    pub target: RaycastHitInfo,
     progress: f32, // [0-1]
 }
+
+#[derive(Debug, Default, Resource, Deref, DerefMut)]
+pub struct BreakingState(pub Option<Breaking>);
+
+/// Marker for the overlay mesh, which only displays `BreakingState`.
+#[derive(Debug, Default, Component)]
+pub struct BreakOverlay;
 impl BreakOverlay {
     const MATERIAL_COUNT: usize = 10;
 }
 
 #[derive(Debug, Default, Component, Deref, DerefMut)]
-pub struct PreviousBreakOverlay(BreakOverlay);
+pub struct PreviousBreakOverlay(f32);
 
 #[derive(Debug, Resource)]
 pub struct BreakOverlayMaterials {
     pub textures: [Handle<StandardMaterial>; BreakOverlay::MATERIAL_COUNT],
 }
 
-impl BreakOverlay {
-    pub fn reset(&mut self) {
-        self.progress = 0.0;
+impl Breaking {
+    pub const fn new(target: RaycastHitInfo) -> Self {
+        Self { target, progress: 0.0 }
     }
 
-    pub fn set(&mut self, progress: f32) {
+    pub const fn set(&mut self, progress: f32) {
         self.progress = progress.clamp(0.0, 1.0);
     }
 
+    fn index(&self) -> usize {
+        index_of(self.progress)
+    }
+}
+
+fn index_of(progress: f32) -> usize {
+    let l = BreakOverlay::MATERIAL_COUNT as f32 - 1.0;
+    let value = (progress * l).round() as usize;
+    value.clamp(0, BreakOverlay::MATERIAL_COUNT - 1)
+}
+
+impl BreakOverlay {
     fn spawn(
         mut commands: Commands,
         mut meshes: ResMut<Assets<Mesh>>,
@@ -43,7 +64,7 @@ impl BreakOverlay {
     ) {
         commands.spawn((
             Transform::default(),
-            BreakOverlay::default(),
+            BreakOverlay,
             PreviousBreakOverlay::default(),
             Mesh3d(meshes.add(Cuboid::from_length(1.001))),
             MeshMaterial3d(mats.textures[0].clone()),
@@ -83,31 +104,19 @@ impl BreakOverlayMaterials {
     }
 }
 
-impl BreakOverlay {
+impl BreakingState {
     fn update(
-        mut overlay: Single<(
-            &mut BreakOverlay,
-            &mut PreviousBreakOverlay,
-            &mut MeshMaterial3d<StandardMaterial>,
-        )>,
-        mats: Res<BreakOverlayMaterials>,
+        mut state: ResMut<BreakingState>,
         time: Res<Time>,
-        target: Res<TargettedBlock>,
         world: Res<WorldRes>,
         registry: Res<BlockRegistryRes>,
     ) {
         eprintln!("FUNCTION");
-        let previous = overlay.1.index();
-        let new = overlay.0.index();
-        if new != previous {
-            overlay.2.0 = mats.textures[new as usize].clone();
-        }
-        overlay.1.0.progress = overlay.0.progress;
-        let Some(target) = target.0 else {
+        let Some(breaking) = state.0.as_mut() else {
             eprintln!("No target");
             return;
         };
-        let block = world.world.get_block_or_air(target.block);
+        let block = world.world.get_block_or_air(breaking.target.block);
         if block == BlockId::AIR {
             eprintln!("Is air");
             return;
@@ -124,15 +133,35 @@ impl BreakOverlay {
             eprintln!("hardness <= 0");
             return;
         }
-        let progress = overlay.0.progress;
-        overlay.0.set(progress + time.delta_secs() / hardness);
+        let progress = breaking.progress;
+        breaking.set(progress + time.delta_secs() / hardness);
         eprintln!("HERE");
     }
+}
 
-    fn index(&self) -> usize {
-        let l = Self::MATERIAL_COUNT as f32 - 1.0;
-        let value = (self.progress * l).round() as usize;
-        value.clamp(0, Self::MATERIAL_COUNT - 1)
+impl BreakOverlay {
+    fn update(
+        mut overlay: Single<
+            (
+                &mut Transform,
+                &mut PreviousBreakOverlay,
+                &mut MeshMaterial3d<StandardMaterial>,
+            ),
+            With<BreakOverlay>,
+        >,
+        mats: Res<BreakOverlayMaterials>,
+        state: Res<BreakingState>,
+    ) {
+        let Some(breaking) = state.0 else { return };
+        *overlay.0 = Transform::from_translation(
+            breaking.target.block.as_vec3() + Vec3::splat(0.5),
+        );
+        let previous = index_of(overlay.1.0);
+        let new = breaking.index();
+        if new != previous {
+            overlay.2.0 = mats.textures[new].clone();
+        }
+        overlay.1.0 = breaking.progress;
     }
 }
 
@@ -142,6 +171,12 @@ impl Plugin for BreakOverlayPlugin {
             Startup,
             (BreakOverlayMaterials::register, BreakOverlay::spawn).chain(),
         )
-        .add_systems(Update, BreakOverlay::update);
+        .init_resource::<BreakingState>()
+        .add_systems(
+            Update,
+            (BreakingState::update, BreakOverlay::update)
+                .chain()
+                .after(TargetedBlockPlugin::update_targeted_block),
+        );
     }
 }

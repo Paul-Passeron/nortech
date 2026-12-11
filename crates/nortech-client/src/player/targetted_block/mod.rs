@@ -2,7 +2,10 @@ use bevy::prelude::*;
 use nortech_core::raycast::RaycastHitInfo;
 
 use crate::{
-    player::{Player, break_block::BreakOverlay},
+    player::{
+        Player,
+        break_block::{Breaking, BreakingState},
+    },
     world::WorldRes,
 };
 
@@ -41,22 +44,14 @@ impl TargetedBlockPlugin {
         world: Res<WorldRes>,
         mut target: ResMut<TargettedBlock>,
         mut previous_target: ResMut<PreviousTargettedBlock>,
-        mut overlay: Single<
-            (&mut Transform, &mut BreakOverlay),
-            Without<Player>,
-        >,
+        mut breaking: ResMut<BreakingState>,
     ) {
         let raycast = Self::raycast(player, world);
         if previous_target.0.0 != raycast {
-            overlay.1.reset()
+            breaking.0 = raycast.map(Breaking::new);
         }
         previous_target.0.0 = target.0;
         target.0 = raycast;
-        if let Some(raycast) = raycast {
-            *overlay.0.as_mut() = Transform::from_translation(
-                raycast.block.as_vec3() + Vec3::splat(0.5),
-            );
-        }
     }
 
     fn draw_targeted_block(
