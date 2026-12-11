@@ -1,3 +1,5 @@
+#[cfg(test)]
+use std::time::Duration;
 use std::time::Instant;
 
 use nortech_core::{BlockId, BlockPos};
@@ -13,6 +15,14 @@ pub struct Breaking {
 impl Breaking {
     pub fn new(pos: BlockPos) -> Self {
         Self { pos, instant: Instant::now() }
+    }
+}
+
+#[cfg(test)]
+impl Breaking {
+    /// Pretends breaking started `ago` earlier than it did.
+    pub fn backdate(&mut self, ago: Duration) {
+        self.instant -= ago;
     }
 }
 

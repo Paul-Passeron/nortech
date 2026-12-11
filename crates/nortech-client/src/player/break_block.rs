@@ -98,7 +98,6 @@ impl BreakOverlayMaterials {
                 materials.add(StandardMaterial {
                     base_color_texture: Some(image),
                     alpha_mode: AlphaMode::Multiply,
-                    // base_color: Color::BLACK,
                     ..default()
                 })
             });

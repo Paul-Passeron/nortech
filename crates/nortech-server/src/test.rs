@@ -1,4 +1,4 @@
-use std::{assert_matches, collections::HashSet};
+use std::{assert_matches, collections::HashSet, time::Duration};
 
 use nortech_core::{
     BlockId, BlockPos,
@@ -10,7 +10,7 @@ use nortech_core::{
     protocol::{
         BlockChangedMsg, BreakBlockMsg, CloseMenuMsg, DropItemMsg,
         DroppedItemId, EditId, EditResultMsg, HelloMsg, InventoryClickMsg,
-        MoveId, PlaceBlockMsg, PlayerMoveMsg, UseBlockMsg,
+        MoveId, PlaceBlockMsg, PlayerMoveMsg, StartBreakingMsg, UseBlockMsg,
         transport::ConnectionError,
     },
     registry::blocks::BlockDef,
@@ -133,10 +133,24 @@ fn two_players() -> (Server, ClientId, ClientId, BlockPos) {
     (s, a, b, ground)
 }
 
+/// Starts breaking `pos` and pretends it was held for the block's hardness,
+/// as a client does before sending `BreakBlock`.
+fn hold_break(s: &mut Server, client: ClientId, pos: BlockPos) {
+    s.handle(client, StartBreakingMsg { pos }.into());
+    let hardness = s.hardness_at(pos).expect("block can be broken");
+    let player = s.player_of_client(client).unwrap();
+    s.player_state_mut(player)
+        .breaking
+        .as_mut()
+        .expect("breaking started")
+        .backdate(Duration::from_secs_f32(hardness));
+}
+
 #[test]
 fn accepted_edit_answers_sender_and_tells_others() {
     let (mut s, a, _, ground) = two_players();
     let id = EditId(7);
+    hold_break(&mut s, a, ground);
     s.handle(a, BreakBlockMsg { id, pos: ground }.into());
 
     assert_eq!(s.world.get_block_or_air(ground), BlockId::AIR);
@@ -333,6 +347,7 @@ fn breaking_the_block_closes_its_menu() {
     let (mut s, a, b, furnace, menu) = furnace_open_by_a();
     s.outbox.clear();
 
+    hold_break(&mut s, b, furnace);
     s.handle(b, BreakBlockMsg { id: EditId(0), pos: furnace }.into());
 
     assert!(closed_for(&s, a, menu), "{:?}", s.outbox);
@@ -434,6 +449,7 @@ fn block_placed_by_a_world_command_is_sent_to_every_client() {
     s.outbox.clear();
 
     let id = EditId(1);
+    hold_break(&mut s, a, ground);
     s.handle(a, BreakBlockMsg { id, pos: ground }.into());
     // The rest of `tick`, minus `drain_outbox` so the messages stay visible.
     s.tick_entities();
