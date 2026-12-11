@@ -31,7 +31,8 @@ impl HandPlugin {
     const ARM_SIZE: Vec3 = Vec3::new(0.1, 0.1, 0.3);
     const ITEM_OFFSET: Vec3 = Vec3::new(0.0, 0.1, -0.15);
     const BLOCK_SIZE: f32 = 0.16;
-    const SPRITE_SIZE: f32 = 0.28;
+    const SPRITE_SIZE: f32 = 0.4;
+    const ITEM_TILT: f32 = 0.6;
 
     fn spawn_hand(
         add: On<Add<Player>>,
@@ -117,7 +118,10 @@ impl HandPlugin {
                 Mesh3d(model.mesh.clone()),
                 MeshMaterial3d(model.material.clone()),
                 Transform::from_translation(Self::ITEM_OFFSET + Vec3::Y * 0.06)
-                    .with_rotation(Quat::from_rotation_y(PI - 1.2))
+                    .with_rotation(
+                        Quat::from_rotation_y(PI - 1.2)
+                            * Quat::from_rotation_z(Self::ITEM_TILT),
+                    )
                     .with_scale(Vec3::splat(Self::SPRITE_SIZE)),
             ))
         } else {
