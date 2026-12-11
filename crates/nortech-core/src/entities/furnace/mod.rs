@@ -141,7 +141,7 @@ impl BlockEntity for FurnaceEntity {
 }
 
 impl FurnaceSlot {
-    fn index(self) -> usize {
+    const fn index(self) -> usize {
         match self {
             Self::Input => 0,
             Self::Fuel => 1,
@@ -271,17 +271,14 @@ impl FurnaceEntity {
         Some(recipe.processing_time)
     }
 
-    fn drop_current_recipe(&mut self, ctx: &mut BlockCtx<'_>) {
+    fn drop_current_recipe(&self, ctx: &mut BlockCtx<'_>) {
         let Some(recipe_id) = self.current_recipe else {
             return;
         };
         let Some(recipe) = ctx.registries.recipes.get_from_id(recipe_id) else {
             return;
         };
-        let recipe = match recipe {
-            Recipe::Smelting(recipe) => recipe,
-            _ => return,
-        };
+        let Recipe::Smelting(recipe) = recipe else { return };
 
         let input_stack = ItemStack {
             item: ItemType {

@@ -127,7 +127,7 @@ impl BlockEntity for CraftingTableEntity {
             &mut self.inventory,
             GRID_WIDTH,
             GRID_WIDTH,
-            &ctx.registries,
+            ctx.registries,
             slot,
             button,
             held,

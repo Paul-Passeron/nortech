@@ -14,7 +14,7 @@ pub trait BlockEntityExtension: BlockEntity {
             return;
         };
         let _ = inv.extract(slot, stack.count().get());
-        Self::drop_stack(ctx, stack.clone());
+        Self::drop_stack(ctx, stack);
     }
 
     fn drop_inventory(&mut self, ctx: &mut BlockCtx<'_>) {

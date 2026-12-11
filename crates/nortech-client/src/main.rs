@@ -44,7 +44,7 @@ mod world;
 pub struct Welcomed {
     pub player_id: PlayerId,
     pub spawn: Vec3,
-    pub registries: Registries,
+    pub registries: Box<Registries>,
     pub inventory: Inventory,
 }
 
@@ -75,7 +75,7 @@ fn main() {
             DefaultPlugins,
             FpsOverlayPlugin::default(),
             ClientSetsPlugin,
-            NetPlugin { server_addr, player_name },
+            NetPlugin { player_name, server_addr },
             PlayerPlugin,
             ChunkRenderPlugin,
             CrosshairPlugin,

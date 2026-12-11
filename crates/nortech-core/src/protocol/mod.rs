@@ -74,13 +74,13 @@ messages! {
             pub menu: MenuId,
         },
 
-        #[derive(PartialEq)]
+        #[derive(PartialEq, Eq)]
         DropItem(DropItemMsg) {
             pub slot: u16,
             pub amount: NonZeroU32,
         },
 
-        #[derive(PartialEq)]
+        #[derive(PartialEq, Eq)]
         ToggleInventory(ToggleInventoryMsg) {
         },
 
@@ -115,7 +115,7 @@ messages! {
         Welcome(WelcomeMsg) {
             pub player_id: PlayerId,
             pub spawn: Vec3,
-            pub registries: Registries,
+            pub registries: Box<Registries>,
             pub inventory: Inventory,
             pub players: Vec<PlayerInfo>
 
@@ -270,7 +270,7 @@ pub struct DroppedItemId(pub u32);
 impl MoveId {
     /// That assumes that two ids meaningfully compared are at least `u32::MAX /
     /// 2` apart
-    pub fn is_newer(self, than: Self) -> bool {
+    pub const fn is_newer(self, than: Self) -> bool {
         self.0.wrapping_sub(than.0).cast_signed() > 0
     }
 
@@ -303,9 +303,11 @@ impl DroppedItemId {
 impl fmt::Debug for ChunkDataMsg {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let _ = &self.chunk;
+        let _ = &self.players_in_chunk;
         f.debug_struct("ChunkDataMsg")
             .field("pos", &self.pos)
             .field_with("chunk", |fmt| write!(fmt, "[...]"))
+            .field_with("players_in_chunk", |fmt| write!(fmt, "[...]"))
             .finish()
     }
 }

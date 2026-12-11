@@ -90,18 +90,15 @@ impl RawRecipe {
         item_registry: &ItemRegistry,
     ) -> Option<Recipe> {
         match self {
-            RawRecipe::Smelting(raw_smelting_recipe) => Some(Recipe::Smelting(
+            Self::Smelting(raw_smelting_recipe) => Some(Recipe::Smelting(
                 raw_smelting_recipe.resolve(block_registry, item_registry)?,
             )),
-            RawRecipe::Shaped(raw_shaped_recipe) => Some(Recipe::Shaped(
+            Self::Shaped(raw_shaped_recipe) => Some(Recipe::Shaped(
                 raw_shaped_recipe.resolve(block_registry, item_registry)?,
             )),
-            RawRecipe::Shapeless(raw_shapeless_recipe) => {
-                Some(Recipe::Shapeless(
-                    raw_shapeless_recipe
-                        .resolve(block_registry, item_registry)?,
-                ))
-            }
+            Self::Shapeless(raw_shapeless_recipe) => Some(Recipe::Shapeless(
+                raw_shapeless_recipe.resolve(block_registry, item_registry)?,
+            )),
         }
     }
 }

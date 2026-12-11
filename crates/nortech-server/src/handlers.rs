@@ -35,7 +35,7 @@ impl Server {
             WelcomeMsg {
                 player_id,
                 spawn,
-                registries: self.registries.clone(),
+                registries: Box::new(self.registries.clone()),
                 inventory: player_state.inventory.clone(),
                 players: self.player_infos_for(player_id),
             },
@@ -44,7 +44,7 @@ impl Server {
             Target::AllExcept(client),
             PlayerConnectedMsg {
                 player: player_id,
-                name: hello.name.clone(),
+                name: hello.name,
                 position: nortech_core::player::PlayerPosition {
                     position: spawn,
                     yaw: 0.0,
@@ -395,19 +395,19 @@ impl Server {
             }
             ClientMsg::Bye(_) => self.handle_bye(client),
             ClientMsg::DropItem(drop_item) => {
-                self.handle_drop_item(client, drop_item)
+                self.handle_drop_item(client, drop_item);
             }
             ClientMsg::ToggleInventory(toggle_inventory) => {
-                self.handle_toggle_inventory(client, toggle_inventory)
+                self.handle_toggle_inventory(client, toggle_inventory);
             }
             ClientMsg::BreakBlock(break_block_msg) => {
                 self.handle_break_block(client, break_block_msg);
             }
             ClientMsg::StartBreaking(start_breaking) => {
-                self.handle_start_breaking(client, start_breaking)
+                self.handle_start_breaking(client, start_breaking);
             }
             ClientMsg::AbortBreaking(abort_breaking) => {
-                self.handle_abort_breaking(client, abort_breaking)
+                self.handle_abort_breaking(client, abort_breaking);
             }
         }
     }

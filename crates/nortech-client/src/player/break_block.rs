@@ -48,7 +48,7 @@ fn create_break_overlay_materials(
         let image: Handle<Image> = asset_server
             .load_builder()
             .with_settings(|settings: &mut ImageLoaderSettings| {
-                settings.sampler = ImageSampler::nearest()
+                settings.sampler = ImageSampler::nearest();
             })
             .load(path);
 
@@ -83,7 +83,7 @@ fn update_break_overlay(
 impl BreakOverlay {
     fn get_in_range(&self, r: std::ops::Range<i32>) -> i32 {
         let l = r.len() as f32 - 1.0;
-        let value = (self.progress * l + r.start as f32).round() as i32;
+        let value = self.progress.mul_add(l, r.start as f32).round() as i32;
         value.clamp(r.start, r.end - 1)
     }
 }
