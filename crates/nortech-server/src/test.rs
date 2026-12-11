@@ -313,6 +313,22 @@ fn inventory_click_on_invalid_slot_changes_nothing() {
     assert!(s.outbox.is_empty(), "{:?}", s.outbox);
 }
 
+#[test]
+fn break_without_start_is_rejected_but_answered() {
+    let (mut s, a, _, ground) = two_players();
+    let before = s.world.get_block_or_air(ground);
+    s.outbox.clear();
+    let id = EditId(3);
+    s.handle(a, BreakBlockMsg { id, pos: ground }.into());
+
+    assert_eq!(s.world.get_block_or_air(ground), before);
+    let answer = EditResultMsg { id, pos: ground, block: before };
+    assert!(s.outbox.iter().any(|(target, msg)| {
+        *target == Target::Client(a)
+            && matches!(msg, ServerMsg::EditResult(m) if *m == answer)
+    }));
+}
+
 /// `two_players`, with a furnace next to the spawn that `a` opened.
 fn furnace_open_by_a() -> (Server, ClientId, ClientId, BlockPos, MenuId) {
     let (mut s, a, b, ground) = two_players();
