@@ -4,17 +4,19 @@
     (name: "dirt", texture: "textures/blocks/dirt.png", block: "dirt"),
     (name: "stone", texture: "textures/blocks/stone.png", block: "stone"),
     (name: "grass", texture: "textures/blocks/grass.png", block: "grass"),
-    (name: "plank", texture: "textures/blocks/plank.png", block: "plank"),
+    (name: "plank", texture: "textures/blocks/plank.png", block: "plank", fuel: 400),
     (name: "iron_ore", texture: "textures/blocks/iron_ore.png", block: "iron_ore"),
     (name: "coal_ore", texture: "textures/blocks/coal_ore.png", block: "coal_ore"),
     (name: "greeter", texture: "textures/blocks/greeter.png", block: "greeter"),
     (name: "furnace", texture: "textures/blocks/furnace.png", block: "furnace"),
     (name: "crafting_table", texture: "textures/blocks/crafting_table.png", block: "crafting_table"),
-    (name: "leaves", texture: "textures/blocks/leaves.png", block: "leaves"),
-    (name: "log", texture: "textures/blocks/log.png", block: "log"),
+    (name: "leaves", texture: "textures/blocks/leaves.png", block: "leaves", fuel: 20),
+    (name: "log", texture: "textures/blocks/log.png", block: "log", fuel: 400),
 
+    (name: "stick", texture: "textures/items/stick.png", fuel: 100),
+    (name: "pickaxe", texture: "textures/items/pickaxe.png"),
 
     (name: "iron_ingot", texture: "textures/items/iron_ingot.png"),
     (name: "coal", texture: "textures/items/coal.png", fuel: 1600),
-    (name: "small_coal", texture: "textures/items/small_coal.png", fuel: 20),
+    (name: "small_coal", texture: "textures/items/small_coal.png", fuel: 200),
 ]
