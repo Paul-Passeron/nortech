@@ -21,7 +21,7 @@ const fn default_seethrough() -> bool {
     false
 }
 
-#[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RawBlockDef {
     pub name: String,
 
@@ -42,9 +42,11 @@ pub struct RawBlockDef {
     pub item: Option<String>,
 
     pub entity: Option<String>,
+
+    pub hardness: Option<f32>,
 }
 
-#[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BlockDef {
     pub name: String,
     pub solid: bool,
@@ -52,6 +54,7 @@ pub struct BlockDef {
     pub texture: Option<String>,
     pub item: Option<ItemId>,
     pub entity: Option<BlockEntityTypeId>,
+    pub hardness: Option<f32>,
 }
 
 impl RegistryId for BlockId {
@@ -92,6 +95,7 @@ impl RawBlockDef {
             texture: None,
             item: None,
             entity: None,
+            hardness: None,
         }
     }
 }
@@ -105,6 +109,7 @@ impl BlockDef {
             texture: None,
             item: None,
             entity: None,
+            hardness: None,
         }
     }
 }
@@ -182,5 +187,6 @@ fn regular_block(
         texture: Some(texture.into()),
         item: None,
         entity: None,
+        hardness: Some(1.0),
     }
 }

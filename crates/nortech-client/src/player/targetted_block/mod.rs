@@ -12,7 +12,10 @@ mod test;
 pub struct TargetedBlockPlugin;
 
 #[derive(Resource, Default)]
-pub struct TargetedBlock(pub Option<RaycastHitInfo>);
+pub struct TargettedBlock(pub Option<RaycastHitInfo>);
+
+#[derive(Resource, Default, Deref, DerefMut)]
+pub struct PreviousTargettedBlock(TargettedBlock);
 
 #[derive(Default, Reflect, GizmoConfigGroup)]
 struct BlockGizmos;
@@ -36,23 +39,28 @@ impl TargetedBlockPlugin {
     pub fn update_targeted_block(
         player: Single<&Transform, With<Player>>,
         world: Res<WorldRes>,
-        mut target: ResMut<TargetedBlock>,
+        mut target: ResMut<TargettedBlock>,
+        mut previous_target: ResMut<PreviousTargettedBlock>,
         mut overlay: Single<
-            &mut Transform,
-            (Without<Player>, With<BreakOverlay>),
+            (&mut Transform, &mut BreakOverlay),
+            Without<Player>,
         >,
     ) {
         let raycast = Self::raycast(player, world);
+        if previous_target.0.0 != raycast {
+            overlay.1.reset()
+        }
+        previous_target.0.0 = target.0;
         target.0 = raycast;
         if let Some(raycast) = raycast {
-            *overlay.as_mut() = Transform::from_translation(
+            *overlay.0.as_mut() = Transform::from_translation(
                 raycast.block.as_vec3() + Vec3::splat(0.5),
             );
         }
     }
 
     fn draw_targeted_block(
-        target: Res<TargetedBlock>,
+        target: Res<TargettedBlock>,
         mut gizmos: Gizmos<BlockGizmos>,
     ) {
         let Some(info) = target.0 else { return };
@@ -78,7 +86,8 @@ impl WorldRes {
 
 impl Plugin for TargetedBlockPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<TargetedBlock>()
+        app.init_resource::<TargettedBlock>()
+            .init_resource::<PreviousTargettedBlock>()
             .init_gizmo_group::<BlockGizmos>()
             .add_systems(Startup, Self::configure_gizmos)
             .add_systems(

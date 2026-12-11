@@ -135,7 +135,7 @@ impl<T: RegistryObject> From<Registry<T>> for Vec<T> {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Registries {
     pub blocks: BlockRegistry,
     pub items: ItemRegistry,

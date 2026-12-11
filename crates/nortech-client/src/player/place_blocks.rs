@@ -15,7 +15,7 @@ use crate::{
         Player,
         inventory::{InventoryComponent, PlayerInventoryState},
         movement::PhysicalTranslation,
-        targetted_block::{TargetedBlock, TargetedBlockPlugin},
+        targetted_block::{TargetedBlockPlugin, TargettedBlock},
     },
     registry::{BlockRegistryRes, ItemRegistryRes},
     sets::ClientSet,
@@ -41,7 +41,7 @@ impl PlaceBreakBlocksPlugin {
     fn break_and_place_blocks(
         mbs: Res<ButtonInput<MouseButton>>,
         kbs: Res<ButtonInput<KeyCode>>,
-        targeted_block: Res<TargetedBlock>,
+        targeted_block: Res<TargettedBlock>,
         connection: ResMut<ClientConnectionRes>,
         world: ResMut<WorldRes>,
         edits: ResMut<PendingEdits>,

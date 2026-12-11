@@ -97,6 +97,7 @@ pub fn get_linked_registries(
             item,
             entity,
             seethrough: block.seethrough,
+            hardness: block.hardness,
         };
 
         block_reg

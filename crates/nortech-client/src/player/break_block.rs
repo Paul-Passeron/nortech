@@ -2,10 +2,16 @@ use bevy::{
     image::{ImageLoaderSettings, ImageSampler},
     prelude::*,
 };
+use nortech_core::BlockId;
+
+use crate::{
+    player::targetted_block::TargettedBlock, registry::BlockRegistryRes,
+    world::WorldRes,
+};
 
 pub struct BreakOverlayPlugin;
 
-#[derive(Debug, Component)]
+#[derive(Debug, Default, Component)]
 pub struct BreakOverlay {
     progress: f32, // [0-1]
 }
@@ -13,7 +19,7 @@ impl BreakOverlay {
     const MATERIAL_COUNT: usize = 10;
 }
 
-#[derive(Debug, Component, Deref, DerefMut)]
+#[derive(Debug, Default, Component, Deref, DerefMut)]
 pub struct PreviousBreakOverlay(BreakOverlay);
 
 #[derive(Debug, Resource)]
@@ -22,6 +28,14 @@ pub struct BreakOverlayMaterials {
 }
 
 impl BreakOverlay {
+    pub fn reset(&mut self) {
+        self.progress = 0.0;
+    }
+
+    pub fn set(&mut self, progress: f32) {
+        self.progress = progress.clamp(0.0, 1.0);
+    }
+
     fn spawn(
         mut commands: Commands,
         mut meshes: ResMut<Assets<Mesh>>,
@@ -29,7 +43,8 @@ impl BreakOverlay {
     ) {
         commands.spawn((
             Transform::default(),
-            BreakOverlay { progress: 0.0 },
+            BreakOverlay::default(),
+            PreviousBreakOverlay::default(),
             Mesh3d(meshes.add(Cuboid::from_length(1.001))),
             MeshMaterial3d(mats.textures[0].clone()),
             // TODO: Once the feature is live, modify this and change the
@@ -76,13 +91,42 @@ impl BreakOverlay {
             &mut MeshMaterial3d<StandardMaterial>,
         )>,
         mats: Res<BreakOverlayMaterials>,
+        time: Res<Time>,
+        target: Res<TargettedBlock>,
+        world: Res<WorldRes>,
+        registry: Res<BlockRegistryRes>,
     ) {
+        eprintln!("FUNCTION");
         let previous = overlay.1.index();
         let new = overlay.0.index();
         if new != previous {
             overlay.2.0 = mats.textures[new as usize].clone();
         }
         overlay.1.0.progress = overlay.0.progress;
+        let Some(target) = target.0 else {
+            eprintln!("No target");
+            return;
+        };
+        let block = world.world.get_block_or_air(target.block);
+        if block == BlockId::AIR {
+            eprintln!("Is air");
+            return;
+        }
+        let Some(def) = registry.get_from_id(block) else {
+            eprintln!("No def");
+            return;
+        };
+        let Some(hardness) = def.hardness else {
+            eprintln!("No hardness");
+            return;
+        };
+        if hardness <= 0.0 {
+            eprintln!("hardness <= 0");
+            return;
+        }
+        let progress = overlay.0.progress;
+        overlay.0.set(progress + time.delta_secs() / hardness);
+        eprintln!("HERE");
     }
 
     fn index(&self) -> usize {
@@ -97,7 +141,7 @@ impl Plugin for BreakOverlayPlugin {
         app.add_systems(
             Startup,
             (BreakOverlayMaterials::register, BreakOverlay::spawn).chain(),
-        );
-        app.add_systems(Update, BreakOverlay::update);
+        )
+        .add_systems(Update, BreakOverlay::update);
     }
 }
