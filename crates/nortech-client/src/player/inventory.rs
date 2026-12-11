@@ -192,7 +192,6 @@ pub struct PlayerInventoryState {
 }
 
 impl PlayerInventoryState {
-    #[allow(unused)]
     pub const fn selected_slot(&self) -> usize {
         self.selected_slot
     }

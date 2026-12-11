@@ -2,6 +2,7 @@ pub mod block_items;
 pub mod chunk;
 pub mod crosshair;
 pub mod dropped_items;
+pub mod hand;
 pub mod item_icon;
 pub mod items;
 pub mod lighting;

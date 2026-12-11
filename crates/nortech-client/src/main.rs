@@ -15,9 +15,10 @@ use crate::{
     registry::RegistryPlugin,
     render::{
         chunk::ChunkRenderPlugin, crosshair::CrosshairPlugin,
-        dropped_items::DroppedItemRenderPlugin, item_icon::ItemIconPlugin,
-        items::ItemTexturesPlugin, lighting::LightingPlugin,
-        players::PlayerRenderPlugin, textures::BlockTexturesPlugin,
+        dropped_items::DroppedItemRenderPlugin, hand::HandPlugin,
+        item_icon::ItemIconPlugin, items::ItemTexturesPlugin,
+        lighting::LightingPlugin, players::PlayerRenderPlugin,
+        textures::BlockTexturesPlugin,
     },
     sets::ClientSetsPlugin,
     ui::UiPlugin,
@@ -88,7 +89,7 @@ fn main() {
             UiPlugin,
             (
                 (OtherPlayersPlugin, PlayerRenderPlugin),
-                (DroppedItemsPlugin, DroppedItemRenderPlugin),
+                (DroppedItemsPlugin, DroppedItemRenderPlugin, HandPlugin),
             ),
         ))
         .run();
