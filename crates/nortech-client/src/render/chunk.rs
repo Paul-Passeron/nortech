@@ -38,6 +38,7 @@ pub struct ChunkMaterialHandle(pub Handle<ChunkMaterial>);
 impl ChunkRenderPlugin {
     /// Builds the mesh of `chunk_pos` and spawns it, replacing `old` (its
     /// previous mesh entity) if any. Chunks without any face get no entity.
+    #[allow(clippy::too_many_arguments)]
     fn build_chunk_scene(
         chunk_pos: ChunkPos,
         old: Option<Entity>,

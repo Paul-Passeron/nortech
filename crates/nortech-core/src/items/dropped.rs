@@ -58,34 +58,34 @@ impl DroppedItem {
     pub fn pickup_radius(&self) -> f32 {
         let t = self.lifespan().min(Self::MAX_PICKUP_RADIUS_LIFETIME) as f32
             / Self::MAX_PICKUP_RADIUS_LIFETIME as f32;
-        Self::MAX_PICKUP_RADIUS * t + Self::MIN_PICKUP_RADIUS * (1.0 - t)
+        Self::MIN_PICKUP_RADIUS.mul_add(1.0 - t, Self::MAX_PICKUP_RADIUS * t)
     }
 
-    pub fn stack(&self) -> &ItemStack {
+    pub const fn stack(&self) -> &ItemStack {
         &self.stack
     }
 
-    pub fn item_type(&self) -> &ItemType {
+    pub const fn item_type(&self) -> &ItemType {
         self.stack().item_type()
     }
 
-    pub fn count(&self) -> NonZeroU32 {
+    pub const fn count(&self) -> NonZeroU32 {
         self.stack().count()
     }
 
-    pub fn item(&self) -> ItemId {
+    pub const fn item(&self) -> ItemId {
         self.stack().id()
     }
 
-    pub fn lifespan(&self) -> u32 {
+    pub const fn lifespan(&self) -> u32 {
         self.lifespan
     }
 
-    pub fn pickup_delay(&self) -> u32 {
+    pub const fn pickup_delay(&self) -> u32 {
         self.pickup_delay
     }
 
-    pub fn can_be_picked_up(&self) -> bool {
+    pub const fn can_be_picked_up(&self) -> bool {
         self.lifespan() > self.pickup_delay()
     }
 
@@ -113,8 +113,8 @@ impl DroppedItem {
 
     pub fn merge_radius(&self) -> f32 {
         let t = self.lifespan().min(Self::MAX_MERGE_RADIUS_LIFETIME) as f32
-            / Self::MAX_MERGE_RADIUS as f32;
-        Self::MAX_MERGE_RADIUS * t + Self::MIN_MERGE_RADIUS * (1.0 - t)
+            / Self::MAX_MERGE_RADIUS;
+        Self::MIN_MERGE_RADIUS.mul_add(1.0 - t, Self::MAX_MERGE_RADIUS * t)
     }
 
     pub fn can_merge(&self, other: &Self, registry: &ItemRegistry) -> bool {
@@ -137,6 +137,7 @@ impl DroppedItem {
         true
     }
 
+    #[must_use]
     pub fn merged(&self, mergee: &Self) -> Self {
         let stack = ItemStack {
             count: (self.count().get() + mergee.count().get())
@@ -152,7 +153,7 @@ impl DroppedItem {
         .with_pickup_delay(self.pickup_delay().max(mergee.pickup_delay()))
     }
 
-    pub fn new(stack: ItemStack, pos: Vec3, velocity: Vec3) -> Self {
+    pub const fn new(stack: ItemStack, pos: Vec3, velocity: Vec3) -> Self {
         Self {
             stack,
             pos,
@@ -162,11 +163,13 @@ impl DroppedItem {
         }
     }
 
-    pub fn with_thrown_delay(self) -> Self {
+    #[must_use]
+    pub const fn with_thrown_delay(self) -> Self {
         self.with_pickup_delay(Self::THROWN_DELAY)
     }
 
-    pub fn with_pickup_delay(self, delay: u32) -> Self {
+    #[must_use]
+    pub const fn with_pickup_delay(self, delay: u32) -> Self {
         Self { pickup_delay: delay, ..self }
     }
 
@@ -184,7 +187,7 @@ impl DroppedItem {
         Self::new(stack, eye_pos - pos_offset, velocity)
     }
 
-    pub fn pos(&self) -> Vec3 {
+    pub const fn pos(&self) -> Vec3 {
         self.pos
     }
 

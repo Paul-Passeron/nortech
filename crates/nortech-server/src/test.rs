@@ -426,6 +426,7 @@ fn block_placed_by_a_world_command_is_sent_to_every_client() {
             item: None,
             entity: Some(entity),
             seethrough: false,
+            hardness: Some(1.0),
         })
         .unwrap();
     let respawning = s.registries.blocks.get_id("respawning").unwrap();

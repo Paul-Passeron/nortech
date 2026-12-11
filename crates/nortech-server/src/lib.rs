@@ -24,6 +24,7 @@ use crate::{
     world_gen::{WorldGen, noise_gen::NoiseGen},
 };
 
+mod breaking;
 mod clients;
 mod dropped_items;
 mod handlers;

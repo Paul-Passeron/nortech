@@ -238,6 +238,7 @@ pub fn send_player_move(
 
     // Compare without the id: it is fresh for every message, so it would make
     // every message look different.
+    #[allow(clippy::float_cmp)]
     if let Some(last) = last_sent.as_ref()
         && last.pos == pos
         && last.yaw == yaw

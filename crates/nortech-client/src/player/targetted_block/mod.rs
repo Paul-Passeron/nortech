@@ -9,7 +9,7 @@ mod test;
 pub struct TargetedBlockPlugin;
 
 #[derive(Resource, Default)]
-pub struct TargetedBlock(pub Option<RaycastHitInfo>);
+pub struct TargettedBlock(pub Option<RaycastHitInfo>);
 
 #[derive(Default, Reflect, GizmoConfigGroup)]
 struct BlockGizmos;
@@ -33,13 +33,13 @@ impl TargetedBlockPlugin {
     pub fn update_targeted_block(
         player: Single<&Transform, With<Player>>,
         world: Res<WorldRes>,
-        mut target: ResMut<TargetedBlock>,
+        mut target: ResMut<TargettedBlock>,
     ) {
         target.0 = Self::raycast(player, world);
     }
 
     fn draw_targeted_block(
-        target: Res<TargetedBlock>,
+        target: Res<TargettedBlock>,
         mut gizmos: Gizmos<BlockGizmos>,
     ) {
         let Some(info) = target.0 else { return };
@@ -65,7 +65,7 @@ impl WorldRes {
 
 impl Plugin for TargetedBlockPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<TargetedBlock>()
+        app.init_resource::<TargettedBlock>()
             .init_gizmo_group::<BlockGizmos>()
             .add_systems(Startup, Self::configure_gizmos)
             .add_systems(

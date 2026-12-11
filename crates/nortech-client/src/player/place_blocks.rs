@@ -8,7 +8,6 @@ use nortech_core::{
     registry::blocks::BlockRegistry,
 };
 
-use super::targetted_block::TargetedBlockPlugin;
 use crate::{
     logging::Logger,
     net::ClientConnectionRes,
@@ -16,7 +15,7 @@ use crate::{
         Player,
         inventory::{InventoryComponent, PlayerInventoryState},
         movement::PhysicalTranslation,
-        targetted_block::TargetedBlock,
+        targetted_block::{TargetedBlockPlugin, TargettedBlock},
     },
     registry::{BlockRegistryRes, ItemRegistryRes},
     sets::ClientSet,
@@ -42,7 +41,7 @@ impl PlaceBreakBlocksPlugin {
     fn break_and_place_blocks(
         mbs: Res<ButtonInput<MouseButton>>,
         kbs: Res<ButtonInput<KeyCode>>,
-        targeted_block: Res<TargetedBlock>,
+        targeted_block: Res<TargettedBlock>,
         connection: ResMut<ClientConnectionRes>,
         world: ResMut<WorldRes>,
         edits: ResMut<PendingEdits>,
@@ -52,19 +51,8 @@ impl PlaceBreakBlocksPlugin {
         player: PlayerInteractionQuery,
     ) {
         let Some(info) = targeted_block.0 else { return };
-        // `slot` is `Some` for placements: the server places the block of
-        // that slot's item.
-        if mbs.just_pressed(MouseButton::Left) {
-            send_break_block_msg(
-                connection,
-                world,
-                edits,
-                logger,
-                info.block,
-                BlockId::AIR,
-                None,
-            );
-        } else if mbs.just_pressed(MouseButton::Right) {
+        // Breaking is handled over time by `BreakingState`.
+        if mbs.just_pressed(MouseButton::Right) {
             use_or_place_block(
                 kbs, connection, world, edits, logger, br, ir, player, info,
             );
@@ -146,7 +134,7 @@ fn use_block(
     }
 }
 
-fn send_break_block_msg(
+pub(super) fn send_break_block_msg(
     mut connection: ResMut<ClientConnectionRes>,
     mut world: ResMut<WorldRes>,
     mut edits: ResMut<PendingEdits>,

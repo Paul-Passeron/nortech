@@ -1,9 +1,8 @@
 use std::{error::Error, fmt};
 
-use super::BlockCtx;
 use crate::{
     TICK_PER_SECOND,
-    entities::{BlockEntity, BlockEntityType},
+    entities::{BlockCtx, BlockEntity, BlockEntityType},
     menu::{MenuElement, MenuView},
     player::PlayerId,
 };

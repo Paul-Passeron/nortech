@@ -172,7 +172,7 @@ impl Server {
                     },
                 ]),
                 MenuElement::Progress {
-                    value: if preview.is_some() { 1 } else { 0 },
+                    value: preview.is_some().into(),
                     max: 1,
                     kind: ProgressKind::Arrow,
                 },
