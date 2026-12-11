@@ -2,7 +2,7 @@ use bevy::{
     image::{ImageLoaderSettings, ImageSampler},
     prelude::*,
 };
-use nortech_core::{BlockId, raycast::RaycastHitInfo};
+use nortech_core::{BlockId, BlockPos};
 
 use crate::{
     player::targetted_block::{TargetedBlockPlugin, TargettedBlock},
@@ -15,7 +15,7 @@ pub struct BreakOverlayPlugin;
 /// The block currently being broken and how far along it is.
 #[derive(Debug, Clone, Copy)]
 pub struct Breaking {
-    pub target: RaycastHitInfo,
+    pub pos: BlockPos,
     progress: f32, // [0-1]
 }
 
@@ -35,8 +35,8 @@ pub struct BreakOverlayMaterials {
 }
 
 impl Breaking {
-    pub const fn new(target: RaycastHitInfo) -> Self {
-        Self { target, progress: 0.0 }
+    pub const fn new(pos: BlockPos) -> Self {
+        Self { pos, progress: 0.0 }
     }
 
     pub const fn set(&mut self, progress: f32) {
@@ -106,14 +106,15 @@ impl BreakingState {
         registry: Res<BlockRegistryRes>,
     ) {
         eprintln!("FUNCTION");
-        if state.0.map(|b| b.target) != target.0 {
-            state.0 = target.0.map(Breaking::new);
+        let target = target.0.map(|t| t.block);
+        if state.0.map(|b| b.pos) != target {
+            state.0 = target.map(Breaking::new);
         }
         let Some(breaking) = state.0.as_mut() else {
             eprintln!("No target");
             return;
         };
-        let block = world.world.get_block_or_air(breaking.target.block);
+        let block = world.world.get_block_or_air(breaking.pos);
         if block == BlockId::AIR {
             eprintln!("Is air");
             return;
@@ -147,7 +148,7 @@ impl BreakOverlay {
     ) {
         let Some(breaking) = state.0 else { return };
         *overlay.0 = Transform::from_translation(
-            breaking.target.block.as_vec3() + Vec3::splat(0.5),
+            breaking.pos.as_vec3() + Vec3::splat(0.5),
         );
         let material = &mats.textures[breaking.index()];
         if overlay.1.0 != *material {
