@@ -115,7 +115,7 @@ impl Server {
             pos,
             yaw: 0.0,
             pitch: 0.0,
-            inventory: default_player_inventory(),
+            inventory: default_player_inventory(&self.registries.items),
             held: None,
             seen_dropped_items: HashSet::new(),
             crafting_inventory: crafting_inventory(),

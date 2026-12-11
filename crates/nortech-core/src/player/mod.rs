@@ -9,7 +9,11 @@ use glam::Vec3;
 pub use movement::*;
 use serde::{Deserialize, Serialize};
 
-use crate::inventory::Inventory;
+use crate::{
+    inventory::Inventory,
+    items::{ItemMetadata, ItemStack, ItemType},
+    registry::{self, items::ItemRegistry},
+};
 
 #[derive(
     Debug,
@@ -46,6 +50,29 @@ pub struct PlayerPosition {
     pub pitch: f32,
 }
 
-pub fn default_player_inventory() -> Inventory {
-    Inventory::new(INVENTORY_CAPACITY as usize)
+pub fn default_player_inventory(registry: &ItemRegistry) -> Inventory {
+    let mut inv = Inventory::new(INVENTORY_CAPACITY as usize);
+    let _ = inv.insert(
+        registry,
+        0,
+        ItemStack {
+            item: ItemType {
+                id: registry.get_id("iron_pickaxe").unwrap(),
+                metadata: ItemMetadata::default(),
+            },
+            count: 1.try_into().unwrap(),
+        },
+    );
+    let _ = inv.insert(
+        registry,
+        1,
+        ItemStack {
+            item: ItemType {
+                id: registry.get_id("wood_pickaxe").unwrap(),
+                metadata: ItemMetadata::default(),
+            },
+            count: 1.try_into().unwrap(),
+        },
+    );
+    inv
 }

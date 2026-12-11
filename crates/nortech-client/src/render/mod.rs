@@ -4,6 +4,7 @@ pub mod crosshair;
 pub mod dropped_items;
 pub mod hand;
 pub mod item_icon;
+pub mod item_models;
 pub mod items;
 pub mod lighting;
 pub mod mesh;

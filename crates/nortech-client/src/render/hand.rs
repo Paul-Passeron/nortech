@@ -1,6 +1,6 @@
-use bevy::{
-    light::NotShadowCaster, platform::collections::HashMap, prelude::*,
-};
+use std::f32::consts::PI;
+
+use bevy::{light::NotShadowCaster, prelude::*};
 use nortech_core::{items::ItemStack, registry::items::ItemId};
 
 use crate::{
@@ -12,7 +12,7 @@ use crate::{
     render::{
         block_items::{BlockItemMeshes, block_mesh},
         chunk::ChunkMaterialHandle,
-        items::ItemTextures,
+        item_models::ItemModels,
         textures::BlockTexturesRes,
     },
     sets::ClientSet,
@@ -26,25 +26,12 @@ struct Hand {
     held: Option<Entity>,
 }
 
-#[derive(Resource)]
-struct HandAssets {
-    sprite_mesh: Handle<Mesh>,
-}
-
-#[derive(Default, Resource)]
-struct HeldSpriteMaterials(HashMap<ItemId, Handle<StandardMaterial>>);
-
 impl HandPlugin {
     const ARM_OFFSET: Vec3 = Vec3::new(0.32, -0.28, -0.32);
     const ARM_SIZE: Vec3 = Vec3::new(0.1, 0.1, 0.3);
     const ITEM_OFFSET: Vec3 = Vec3::new(0.0, 0.1, -0.15);
     const BLOCK_SIZE: f32 = 0.16;
     const SPRITE_SIZE: f32 = 0.28;
-
-    fn create_assets(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>) {
-        let sprite_mesh = meshes.add(Rectangle::new(1.0, 1.0));
-        commands.insert_resource(HandAssets { sprite_mesh });
-    }
 
     fn spawn_hand(
         add: On<Add<Player>>,
@@ -63,39 +50,15 @@ impl HandPlugin {
         commands.entity(add.entity).with_child(arm);
     }
 
-    fn sprite_material(
-        item: ItemId,
-        cache: &mut HeldSpriteMaterials,
-        materials: &mut Assets<StandardMaterial>,
-        textures: &ItemTextures,
-    ) -> Handle<StandardMaterial> {
-        cache
-            .0
-            .entry(item)
-            .or_insert_with(|| {
-                materials.add(StandardMaterial {
-                    base_color_texture: Some(textures.get(item)),
-                    alpha_mode: AlphaMode::Mask(0.5),
-                    cull_mode: None,
-                    unlit: true,
-                    ..default()
-                })
-            })
-            .clone()
-    }
-
     #[allow(clippy::too_many_arguments)]
     fn update_held_item(
         mut commands: Commands,
-        assets: Res<HandAssets>,
-        textures: Res<ItemTextures>,
+        item_models: Res<ItemModels>,
         items_registry: Res<ItemRegistryRes>,
         block_textures: Res<BlockTexturesRes>,
         chunk_material: Option<Res<ChunkMaterialHandle>>,
-        mut sprite_materials: ResMut<HeldSpriteMaterials>,
         mut block_meshes: ResMut<BlockItemMeshes>,
         mut meshes: ResMut<Assets<Mesh>>,
-        mut materials: ResMut<Assets<StandardMaterial>>,
         player: Single<
             (&InventoryComponent, &PlayerInventoryState),
             With<Player>,
@@ -106,12 +69,7 @@ impl HandPlugin {
         let (hand_entity, mut hand) = hand.into_inner();
         let item = inventory.get(state.selected_slot()).map(ItemStack::id);
 
-        if textures.is_changed() {
-            for (_, handle) in sprite_materials.0.drain() {
-                materials.remove(&handle);
-            }
-        }
-        let rebuild = textures.is_changed()
+        let rebuild = item_models.is_changed()
             || items_registry.is_changed()
             || block_textures.is_changed()
             || chunk_material.as_ref().is_some_and(DetectChanges::is_changed);
@@ -151,21 +109,19 @@ impl HandPlugin {
                     .with_rotation(Quat::from_rotation_y(0.6))
                     .with_scale(Vec3::splat(Self::BLOCK_SIZE)),
             ))
-        } else {
-            let material = Self::sprite_material(
-                item,
-                &mut sprite_materials,
-                &mut materials,
-                &textures,
-            );
+        } else if let Some(model) = item_models.get(item) {
+            // Turned past edge-on so the tool head points away from the
+            // player (we see the back face, which mirrors the texture).
             commands.spawn((
                 common,
-                Mesh3d(assets.sprite_mesh.clone()),
-                MeshMaterial3d(material),
+                Mesh3d(model.mesh.clone()),
+                MeshMaterial3d(model.material.clone()),
                 Transform::from_translation(Self::ITEM_OFFSET + Vec3::Y * 0.06)
-                    .with_rotation(Quat::from_rotation_y(-1.2))
-                    .with_scale(Self::SPRITE_SIZE * Vec3::new(-1.0, 1.0, 1.0)),
+                    .with_rotation(Quat::from_rotation_y(PI - 1.2))
+                    .with_scale(Vec3::splat(Self::SPRITE_SIZE)),
             ))
+        } else {
+            return;
         }
         .id();
         hand.held = Some(held);
@@ -174,14 +130,10 @@ impl HandPlugin {
 
 impl Plugin for HandPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<HeldSpriteMaterials>()
-            .init_resource::<BlockItemMeshes>()
-            .add_systems(Startup, Self::create_assets)
+        app.init_resource::<BlockItemMeshes>()
             .add_systems(
                 Update,
-                Self::update_held_item
-                    .run_if(resource_exists::<ItemTextures>)
-                    .in_set(ClientSet::Render),
+                Self::update_held_item.in_set(ClientSet::Render),
             )
             .add_observer(Self::spawn_hand);
     }
