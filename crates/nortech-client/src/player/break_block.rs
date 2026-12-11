@@ -105,35 +105,22 @@ impl BreakingState {
         world: Res<WorldRes>,
         registry: Res<BlockRegistryRes>,
     ) {
-        eprintln!("FUNCTION");
         let target = target.0.map(|t| t.block);
         if state.0.map(|b| b.pos) != target {
             state.0 = target.map(Breaking::new);
         }
-        let Some(breaking) = state.0.as_mut() else {
-            eprintln!("No target");
-            return;
-        };
+        let Some(breaking) = state.0.as_mut() else { return };
         let block = world.world.get_block_or_air(breaking.pos);
         if block == BlockId::AIR {
-            eprintln!("Is air");
             return;
         }
-        let Some(def) = registry.get_from_id(block) else {
-            eprintln!("No def");
-            return;
-        };
-        let Some(hardness) = def.hardness else {
-            eprintln!("No hardness");
-            return;
-        };
+        let Some(def) = registry.get_from_id(block) else { return };
+        let Some(hardness) = def.hardness else { return };
         if hardness <= 0.0 {
-            eprintln!("hardness <= 0");
             return;
         }
         let progress = breaking.progress;
         breaking.set(progress + time.delta_secs() / hardness);
-        eprintln!("HERE");
     }
 }
 
