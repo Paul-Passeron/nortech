@@ -178,9 +178,9 @@ fn shape_has_no_duplicates_and_trunk_first() {
 
         let logs = shape.iter().take_while(|(_, p)| *p == TreePart::Log);
         assert_eq!(logs.count() as i32, height);
-        // 2 × (25 - 4 corners - trunk) + (5 - trunk) + 5
+        // 2 × (25 - 4 corners - trunk) + (9 - 4 corners - trunk) + 1
         let leaves = shape.len() as i32 - height;
-        assert_eq!(leaves, 2 * 20 + 4 + 5);
+        assert_eq!(leaves, 2 * 20 + 4 + 1);
     }
 }
 

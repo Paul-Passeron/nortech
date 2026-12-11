@@ -525,12 +525,14 @@ impl Server {
         client: ClientId,
         break_block: BreakBlockMsg,
     ) {
-        let Some(player) = self.player_of_client(client) else { return };
-        let Some(breaking) = self.player_state(player).breaking else { return };
-        let broken = self.can_break(&breaking)
+        let player = self.player_of_client(client);
+        let breaking = player.and_then(|p| self.player_state(p).breaking);
+        let broken = breaking
+            .is_some_and(|b| self.can_break(&b, break_block.pos))
             && self.handle_break_block_impl(client, break_block);
-        if broken {
-            let Some(state) = self.players.get_mut(&player) else { return };
+        if broken
+            && let Some(state) = player.and_then(|p| self.players.get_mut(&p))
+        {
             state.breaking = None;
         }
         self.finish_edit(
