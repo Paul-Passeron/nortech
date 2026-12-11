@@ -11,9 +11,6 @@ pub struct TargetedBlockPlugin;
 #[derive(Resource, Default)]
 pub struct TargettedBlock(pub Option<RaycastHitInfo>);
 
-#[derive(Resource, Default, Deref, DerefMut)]
-pub struct PreviousTargettedBlock(pub TargettedBlock);
-
 #[derive(Default, Reflect, GizmoConfigGroup)]
 struct BlockGizmos;
 
@@ -37,11 +34,8 @@ impl TargetedBlockPlugin {
         player: Single<&Transform, With<Player>>,
         world: Res<WorldRes>,
         mut target: ResMut<TargettedBlock>,
-        mut previous_target: ResMut<PreviousTargettedBlock>,
     ) {
-        let raycast = Self::raycast(player, world);
-        previous_target.0.0 = target.0;
-        target.0 = raycast;
+        target.0 = Self::raycast(player, world);
     }
 
     fn draw_targeted_block(
@@ -72,7 +66,6 @@ impl WorldRes {
 impl Plugin for TargetedBlockPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<TargettedBlock>()
-            .init_resource::<PreviousTargettedBlock>()
             .init_gizmo_group::<BlockGizmos>()
             .add_systems(Startup, Self::configure_gizmos)
             .add_systems(

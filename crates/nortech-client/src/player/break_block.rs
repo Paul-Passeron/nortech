@@ -5,9 +5,7 @@ use bevy::{
 use nortech_core::{BlockId, raycast::RaycastHitInfo};
 
 use crate::{
-    player::targetted_block::{
-        PreviousTargettedBlock, TargetedBlockPlugin, TargettedBlock,
-    },
+    player::targetted_block::{TargetedBlockPlugin, TargettedBlock},
     registry::BlockRegistryRes,
     world::WorldRes,
 };
@@ -31,9 +29,6 @@ impl BreakOverlay {
     const MATERIAL_COUNT: usize = 10;
 }
 
-#[derive(Debug, Default, Component, Deref, DerefMut)]
-pub struct PreviousBreakOverlay(f32);
-
 #[derive(Debug, Resource)]
 pub struct BreakOverlayMaterials {
     pub textures: [Handle<StandardMaterial>; BreakOverlay::MATERIAL_COUNT],
@@ -49,14 +44,10 @@ impl Breaking {
     }
 
     fn index(&self) -> usize {
-        index_of(self.progress)
+        let l = BreakOverlay::MATERIAL_COUNT as f32 - 1.0;
+        let value = (self.progress * l).round() as usize;
+        value.clamp(0, BreakOverlay::MATERIAL_COUNT - 1)
     }
-}
-
-fn index_of(progress: f32) -> usize {
-    let l = BreakOverlay::MATERIAL_COUNT as f32 - 1.0;
-    let value = (progress * l).round() as usize;
-    value.clamp(0, BreakOverlay::MATERIAL_COUNT - 1)
 }
 
 impl BreakOverlay {
@@ -68,7 +59,6 @@ impl BreakOverlay {
         commands.spawn((
             Transform::default(),
             BreakOverlay,
-            PreviousBreakOverlay::default(),
             Mesh3d(meshes.add(Cuboid::from_length(1.001))),
             MeshMaterial3d(mats.textures[0].clone()),
             // TODO: Once the feature is live, modify this and change the
@@ -111,13 +101,12 @@ impl BreakingState {
     fn update(
         mut state: ResMut<BreakingState>,
         target: Res<TargettedBlock>,
-        previous_target: Res<PreviousTargettedBlock>,
         time: Res<Time>,
         world: Res<WorldRes>,
         registry: Res<BlockRegistryRes>,
     ) {
         eprintln!("FUNCTION");
-        if previous_target.0.0 != target.0 {
+        if state.0.map(|b| b.target) != target.0 {
             state.0 = target.0.map(Breaking::new);
         }
         let Some(breaking) = state.0.as_mut() else {
@@ -150,11 +139,7 @@ impl BreakingState {
 impl BreakOverlay {
     fn update(
         mut overlay: Single<
-            (
-                &mut Transform,
-                &mut PreviousBreakOverlay,
-                &mut MeshMaterial3d<StandardMaterial>,
-            ),
+            (&mut Transform, &mut MeshMaterial3d<StandardMaterial>),
             With<BreakOverlay>,
         >,
         mats: Res<BreakOverlayMaterials>,
@@ -164,12 +149,10 @@ impl BreakOverlay {
         *overlay.0 = Transform::from_translation(
             breaking.target.block.as_vec3() + Vec3::splat(0.5),
         );
-        let previous = index_of(overlay.1.0);
-        let new = breaking.index();
-        if new != previous {
-            overlay.2.0 = mats.textures[new].clone();
+        let material = &mats.textures[breaking.index()];
+        if overlay.1.0 != *material {
+            overlay.1.0 = material.clone();
         }
-        overlay.1.0 = breaking.progress;
     }
 }
 
