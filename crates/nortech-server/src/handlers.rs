@@ -527,7 +527,8 @@ impl Server {
     ) {
         let player = self.player_of_client(client);
         let breaking = player.and_then(|p| self.player_state(p).breaking);
-        let broken = breaking.is_some_and(|b| self.can_break(&b))
+        let broken = breaking
+            .is_some_and(|b| self.can_break(&b, break_block.pos))
             && self.handle_break_block_impl(client, break_block);
         if broken
             && let Some(state) = player.and_then(|p| self.players.get_mut(&p))
