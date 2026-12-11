@@ -6,7 +6,8 @@ Automation game loosely inspired by GregTech and Factorio
 
 The game is a work-in-progress and still in very early stages !
 
-![In-game screenshot](readme_assets/in-game-multiplayer.png)
+![](readme_assets/iron.png)
+![In-game screenshot](readme_assets/wood.png)
 
 It has some features though:
 - Chunk meshing only faces not touching a solid block
