@@ -1,4 +1,4 @@
-use std::{assert_matches, collections::HashSet};
+use std::{assert_matches, collections::HashSet, time::Duration};
 
 use nortech_core::{
     BlockId, BlockPos,
@@ -10,7 +10,7 @@ use nortech_core::{
     protocol::{
         BlockChangedMsg, BreakBlockMsg, CloseMenuMsg, DropItemMsg,
         DroppedItemId, EditId, EditResultMsg, HelloMsg, InventoryClickMsg,
-        MoveId, PlaceBlockMsg, PlayerMoveMsg, UseBlockMsg,
+        MoveId, PlaceBlockMsg, PlayerMoveMsg, StartBreakingMsg, UseBlockMsg,
         transport::ConnectionError,
     },
     registry::blocks::BlockDef,
@@ -133,10 +133,24 @@ fn two_players() -> (Server, ClientId, ClientId, BlockPos) {
     (s, a, b, ground)
 }
 
+/// Starts breaking `pos` and pretends it was held for the block's hardness,
+/// as a client does before sending `BreakBlock`.
+fn hold_break(s: &mut Server, client: ClientId, pos: BlockPos) {
+    s.handle(client, StartBreakingMsg { pos }.into());
+    let hardness = s.hardness_at(pos).expect("block can be broken");
+    let player = s.player_of_client(client).unwrap();
+    s.player_state_mut(player)
+        .breaking
+        .as_mut()
+        .expect("breaking started")
+        .backdate(Duration::from_secs_f32(hardness));
+}
+
 #[test]
 fn accepted_edit_answers_sender_and_tells_others() {
     let (mut s, a, _, ground) = two_players();
     let id = EditId(7);
+    hold_break(&mut s, a, ground);
     s.handle(a, BreakBlockMsg { id, pos: ground }.into());
 
     assert_eq!(s.world.get_block_or_air(ground), BlockId::AIR);
@@ -299,6 +313,50 @@ fn inventory_click_on_invalid_slot_changes_nothing() {
     assert!(s.outbox.is_empty(), "{:?}", s.outbox);
 }
 
+#[test]
+fn break_without_start_is_rejected_but_answered() {
+    let (mut s, a, _, ground) = two_players();
+    let before = s.world.get_block_or_air(ground);
+    s.outbox.clear();
+    let id = EditId(3);
+    s.handle(a, BreakBlockMsg { id, pos: ground }.into());
+
+    assert_eq!(s.world.get_block_or_air(ground), before);
+    let answer = EditResultMsg { id, pos: ground, block: before };
+    assert!(s.outbox.iter().any(|(target, msg)| {
+        *target == Target::Client(a)
+            && matches!(msg, ServerMsg::EditResult(m) if *m == answer)
+    }));
+}
+
+#[test]
+fn break_held_longer_than_hardness_is_accepted() {
+    let (mut s, a, _, ground) = two_players();
+    hold_break(&mut s, a, ground);
+    let player = s.player_of_client(a).unwrap();
+    s.player_state_mut(player)
+        .breaking
+        .as_mut()
+        .unwrap()
+        .backdate(Duration::from_secs(5));
+    s.handle(a, BreakBlockMsg { id: EditId(4), pos: ground }.into());
+
+    assert_eq!(s.world.get_block_or_air(ground), BlockId::AIR);
+}
+
+#[test]
+fn break_of_another_block_than_started_is_rejected() {
+    let (mut s, a, _, ground) = two_players();
+    let other = BlockPos::new(ground.x(), ground.y() - 1, ground.z());
+    let before = s.world.get_block_or_air(other);
+    assert_ne!(before, BlockId::AIR);
+    hold_break(&mut s, a, ground);
+    s.handle(a, BreakBlockMsg { id: EditId(5), pos: other }.into());
+
+    assert_eq!(s.world.get_block_or_air(other), before);
+    assert_ne!(s.world.get_block_or_air(ground), BlockId::AIR);
+}
+
 /// `two_players`, with a furnace next to the spawn that `a` opened.
 fn furnace_open_by_a() -> (Server, ClientId, ClientId, BlockPos, MenuId) {
     let (mut s, a, b, ground) = two_players();
@@ -333,6 +391,7 @@ fn breaking_the_block_closes_its_menu() {
     let (mut s, a, b, furnace, menu) = furnace_open_by_a();
     s.outbox.clear();
 
+    hold_break(&mut s, b, furnace);
     s.handle(b, BreakBlockMsg { id: EditId(0), pos: furnace }.into());
 
     assert!(closed_for(&s, a, menu), "{:?}", s.outbox);
@@ -434,6 +493,7 @@ fn block_placed_by_a_world_command_is_sent_to_every_client() {
     s.outbox.clear();
 
     let id = EditId(1);
+    hold_break(&mut s, a, ground);
     s.handle(a, BreakBlockMsg { id, pos: ground }.into());
     // The rest of `tick`, minus `drain_outbox` so the messages stay visible.
     s.tick_entities();

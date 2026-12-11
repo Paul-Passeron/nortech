@@ -1,3 +1,5 @@
+#[cfg(test)]
+use std::time::Duration;
 use std::time::Instant;
 
 use nortech_core::{BlockId, BlockPos};
@@ -16,6 +18,14 @@ impl Breaking {
     }
 }
 
+#[cfg(test)]
+impl Breaking {
+    /// Pretends breaking started `ago` earlier than it did.
+    pub fn backdate(&mut self, ago: Duration) {
+        self.instant -= ago;
+    }
+}
+
 impl Server {
     fn hardness(&self, block: BlockId) -> Option<f32> {
         if block == BlockId::AIR {
@@ -28,7 +38,10 @@ impl Server {
         self.hardness(self.get_block(pos)?)
     }
 
-    pub fn can_break(&self, breaking: &Breaking) -> bool {
+    pub fn can_break(&self, breaking: &Breaking, pos: BlockPos) -> bool {
+        if breaking.pos != pos {
+            return false;
+        }
         // The block is the same, as its instant should have
         // been reset / removed with each block change
         let Some(hardness) = self.hardness_at(breaking.pos) else {
@@ -37,11 +50,7 @@ impl Server {
         let elapsed = breaking.instant.elapsed();
 
         const TOLERANCE: f32 = 0.1;
-        if (elapsed.as_secs_f32() - hardness).abs() > TOLERANCE {
-            return false;
-        }
-
-        true
+        elapsed.as_secs_f32() >= hardness - TOLERANCE
     }
 
     pub fn reset_breakings_at(&mut self, pos: BlockPos) {
