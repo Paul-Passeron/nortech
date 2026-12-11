@@ -329,6 +329,34 @@ fn break_without_start_is_rejected_but_answered() {
     }));
 }
 
+#[test]
+fn break_held_longer_than_hardness_is_accepted() {
+    let (mut s, a, _, ground) = two_players();
+    hold_break(&mut s, a, ground);
+    let player = s.player_of_client(a).unwrap();
+    s.player_state_mut(player)
+        .breaking
+        .as_mut()
+        .unwrap()
+        .backdate(Duration::from_secs(5));
+    s.handle(a, BreakBlockMsg { id: EditId(4), pos: ground }.into());
+
+    assert_eq!(s.world.get_block_or_air(ground), BlockId::AIR);
+}
+
+#[test]
+fn break_of_another_block_than_started_is_rejected() {
+    let (mut s, a, _, ground) = two_players();
+    let other = BlockPos::new(ground.x(), ground.y() - 1, ground.z());
+    let before = s.world.get_block_or_air(other);
+    assert_ne!(before, BlockId::AIR);
+    hold_break(&mut s, a, ground);
+    s.handle(a, BreakBlockMsg { id: EditId(5), pos: other }.into());
+
+    assert_eq!(s.world.get_block_or_air(other), before);
+    assert_ne!(s.world.get_block_or_air(ground), BlockId::AIR);
+}
+
 /// `two_players`, with a furnace next to the spawn that `a` opened.
 fn furnace_open_by_a() -> (Server, ClientId, ClientId, BlockPos, MenuId) {
     let (mut s, a, b, ground) = two_players();
