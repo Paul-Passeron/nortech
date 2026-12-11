@@ -89,7 +89,7 @@ messages! {
 
         #[derive(Copy, PartialEq, Eq)]
         StartBreaking(StartBreakingMsg) {
-            pos: BlockPos,
+            pub pos: BlockPos,
         },
 
         #[derive(Copy, PartialEq, Eq)]

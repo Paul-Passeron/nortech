@@ -2,12 +2,22 @@ use bevy::{
     image::{ImageLoaderSettings, ImageSampler},
     prelude::*,
 };
-use nortech_core::{BlockId, BlockPos};
+use nortech_core::{
+    BlockId, BlockPos,
+    protocol::{AbortBreakingMsg, ClientMsg, StartBreakingMsg},
+};
 
 use crate::{
-    player::targetted_block::{TargetedBlockPlugin, TargettedBlock},
+    logging::Logger,
+    menus::InMenu,
+    net::ClientConnectionRes,
+    player::{
+        place_blocks::send_break_block_msg,
+        targetted_block::{TargetedBlockPlugin, TargettedBlock},
+    },
     registry::BlockRegistryRes,
-    world::WorldRes,
+    sets::ClientSet,
+    world::{WorldRes, prediction::edits::PendingEdits},
 };
 
 pub struct BreakOverlayPlugin;
@@ -61,8 +71,6 @@ impl BreakOverlay {
             BreakOverlay,
             Mesh3d(meshes.add(Cuboid::from_length(1.001))),
             MeshMaterial3d(mats.textures[0].clone()),
-            // TODO: Once the feature is live, modify this and change the
-            // progress :)
             Visibility::Hidden,
         ));
     }
@@ -98,42 +106,105 @@ impl BreakOverlayMaterials {
 }
 
 impl BreakingState {
+    /// Breaks the targeted block while the left button is held: tells the
+    /// server when breaking starts or stops, and breaks the block once
+    /// progress is full.
+    #[allow(clippy::too_many_arguments)]
     fn update(
         mut state: ResMut<BreakingState>,
+        mbs: Res<ButtonInput<MouseButton>>,
         target: Res<TargettedBlock>,
         time: Res<Time>,
-        world: Res<WorldRes>,
+        mut connection: ResMut<ClientConnectionRes>,
+        world: ResMut<WorldRes>,
+        edits: ResMut<PendingEdits>,
+        logger: Res<Logger>,
         registry: Res<BlockRegistryRes>,
     ) {
-        let target = target.0.map(|t| t.block);
+        let target = if mbs.pressed(MouseButton::Left) {
+            target.0.map(|t| t.block)
+        } else {
+            None
+        };
         if state.0.map(|b| b.pos) != target {
+            if state.0.is_some() {
+                send(&mut connection, &logger, AbortBreakingMsg {});
+            }
             state.0 = target.map(Breaking::new);
+            if let Some(pos) = target {
+                send(&mut connection, &logger, StartBreakingMsg { pos });
+            }
         }
+
         let Some(breaking) = state.0.as_mut() else { return };
         let block = world.world.get_block_or_air(breaking.pos);
-        if block == BlockId::AIR {
+        let Some(hardness) =
+            registry.get_from_id(block).and_then(|def| def.hardness)
+        else {
             return;
-        }
-        let Some(def) = registry.get_from_id(block) else { return };
-        let Some(hardness) = def.hardness else { return };
-        if hardness <= 0.0 {
+        };
+        if block == BlockId::AIR || hardness <= 0.0 {
             return;
         }
         let progress = breaking.progress;
         breaking.set(progress + time.delta_secs() / hardness);
+        if breaking.progress < 1.0 {
+            return;
+        }
+
+        let pos = breaking.pos;
+        state.0 = None;
+        send_break_block_msg(
+            connection,
+            world,
+            edits,
+            logger,
+            pos,
+            BlockId::AIR,
+            None,
+        );
+    }
+
+    /// Opening a menu stops breaking.
+    fn abort(
+        mut state: ResMut<BreakingState>,
+        mut connection: ResMut<ClientConnectionRes>,
+        logger: Res<Logger>,
+    ) {
+        if state.0.take().is_some() {
+            send(&mut connection, &logger, AbortBreakingMsg {});
+        }
+    }
+}
+
+fn send(
+    connection: &mut ClientConnectionRes,
+    logger: &Logger,
+    msg: impl Into<ClientMsg> + std::fmt::Debug,
+) {
+    if let Err(err) = connection.send(msg, logger) {
+        logger.error(format!("Error sending breaking msg: {err:?}"));
     }
 }
 
 impl BreakOverlay {
     fn update(
         mut overlay: Single<
-            (&mut Transform, &mut MeshMaterial3d<StandardMaterial>),
+            (
+                &mut Transform,
+                &mut MeshMaterial3d<StandardMaterial>,
+                &mut Visibility,
+            ),
             With<BreakOverlay>,
         >,
         mats: Res<BreakOverlayMaterials>,
         state: Res<BreakingState>,
     ) {
-        let Some(breaking) = state.0 else { return };
+        let Some(breaking) = state.0 else {
+            *overlay.2 = Visibility::Hidden;
+            return;
+        };
+        *overlay.2 = Visibility::Visible;
         *overlay.0 = Transform::from_translation(
             breaking.pos.as_vec3() + Vec3::splat(0.5),
         );
@@ -153,9 +224,13 @@ impl Plugin for BreakOverlayPlugin {
         .init_resource::<BreakingState>()
         .add_systems(
             Update,
-            (BreakingState::update, BreakOverlay::update)
-                .chain()
-                .after(TargetedBlockPlugin::update_targeted_block),
-        );
+            (
+                BreakingState::update
+                    .in_set(ClientSet::GameplayInput)
+                    .after(TargetedBlockPlugin::update_targeted_block),
+                BreakOverlay::update.in_set(ClientSet::Render),
+            ),
+        )
+        .add_systems(OnEnter(InMenu), BreakingState::abort);
     }
 }

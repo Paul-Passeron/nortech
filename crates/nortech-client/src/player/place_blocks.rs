@@ -51,19 +51,8 @@ impl PlaceBreakBlocksPlugin {
         player: PlayerInteractionQuery,
     ) {
         let Some(info) = targeted_block.0 else { return };
-        // `slot` is `Some` for placements: the server places the block of
-        // that slot's item.
-        if mbs.just_pressed(MouseButton::Left) {
-            send_break_block_msg(
-                connection,
-                world,
-                edits,
-                logger,
-                info.block,
-                BlockId::AIR,
-                None,
-            );
-        } else if mbs.just_pressed(MouseButton::Right) {
+        // Breaking is handled over time by `BreakingState`.
+        if mbs.just_pressed(MouseButton::Right) {
             use_or_place_block(
                 kbs, connection, world, edits, logger, br, ir, player, info,
             );
@@ -145,7 +134,7 @@ fn use_block(
     }
 }
 
-fn send_break_block_msg(
+pub(super) fn send_break_block_msg(
     mut connection: ResMut<ClientConnectionRes>,
     mut world: ResMut<WorldRes>,
     mut edits: ResMut<PendingEdits>,
