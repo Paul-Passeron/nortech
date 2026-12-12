@@ -92,5 +92,33 @@
             " S ",
         ],
         result: ("iron_pickaxe", 1),
+    ),
+
+    Shaped(
+        name: "wood_shovel_shaped",
+        keys: {
+            "S": "stick",
+            "P": "plank",
+        },
+        pattern: [
+            " P ",
+            " S ",
+            " S ",
+        ],
+        result: ("wood_shovel", 1),
+    ),
+
+    Shaped(
+        name: "iron_shovel_shaped",
+        keys: {
+            "S": "stick",
+            "I": "iron_ingot",
+        },
+        pattern: [
+            " I ",
+            " S ",
+            " S ",
+        ],
+        result: ("iron_shovel", 1),
     )
 ]
