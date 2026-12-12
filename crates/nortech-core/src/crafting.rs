@@ -116,6 +116,7 @@ mod tests {
         blocks::BlockRegistry,
         items::{ItemDef, ItemRegistry},
         recipes::{shaped::ShapedRecipe, shapeless::ShapelessRecipe},
+        tool_kinds::ToolKindRegistry,
     };
 
     const WIDTH: usize = 2;
@@ -149,7 +150,12 @@ mod tests {
             recipes.insert(recipe).ok().unwrap();
         }
 
-        Registries { blocks: BlockRegistry::with_air(), items, recipes }
+        Registries {
+            blocks: BlockRegistry::with_air(),
+            items,
+            recipes,
+            tool_kinds: ToolKindRegistry::new(),
+        }
     }
 
     fn inventory_with(r: &Registries, items: &[(usize, &str)]) -> Inventory {

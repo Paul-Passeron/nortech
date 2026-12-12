@@ -40,6 +40,8 @@ impl ItemDef {
             texture: texture.into(),
             block: None,
             fuel: None,
+            tool_kind: None,
+            speed_multiplier: 1.0,
         }
     }
 

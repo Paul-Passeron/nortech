@@ -3,12 +3,17 @@ use std::{collections::HashMap, ops::Range};
 use super::*;
 use crate::{registry::get_linked_registries, world_gen::noise_gen::trees};
 
+fn registry_path(name: &str) -> String {
+    format!("{}/assets/registries/{}", env!("CARGO_MANIFEST_DIR"), name)
+}
+
 /// The registry the server actually uses.
 fn registry() -> BlockRegistry {
     get_linked_registries(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/assets/registries/blocks.ron"),
-        concat!(env!("CARGO_MANIFEST_DIR"), "/assets/registries/items.ron"),
-        concat!(env!("CARGO_MANIFEST_DIR"), "/assets/registries/recipes.ron"),
+        registry_path("blocks.ron"),
+        registry_path("items.ron"),
+        registry_path("recipes.ron"),
+        registry_path("tool_kinds.ron"),
     )
     .unwrap()
     .0

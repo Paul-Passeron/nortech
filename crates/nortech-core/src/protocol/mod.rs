@@ -96,6 +96,11 @@ messages! {
         AbortBreaking(AbortBreakingMsg) {},
 
         #[derive(Copy, PartialEq, Eq)]
+        SelectSlot(SelectSlotMsg) {
+            pub slot: usize,
+        },
+
+        #[derive(Copy, PartialEq, Eq)]
         BreakBlock(BreakBlockMsg) {
             pub id: EditId,
             pub pos: BlockPos,
