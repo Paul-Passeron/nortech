@@ -4,8 +4,8 @@ use bevy::{
 };
 use nortech_core::{
     BlockId, BlockPos,
+    items::ItemType,
     protocol::{AbortBreakingMsg, ClientMsg, StartBreakingMsg},
-    registry::tool_kinds::ToolKindId,
 };
 
 use crate::{
@@ -26,13 +26,11 @@ use crate::{
 pub struct BreakOverlayPlugin;
 
 /// The block currently being broken and how far along it is.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct Breaking {
     pub pos: BlockPos,
     progress: f32, // [0-1]
-    /// Tool kind in hand when breaking started. Changing it restarts
-    /// breaking, as the server does.
-    tool: Option<ToolKindId>,
+    held: Option<ItemType>,
 }
 
 #[derive(Debug, Default, Resource, Deref, DerefMut)]
@@ -51,8 +49,8 @@ pub struct BreakOverlayMaterials {
 }
 
 impl Breaking {
-    pub const fn new(pos: BlockPos, tool: Option<ToolKindId>) -> Self {
-        Self { pos, progress: 0.0, tool }
+    pub const fn new(pos: BlockPos, held: Option<ItemType>) -> Self {
+        Self { pos, progress: 0.0, held }
     }
 
     pub const fn set(&mut self, progress: f32) {
@@ -133,18 +131,41 @@ impl BreakingState {
         >,
     ) {
         let (inventory, inventory_state) = player.into_inner();
-        let tool =
-            inventory.tool_kind_in(inventory_state.selected_slot(), &items);
+        let slot = inventory_state.selected_slot();
+        let held = inventory.get(slot).map(|val| val.item.clone());
         let target = if mbs.pressed(MouseButton::Left) {
             target.0.map(|t| t.block)
         } else {
             None
         };
-        if state.0.map(|b| (b.pos, b.tool)) != target.map(|pos| (pos, tool)) {
+
+        // Ugliest code ever
+        let matches =
+            match (state.0.clone(), target.map(|pos| (pos, held.clone()))) {
+                (None, None) => true,
+                (None, Some(_)) | (Some(_), None) => false,
+                (Some(ba), Some(bb)) => match (ba.held, bb.1) {
+                    (None, None) => true,
+                    (None, Some(held)) | (Some(held), None) => {
+                        items.def(held.id).tool_kind.is_none()
+                    }
+                    (Some(ha), Some(hb)) => {
+                        let ta = items.def(ha.id).tool_kind;
+                        let tb = items.def(hb.id).tool_kind;
+                        match (ta, tb) {
+                            (None, None) => true,
+                            (None, Some(_)) | (Some(_), None) => false,
+                            (Some(_), Some(_)) => ha == hb,
+                        }
+                    }
+                },
+            };
+
+        if !matches {
             if state.0.is_some() {
                 send(&mut connection, &logger, AbortBreakingMsg {});
             }
-            state.0 = target.map(|pos| Breaking::new(pos, tool));
+            state.0 = target.map(|pos| Breaking::new(pos, held.clone()));
             if let Some(pos) = target {
                 send(&mut connection, &logger, StartBreakingMsg { pos });
             }
@@ -214,7 +235,7 @@ impl BreakOverlay {
         mats: Res<BreakOverlayMaterials>,
         state: Res<BreakingState>,
     ) {
-        let Some(breaking) = state.0 else {
+        let Some(breaking) = &state.0 else {
             *overlay.2 = Visibility::Hidden;
             return;
         };
