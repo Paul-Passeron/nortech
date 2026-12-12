@@ -14,8 +14,12 @@
     (name: "log", texture: "textures/blocks/log.png", block: "log", fuel: 400),
 
     (name: "stick", texture: "textures/items/stick.png", fuel: 100),
+
     (name: "wood_pickaxe", texture: "textures/items/wood_pickaxe.png", fuel: 300, tool_kind: "pickaxe", speed_multiplier: 2.0),
     (name: "iron_pickaxe", texture: "textures/items/pickaxe.png", tool_kind: "pickaxe", speed_multiplier: 4.0),
+
+    (name: "wood_shovel", texture: "textures/items/wood_shovel.png", fuel: 300, tool_kind: "shovel", speed_multiplier: 1.5),
+    (name: "iron_shovel", texture: "textures/items/iron_shovel.png", tool_kind: "shovel", speed_multiplier: 3.0),
 
     (name: "iron_ingot", texture: "textures/items/iron_ingot.png"),
     (name: "coal", texture: "textures/items/coal.png", fuel: 1600),
