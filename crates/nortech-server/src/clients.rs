@@ -45,6 +45,8 @@ pub struct PlayerState {
     pub inventory: Inventory,
     pub crafting_inventory: Inventory,
     pub held: Option<ItemStack>,
+    /// Hotbar slot whose item is in the player's hand.
+    pub selected_slot: usize,
 
     /// Dropped items this player's client was told about and still shows.
     /// Every message about one of them goes to the players that saw it.
@@ -117,6 +119,7 @@ impl Server {
             pitch: 0.0,
             inventory: default_player_inventory(&self.registries.items),
             held: None,
+            selected_slot: 0,
             seen_dropped_items: HashSet::new(),
             crafting_inventory: crafting_inventory(),
             breaking: None,

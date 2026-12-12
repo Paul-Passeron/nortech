@@ -4,6 +4,8 @@ use bevy::{
 };
 use nortech_core::{
     BlockId, BlockPos,
+    breaking::get_breaking_multiplier,
+    items::ItemType,
     protocol::{AbortBreakingMsg, ClientMsg, StartBreakingMsg},
 };
 
@@ -12,10 +14,12 @@ use crate::{
     menus::InMenu,
     net::ClientConnectionRes,
     player::{
+        Player,
+        inventory::{InventoryComponent, PlayerInventoryState},
         place_blocks::send_break_block_msg,
         targetted_block::{TargetedBlockPlugin, TargettedBlock},
     },
-    registry::BlockRegistryRes,
+    registry::{BlockRegistryRes, ItemRegistryRes},
     sets::ClientSet,
     world::{WorldRes, prediction::edits::PendingEdits},
 };
@@ -23,10 +27,12 @@ use crate::{
 pub struct BreakOverlayPlugin;
 
 /// The block currently being broken and how far along it is.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct Breaking {
     pub pos: BlockPos,
     progress: f32, // [0-1]
+    /// The held tool, or `None` for an empty hand or a non-tool item.
+    tool: Option<ItemType>,
 }
 
 #[derive(Debug, Default, Resource, Deref, DerefMut)]
@@ -45,8 +51,8 @@ pub struct BreakOverlayMaterials {
 }
 
 impl Breaking {
-    pub const fn new(pos: BlockPos) -> Self {
-        Self { pos, progress: 0.0 }
+    pub const fn new(pos: BlockPos, tool: Option<ItemType>) -> Self {
+        Self { pos, progress: 0.0, tool }
     }
 
     pub const fn set(&mut self, progress: f32) {
@@ -108,7 +114,7 @@ impl BreakOverlayMaterials {
 impl BreakingState {
     /// Breaks the targeted block while the left button is held: tells the
     /// server when breaking starts or stops, and breaks the block once
-    /// progress is full.
+    /// progress is full. Changing the tool kind in hand restarts breaking.
     #[allow(clippy::too_many_arguments)]
     fn update(
         mut state: ResMut<BreakingState>,
@@ -120,17 +126,31 @@ impl BreakingState {
         edits: ResMut<PendingEdits>,
         logger: Res<Logger>,
         registry: Res<BlockRegistryRes>,
+        items: Res<ItemRegistryRes>,
+        player: Single<
+            (&InventoryComponent, &PlayerInventoryState),
+            With<Player>,
+        >,
     ) {
+        let (inventory, inventory_state) = player.into_inner();
+        let slot = inventory_state.selected_slot();
+        let held = inventory.get(slot).map(|val| val.item.clone());
+        let held_id = held.as_ref().map(|h| h.id);
         let target = if mbs.pressed(MouseButton::Left) {
             target.0.map(|t| t.block)
         } else {
             None
         };
-        if state.0.map(|b| b.pos) != target {
+
+        let tool = held.filter(|h| items.def(h.id).tool_kind.is_some());
+        let current = state.0.as_ref().map(|b| (b.pos, b.tool.as_ref()));
+        let wanted = target.map(|pos| (pos, tool.as_ref()));
+
+        if current != wanted {
             if state.0.is_some() {
                 send(&mut connection, &logger, AbortBreakingMsg {});
             }
-            state.0 = target.map(Breaking::new);
+            state.0 = target.map(|pos| Breaking::new(pos, tool.clone()));
             if let Some(pos) = target {
                 send(&mut connection, &logger, StartBreakingMsg { pos });
             }
@@ -146,8 +166,11 @@ impl BreakingState {
         if block == BlockId::AIR || hardness <= 0.0 {
             return;
         }
+        let speed_multiplier =
+            get_breaking_multiplier(block, held_id, &items, &registry);
         let progress = breaking.progress;
-        breaking.set(progress + time.delta_secs() / hardness);
+        breaking
+            .set(progress + time.delta_secs() / hardness * speed_multiplier);
         if breaking.progress < 1.0 {
             return;
         }
@@ -200,7 +223,7 @@ impl BreakOverlay {
         mats: Res<BreakOverlayMaterials>,
         state: Res<BreakingState>,
     ) {
-        let Some(breaking) = state.0 else {
+        let Some(breaking) = &state.0 else {
             *overlay.2 = Visibility::Hidden;
             return;
         };

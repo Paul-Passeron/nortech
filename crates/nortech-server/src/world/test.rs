@@ -8,6 +8,7 @@ use nortech_core::{
         entities::{BlockEntityTypeId, BlockEntityTypeRegistry},
         items::ItemRegistry,
         recipes::RecipeRegistry,
+        tool_kinds::ToolKindRegistry,
     },
 };
 
@@ -23,6 +24,7 @@ fn block(name: &str, entity: Option<BlockEntityTypeId>) -> BlockDef {
         item: None,
         entity,
         hardness: Some(1.0),
+        tool: None,
     }
 }
 
@@ -44,6 +46,7 @@ fn registries() -> (Registries, BlockEntityTypeRegistry, BlockId, BlockId) {
         blocks: block_registry,
         items: ItemRegistry::new(),
         recipes: RecipeRegistry::new(),
+        tool_kinds: ToolKindRegistry::new(),
     };
     (registries, block_entity_registry, stone, greeter)
 }

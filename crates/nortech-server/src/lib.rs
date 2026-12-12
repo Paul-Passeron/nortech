@@ -111,6 +111,10 @@ impl Server {
                 env!("CARGO_MANIFEST_DIR"),
                 "/assets/registries/recipes.ron"
             )),
+            PathBuf::from(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/assets/registries/tool_kinds.ron"
+            )),
         )
         .unwrap();
 
@@ -188,6 +192,7 @@ impl Server {
         self.tick_entities();
         self.tick_dropped_items();
         self.drain_world_commands();
+        self.reset_breakings_on_tool_change();
         self.drain_outbox();
     }
 }

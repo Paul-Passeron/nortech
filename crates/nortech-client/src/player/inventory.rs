@@ -4,7 +4,7 @@ use bevy::{
 use nortech_core::{
     inventory::{ExtractResponse, Inventory},
     player::{HOTBAR_COUNT, INVENTORY_CAPACITY},
-    protocol::{DropItemMsg, ToggleInventoryMsg},
+    protocol::{DropItemMsg, SelectSlotMsg, ToggleInventoryMsg},
 };
 
 use crate::{
@@ -73,6 +73,8 @@ impl PlayerInventoryPlugin {
         keys: Res<ButtonInput<KeyCode>>,
         scroll: Res<AccumulatedMouseScroll>,
         mut state: Single<&mut PlayerInventoryState, With<Player>>,
+        mut connection: ResMut<ClientConnectionRes>,
+        logger: Res<Logger>,
     ) {
         let count = HOTBAR_COUNT as usize;
         if count == 0 {
@@ -100,6 +102,11 @@ impl PlayerInventoryPlugin {
         // Only write when it changes so `Changed` filters stay meaningful.
         if selected != state.selected_slot {
             state.selected_slot = selected;
+            // The server needs the hand to validate breaking.
+            let msg = SelectSlotMsg { slot: selected };
+            if let Err(err) = connection.send(msg, &logger) {
+                logger.error(format!("Error sending select slot msg: {err:?}"));
+            }
         }
     }
 

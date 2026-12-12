@@ -4,6 +4,7 @@ use super::*;
 use crate::{
     BlockPos, World,
     registry::{
+        Registry,
         blocks::BlockRegistry,
         items::{ItemDef, ItemId, ItemRegistry},
         recipes::RecipeRegistry,
@@ -58,7 +59,12 @@ fn registries() -> Registries {
         recipes.insert(Recipe::Smelting(recipe)).ok().unwrap();
     }
 
-    Registries { blocks: BlockRegistry::with_air(), items, recipes }
+    Registries {
+        blocks: BlockRegistry::with_air(),
+        items,
+        recipes,
+        tool_kinds: Registry::new(),
+    }
 }
 
 fn stack(registries: &Registries, name: &str, count: u32) -> ItemStack {

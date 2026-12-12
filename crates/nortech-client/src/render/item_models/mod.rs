@@ -61,7 +61,6 @@ impl ItemModelsPlugin {
             let mesh = meshes.add(extruded_mesh(image));
             let material = materials.add(StandardMaterial {
                 base_color_texture: Some(texture),
-                alpha_mode: AlphaMode::Mask(Self::ALPHA_CUTOFF),
                 perceptual_roughness: 1.0,
                 ..default()
             });
@@ -124,37 +123,32 @@ pub fn extruded_mesh(image: &Image) -> Mesh {
     let (w, h) = (image.width(), image.height());
     let pixel = Vec2::new(1.0 / w as f32, 1.0 / h as f32);
     let half_depth = pixel.x / 2.0 * DEPTH;
+    let gx = |i: i64| (i as f32).mul_add(pixel.x, -0.5);
+    let gy = |i: i64| (i as f32).mul_add(-pixel.y, 0.5);
     let mut mesh = MeshBuilder::default();
-
-    let square = [
-        Vec2::new(-0.5, -0.5),
-        Vec2::new(0.5, -0.5),
-        Vec2::new(0.5, 0.5),
-        Vec2::new(-0.5, 0.5),
-    ];
-    let square_uvs = square.map(|p| Vec2::new(p.x + 0.5, 0.5 - p.y));
-    for z in [half_depth, -half_depth] {
-        mesh.quad(
-            square.map(|p| p.extend(z)),
-            Vec3::Z * z.signum(),
-            square_uvs,
-        );
-    }
 
     for py in 0..i64::from(h) {
         for px in 0..i64::from(w) {
             if !opaque(image, px, py) {
                 continue;
             }
-            let left = (px as f32).mul_add(pixel.x, -0.5);
-            let right = left + pixel.x;
-            let top = (py as f32).mul_add(-pixel.y, 0.5);
-            let bottom = top - pixel.y;
+            let (left, right) = (gx(px), gx(px + 1));
+            let (top, bottom) = (gy(py), gy(py + 1));
             let uv = Vec2::new(
                 (px as f32 + 0.5) * pixel.x,
                 (py as f32 + 0.5) * pixel.y,
             );
-            // (neighbour offset, outward normal, edge endpoints in XY)
+
+            for z in [half_depth, -half_depth] {
+                let corners = [
+                    Vec3::new(left, bottom, z),
+                    Vec3::new(right, bottom, z),
+                    Vec3::new(right, top, z),
+                    Vec3::new(left, top, z),
+                ];
+                mesh.quad(corners, Vec3::Z * z.signum(), [uv; 4]);
+            }
+
             let sides = [
                 ((-1, 0), Vec3::NEG_X, [(left, bottom), (left, top)]),
                 ((1, 0), Vec3::X, [(right, bottom), (right, top)]),

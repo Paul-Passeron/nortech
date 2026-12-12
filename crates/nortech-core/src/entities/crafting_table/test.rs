@@ -5,6 +5,7 @@ use crate::{
     BlockPos, World,
     items::{ItemMetadata, ItemType},
     registry::{
+        Registry,
         blocks::BlockRegistry,
         items::{ItemDef, ItemId, ItemRegistry},
         recipes::{Recipe, shaped::ShapedRecipe, shapeless::ShapelessRecipe},
@@ -48,7 +49,12 @@ fn registries() -> Registries {
         recipes.insert(recipe).ok().unwrap();
     }
 
-    Registries { blocks: BlockRegistry::with_air(), items, recipes }
+    Registries {
+        blocks: BlockRegistry::with_air(),
+        items,
+        recipes,
+        tool_kinds: Registry::new(),
+    }
 }
 
 fn id(r: &Registries, name: &str) -> ItemId {
