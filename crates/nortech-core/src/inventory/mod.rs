@@ -5,7 +5,10 @@ use serde::{Deserialize, Serialize};
 use crate::{
     items::{ItemStack, ItemType},
     menu::ClickButton,
-    registry::items::{ItemDef, ItemId, ItemRegistry},
+    registry::{
+        items::{ItemDef, ItemId, ItemRegistry},
+        tool_kinds::ToolKindId,
+    },
 };
 
 #[cfg(test)]
@@ -82,6 +85,16 @@ impl ItemRegistry {
 
     pub fn default_stack_size(&self, item: ItemId) -> NonZeroU32 {
         self.def(item).default_stack_size
+    }
+}
+
+impl Inventory {
+    pub fn tool_kind_in(
+        &self,
+        slot: usize,
+        items: &ItemRegistry,
+    ) -> Option<ToolKindId> {
+        items.get_from_id(self.get(slot)?.id())?.tool_kind
     }
 }
 
