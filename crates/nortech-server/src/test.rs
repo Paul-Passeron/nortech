@@ -396,7 +396,7 @@ fn switching_between_non_tools_keeps_breaking() {
 }
 
 #[test]
-fn switching_between_tools_of_the_same_kind_keeps_breaking() {
+fn switching_between_tools_of_the_same_kind_drops_breaking() {
     let (mut s, a, _, ground) = two_players();
     give(&mut s, a, 0, "wood_pickaxe", 1);
     give(&mut s, a, 1, "iron_pickaxe", 1);
@@ -404,7 +404,7 @@ fn switching_between_tools_of_the_same_kind_keeps_breaking() {
     s.handle(a, SelectSlotMsg { slot: 1 }.into());
     s.handle(a, BreakBlockMsg { id: EditId(9), pos: ground }.into());
 
-    assert!(is_broken(&s, ground));
+    assert!(!is_broken(&s, ground));
 }
 
 #[test]
