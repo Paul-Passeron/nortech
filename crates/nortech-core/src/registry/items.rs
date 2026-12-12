@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     BlockId,
-    registry::{Registry, RegistryId, RegistryObject},
+    registry::{Registry, RegistryId, RegistryObject, tool_kinds::ToolKindId},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -35,6 +35,9 @@ pub struct RawItemDef {
 
     #[serde(default)]
     pub fuel: Option<NonZeroU32>,
+
+    #[serde(default)]
+    pub tool_kind: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -44,6 +47,7 @@ pub struct ItemDef {
     pub block: Option<BlockId>,
     pub texture: String,
     pub fuel: Option<NonZeroU32>,
+    pub tool_kind: Option<ToolKindId>,
 }
 
 impl RegistryId for ItemId {

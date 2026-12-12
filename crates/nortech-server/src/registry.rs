@@ -113,13 +113,15 @@ pub fn get_linked_registries(
     // registry API.
     for (_, item) in raw_items.iter() {
         let block = lookup_registry(&block_reg, item.block.as_deref())?;
-
+        let tool_kind =
+            lookup_registry(&tool_kind_reg, item.tool_kind.as_deref())?;
         let item_def = ItemDef {
             name: item.name.clone(),
             default_stack_size: item.default_stack_size,
             block,
             texture: item.texture.clone(),
             fuel: item.fuel,
+            tool_kind,
         };
 
         item_reg
