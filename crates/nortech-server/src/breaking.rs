@@ -71,7 +71,7 @@ impl Server {
             &self.registries.items,
             &self.registries.blocks,
         );
-        elapsed.as_secs_f32() * multiplier >= hardness - TOLERANCE
+        elapsed.as_secs_f32() >= hardness / multiplier - TOLERANCE
     }
 
     pub fn reset_breakings_at(&mut self, pos: BlockPos) {
