@@ -5,13 +5,14 @@ use nortech_core::{
     inventory::{ExtractResponse, Inventory},
     items::{ItemStack, dropped::DroppedItem},
     menu::{ClickButton, SlotRef},
-    player::{PlayerId, player_aabb_from_eye_position},
+    player::{HOTBAR_COUNT, PlayerId, player_aabb_from_eye_position},
     protocol::{
         AbortBreakingMsg, BreakBlockMsg, ClientMsg, CloseMenuMsg, DropItemMsg,
         HeldSyncMsg, HelloMsg, InventoryClickMsg, InventorySyncMsg,
         MenuClickMsg, OpenMenuMsg, PlaceBlockMsg, PlayerConnectedMsg,
-        PlayerMoveMsg, PlayerMovedMsg, StartBreakingMsg, ToggleInventoryMsg,
-        UseBlockMsg, WelcomeMsg, transport::ConnectionError,
+        PlayerMoveMsg, PlayerMovedMsg, SelectSlotMsg, StartBreakingMsg,
+        ToggleInventoryMsg, UseBlockMsg, WelcomeMsg,
+        transport::ConnectionError,
     },
     registry::Registries,
 };
@@ -396,6 +397,9 @@ impl Server {
             ClientMsg::AbortBreaking(abort_breaking) => {
                 self.handle_abort_breaking(client, abort_breaking);
             }
+            ClientMsg::SelectSlot(select_slot) => {
+                self.handle_select_slot(client, select_slot);
+            }
         }
     }
 
@@ -526,7 +530,12 @@ impl Server {
         break_block: BreakBlockMsg,
     ) {
         let player = self.player_of_client(client);
-        let breaking = player.and_then(|p| self.player_state(p).breaking);
+        if let Some(player) = player {
+            // The hand may have changed since the last tick.
+            self.reset_breaking_on_tool_change(player);
+        }
+        let breaking =
+            player.and_then(|p| self.player_state(p).breaking.clone());
         let broken = breaking
             .is_some_and(|b| self.can_break(&b, break_block.pos))
             && self.handle_break_block_impl(client, break_block);
@@ -552,8 +561,13 @@ impl Server {
         if self.hardness_at(start_breaking.pos).is_none() {
             return;
         }
+        let item = self.held_item(player).cloned();
         let Some(state) = self.players.get_mut(&player) else { return };
-        state.breaking = Some(Breaking::new(start_breaking.pos));
+        state.breaking = Some(Breaking::new(
+            start_breaking.pos,
+            item,
+            &self.registries.items,
+        ));
     }
 
     fn handle_abort_breaking(
@@ -564,5 +578,15 @@ impl Server {
         let Some(player) = self.player_of_client(client) else { return };
         let Some(state) = self.players.get_mut(&player) else { return };
         state.breaking = None;
+    }
+
+    fn handle_select_slot(&mut self, client: ClientId, select: SelectSlotMsg) {
+        let Some(player) = self.player_of_client(client) else { return };
+        if select.slot >= HOTBAR_COUNT as usize {
+            return;
+        }
+        let Some(state) = self.players.get_mut(&player) else { return };
+        state.selected_slot = select.slot;
+        self.reset_breaking_on_tool_change(player);
     }
 }

@@ -6,12 +6,12 @@ use nortech_core::{
     inventory::Inventory,
     items::{ItemMetadata, ItemStack, ItemType},
     menu::ClickButton,
-    player::INVENTORY_CAPACITY,
+    player::{HOTBAR_COUNT, INVENTORY_CAPACITY},
     protocol::{
         BlockChangedMsg, BreakBlockMsg, CloseMenuMsg, DropItemMsg,
         DroppedItemId, EditId, EditResultMsg, HelloMsg, InventoryClickMsg,
-        MoveId, PlaceBlockMsg, PlayerMoveMsg, StartBreakingMsg, UseBlockMsg,
-        transport::ConnectionError,
+        MoveId, PlaceBlockMsg, PlayerMoveMsg, SelectSlotMsg, StartBreakingMsg,
+        UseBlockMsg, transport::ConnectionError,
     },
     registry::blocks::BlockDef,
 };
@@ -355,6 +355,78 @@ fn break_of_another_block_than_started_is_rejected() {
 
     assert_eq!(s.world.get_block_or_air(other), before);
     assert_ne!(s.world.get_block_or_air(ground), BlockId::AIR);
+}
+
+fn is_broken(s: &Server, ground: BlockPos) -> bool {
+    s.world.get_block_or_air(ground) == BlockId::AIR
+}
+
+#[test]
+fn switching_from_hand_to_tool_resets_breaking() {
+    let (mut s, a, _, ground) = two_players();
+    give(&mut s, a, 1, "wood_pickaxe", 1);
+    hold_break(&mut s, a, ground);
+    s.handle(a, SelectSlotMsg { slot: 1 }.into());
+    s.handle(a, BreakBlockMsg { id: EditId(6), pos: ground }.into());
+
+    assert!(!is_broken(&s, ground));
+}
+
+#[test]
+fn switching_from_tool_to_plain_item_resets_breaking() {
+    let (mut s, a, _, ground) = two_players();
+    give(&mut s, a, 0, "wood_pickaxe", 1);
+    give(&mut s, a, 1, "dirt", 1);
+    hold_break(&mut s, a, ground);
+    s.handle(a, SelectSlotMsg { slot: 1 }.into());
+    s.handle(a, BreakBlockMsg { id: EditId(7), pos: ground }.into());
+
+    assert!(!is_broken(&s, ground));
+}
+
+#[test]
+fn switching_between_non_tools_keeps_breaking() {
+    let (mut s, a, _, ground) = two_players();
+    give(&mut s, a, 1, "dirt", 1);
+    hold_break(&mut s, a, ground);
+    s.handle(a, SelectSlotMsg { slot: 1 }.into());
+    s.handle(a, BreakBlockMsg { id: EditId(8), pos: ground }.into());
+
+    assert!(is_broken(&s, ground));
+}
+
+#[test]
+fn switching_between_tools_of_the_same_kind_keeps_breaking() {
+    let (mut s, a, _, ground) = two_players();
+    give(&mut s, a, 0, "wood_pickaxe", 1);
+    give(&mut s, a, 1, "iron_pickaxe", 1);
+    hold_break(&mut s, a, ground);
+    s.handle(a, SelectSlotMsg { slot: 1 }.into());
+    s.handle(a, BreakBlockMsg { id: EditId(9), pos: ground }.into());
+
+    assert!(is_broken(&s, ground));
+}
+
+#[test]
+fn dropping_the_held_tool_resets_breaking() {
+    let (mut s, a, _, ground) = two_players();
+    give(&mut s, a, 0, "wood_pickaxe", 1);
+    hold_break(&mut s, a, ground);
+    let amount = 1.try_into().unwrap();
+    s.handle(a, DropItemMsg { slot: 0, amount }.into());
+    s.tick();
+    s.handle(a, BreakBlockMsg { id: EditId(10), pos: ground }.into());
+
+    assert!(!is_broken(&s, ground));
+}
+
+#[test]
+fn selecting_a_slot_outside_the_hotbar_is_ignored() {
+    let (mut s, a, _, _) = two_players();
+    s.handle(a, SelectSlotMsg { slot: HOTBAR_COUNT as usize }.into());
+
+    let player = s.player_of_client(a).unwrap();
+    assert_eq!(s.player_state(player).selected_slot, 0);
 }
 
 /// `two_players`, with a furnace next to the spawn that `a` opened.

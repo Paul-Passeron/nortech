@@ -5,6 +5,7 @@ use bevy::{
 use nortech_core::{
     BlockId, BlockPos,
     protocol::{AbortBreakingMsg, ClientMsg, StartBreakingMsg},
+    registry::tool_kinds::ToolKindId,
 };
 
 use crate::{
@@ -12,10 +13,12 @@ use crate::{
     menus::InMenu,
     net::ClientConnectionRes,
     player::{
+        Player,
+        inventory::{InventoryComponent, PlayerInventoryState},
         place_blocks::send_break_block_msg,
         targetted_block::{TargetedBlockPlugin, TargettedBlock},
     },
-    registry::BlockRegistryRes,
+    registry::{BlockRegistryRes, ItemRegistryRes},
     sets::ClientSet,
     world::{WorldRes, prediction::edits::PendingEdits},
 };
@@ -27,6 +30,9 @@ pub struct BreakOverlayPlugin;
 pub struct Breaking {
     pub pos: BlockPos,
     progress: f32, // [0-1]
+    /// Tool kind in hand when breaking started. Changing it restarts
+    /// breaking, as the server does.
+    tool: Option<ToolKindId>,
 }
 
 #[derive(Debug, Default, Resource, Deref, DerefMut)]
@@ -45,8 +51,8 @@ pub struct BreakOverlayMaterials {
 }
 
 impl Breaking {
-    pub const fn new(pos: BlockPos) -> Self {
-        Self { pos, progress: 0.0 }
+    pub const fn new(pos: BlockPos, tool: Option<ToolKindId>) -> Self {
+        Self { pos, progress: 0.0, tool }
     }
 
     pub const fn set(&mut self, progress: f32) {
@@ -108,7 +114,7 @@ impl BreakOverlayMaterials {
 impl BreakingState {
     /// Breaks the targeted block while the left button is held: tells the
     /// server when breaking starts or stops, and breaks the block once
-    /// progress is full.
+    /// progress is full. Changing the tool kind in hand restarts breaking.
     #[allow(clippy::too_many_arguments)]
     fn update(
         mut state: ResMut<BreakingState>,
@@ -120,17 +126,25 @@ impl BreakingState {
         edits: ResMut<PendingEdits>,
         logger: Res<Logger>,
         registry: Res<BlockRegistryRes>,
+        items: Res<ItemRegistryRes>,
+        player: Single<
+            (&InventoryComponent, &PlayerInventoryState),
+            With<Player>,
+        >,
     ) {
+        let (inventory, inventory_state) = player.into_inner();
+        let tool =
+            inventory.tool_kind_in(inventory_state.selected_slot(), &items);
         let target = if mbs.pressed(MouseButton::Left) {
             target.0.map(|t| t.block)
         } else {
             None
         };
-        if state.0.map(|b| b.pos) != target {
+        if state.0.map(|b| (b.pos, b.tool)) != target.map(|pos| (pos, tool)) {
             if state.0.is_some() {
                 send(&mut connection, &logger, AbortBreakingMsg {});
             }
-            state.0 = target.map(Breaking::new);
+            state.0 = target.map(|pos| Breaking::new(pos, tool));
             if let Some(pos) = target {
                 send(&mut connection, &logger, StartBreakingMsg { pos });
             }
