@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::registry::{
     blocks::BlockRegistry, items::ItemRegistry, recipes::RecipeRegistry,
+    tool_kinds::ToolKindRegistry,
 };
 
 pub mod blocks;
@@ -141,4 +142,5 @@ pub struct Registries {
     pub blocks: BlockRegistry,
     pub items: ItemRegistry,
     pub recipes: RecipeRegistry,
+    pub tool_kinds: ToolKindRegistry,
 }
