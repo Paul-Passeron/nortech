@@ -4,6 +4,7 @@ use bevy::{
 };
 use nortech_core::{
     BlockId, BlockPos,
+    breaking::get_breaking_multiplier,
     items::ItemType,
     protocol::{AbortBreakingMsg, ClientMsg, StartBreakingMsg},
 };
@@ -134,6 +135,7 @@ impl BreakingState {
         let (inventory, inventory_state) = player.into_inner();
         let slot = inventory_state.selected_slot();
         let held = inventory.get(slot).map(|val| val.item.clone());
+        let held_id = held.as_ref().map(|h| h.id);
         let target = if mbs.pressed(MouseButton::Left) {
             target.0.map(|t| t.block)
         } else {
@@ -164,8 +166,11 @@ impl BreakingState {
         if block == BlockId::AIR || hardness <= 0.0 {
             return;
         }
+        let speed_multiplier =
+            get_breaking_multiplier(block, held_id, &items, &registry);
         let progress = breaking.progress;
-        breaking.set(progress + time.delta_secs() / hardness);
+        breaking
+            .set(progress + time.delta_secs() / hardness * speed_multiplier);
         if breaking.progress < 1.0 {
             return;
         }

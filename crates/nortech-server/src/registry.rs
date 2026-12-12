@@ -92,6 +92,7 @@ pub fn get_linked_registries(
     for block in &blocks {
         let item = lookup_registry(&raw_items, block.item.as_deref())?;
         let entity = lookup_registry(&entities, block.entity.as_deref())?;
+        let tool = lookup_registry(&tool_kind_reg, block.tool.as_deref())?;
 
         let block_def = BlockDef {
             name: block.name.clone(),
@@ -101,6 +102,7 @@ pub fn get_linked_registries(
             entity,
             seethrough: block.seethrough,
             hardness: block.hardness,
+            tool,
         };
 
         block_reg
@@ -122,6 +124,7 @@ pub fn get_linked_registries(
             texture: item.texture.clone(),
             fuel: item.fuel,
             tool_kind,
+            speed_multiplier: item.speed_multiplier.max(1e-6),
         };
 
         item_reg

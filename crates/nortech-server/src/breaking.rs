@@ -4,6 +4,7 @@ use std::time::Instant;
 
 use nortech_core::{
     BlockId, BlockPos,
+    breaking::get_breaking_multiplier,
     items::ItemType,
     player::PlayerId,
     registry::{items::ItemRegistry, tool_kinds::ToolKindId},
@@ -64,7 +65,13 @@ impl Server {
         let elapsed = breaking.instant.elapsed();
 
         const TOLERANCE: f32 = 0.1;
-        elapsed.as_secs_f32() >= hardness - TOLERANCE
+        let multiplier = get_breaking_multiplier(
+            self.get_block_or_air(pos),
+            breaking.item.as_ref().map(|h| h.id),
+            &self.registries.items,
+            &self.registries.blocks,
+        );
+        elapsed.as_secs_f32() * multiplier >= hardness - TOLERANCE
     }
 
     pub fn reset_breakings_at(&mut self, pos: BlockPos) {

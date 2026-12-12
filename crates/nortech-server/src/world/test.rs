@@ -24,6 +24,7 @@ fn block(name: &str, entity: Option<BlockEntityTypeId>) -> BlockDef {
         item: None,
         entity,
         hardness: Some(1.0),
+        tool: None,
     }
 }
 

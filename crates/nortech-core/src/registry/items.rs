@@ -18,7 +18,11 @@ const fn get_default_stack_size() -> NonZeroU32 {
     DEFAULT_DEFAULT_STACK_SIZE
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+const fn get_default_speed_multiplier() -> f32 {
+    1.0
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RawItemDef {
     pub name: String,
 
@@ -38,9 +42,12 @@ pub struct RawItemDef {
 
     #[serde(default)]
     pub tool_kind: Option<String>,
+
+    #[serde(default = "get_default_speed_multiplier")]
+    pub speed_multiplier: f32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ItemDef {
     pub name: String,
     pub default_stack_size: NonZeroU32,
@@ -48,6 +55,7 @@ pub struct ItemDef {
     pub texture: String,
     pub fuel: Option<NonZeroU32>,
     pub tool_kind: Option<ToolKindId>,
+    pub speed_multiplier: f32,
 }
 
 impl RegistryId for ItemId {
