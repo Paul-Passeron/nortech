@@ -30,7 +30,8 @@ pub struct BreakOverlayPlugin;
 pub struct Breaking {
     pub pos: BlockPos,
     progress: f32, // [0-1]
-    held: Option<ItemType>,
+    /// The held tool, or `None` for an empty hand or a non-tool item.
+    tool: Option<ItemType>,
 }
 
 #[derive(Debug, Default, Resource, Deref, DerefMut)]
@@ -49,8 +50,8 @@ pub struct BreakOverlayMaterials {
 }
 
 impl Breaking {
-    pub const fn new(pos: BlockPos, held: Option<ItemType>) -> Self {
-        Self { pos, progress: 0.0, held }
+    pub const fn new(pos: BlockPos, tool: Option<ItemType>) -> Self {
+        Self { pos, progress: 0.0, tool }
     }
 
     pub const fn set(&mut self, progress: f32) {
@@ -139,33 +140,15 @@ impl BreakingState {
             None
         };
 
-        // Ugliest code ever
-        let matches =
-            match (state.0.clone(), target.map(|pos| (pos, held.clone()))) {
-                (None, None) => true,
-                (None, Some(_)) | (Some(_), None) => false,
-                (Some(ba), Some(bb)) => match (ba.held, bb.1) {
-                    (None, None) => true,
-                    (None, Some(held)) | (Some(held), None) => {
-                        items.def(held.id).tool_kind.is_none()
-                    }
-                    (Some(ha), Some(hb)) => {
-                        let ta = items.def(ha.id).tool_kind;
-                        let tb = items.def(hb.id).tool_kind;
-                        match (ta, tb) {
-                            (None, None) => true,
-                            (None, Some(_)) | (Some(_), None) => false,
-                            (Some(_), Some(_)) => ha == hb,
-                        }
-                    }
-                },
-            };
+        let tool = held.filter(|h| items.def(h.id).tool_kind.is_some());
+        let current = state.0.as_ref().map(|b| (b.pos, b.tool.as_ref()));
+        let wanted = target.map(|pos| (pos, tool.as_ref()));
 
-        if !matches {
+        if current != wanted {
             if state.0.is_some() {
                 send(&mut connection, &logger, AbortBreakingMsg {});
             }
-            state.0 = target.map(|pos| Breaking::new(pos, held.clone()));
+            state.0 = target.map(|pos| Breaking::new(pos, tool.clone()));
             if let Some(pos) = target {
                 send(&mut connection, &logger, StartBreakingMsg { pos });
             }
