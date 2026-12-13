@@ -1,19 +1,26 @@
 use std::{net::TcpListener, sync::mpsc, thread};
 
+use clap::Parser;
 use nortech_core::protocol::{
     ClientMsg, ServerMsg, network::NetworkConnection, transport::Connection,
 };
 use nortech_server::{Server, run_server, world_gen::noise_gen::NoiseGen};
 
+#[derive(Parser, Debug)]
+#[command(version, about, long_about = None)]
+pub struct CliArgs {
+    #[arg(short, long)]
+    pub seed: u32,
+
+    #[arg(short, long, default_value_t = "127.0.0.1:0".into())]
+    pub address: String,
+}
+
 fn main() {
-    let seed = std::env::args()
-        .nth(1)
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(0xdead_beef);
-    let addr = std::env::args().nth(2).unwrap_or_else(|| "127.0.0.1:0".into());
-    let tcp = TcpListener::bind(addr).unwrap();
+    let args = CliArgs::parse();
+    let tcp = TcpListener::bind(args.address).unwrap();
     let local_addr = tcp.local_addr().unwrap();
-    eprintln!("[server] starting, seed {seed}, address = {local_addr}");
+    eprintln!("[server] starting, seed {}, address = {local_addr}", args.seed);
 
     let (client_tx, new_clients) = mpsc::channel();
     thread::spawn(move || {
@@ -33,7 +40,7 @@ fn main() {
         }
     });
 
-    let server = run_server(Server::new(NoiseGen::new(seed)), new_clients);
+    let server = run_server(Server::new(NoiseGen::new(args.seed)), new_clients);
     eprintln!("[server] stopped");
     drop(server);
 }

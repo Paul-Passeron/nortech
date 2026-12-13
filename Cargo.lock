@@ -3939,6 +3939,7 @@ dependencies = [
 name = "nortech-server"
 version = "0.1.0"
 dependencies = [
+ "clap",
  "glam",
  "noise",
  "nortech-core",
