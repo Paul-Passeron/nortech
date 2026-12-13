@@ -1,7 +1,7 @@
 [
-    (name: "dirt", texture: "textures/blocks/dirt.png", item: "dirt", hardness: 0.5),
+    (name: "dirt", texture: "textures/blocks/dirt.png", item: "dirt", hardness: 0.5, tool: "shovel"),
     (name: "stone", texture: "textures/blocks/stone.png", item: "stone", hardness: 1.5, tool: "pickaxe"),
-    (name: "grass", texture: "textures/blocks/grass.png", item: "grass", hardness: 0.6),
+    (name: "grass", texture: "textures/blocks/grass.png", item: "grass", hardness: 0.6, tool: "shovel"),
     (name: "plank", texture: "textures/blocks/plank.png", item: "plank", hardness: 2),
     (name: "iron_ore", texture: "textures/blocks/iron_ore.png", item: "iron_ore", hardness: 5, tool: "pickaxe"),
     (name: "coal_ore", texture: "textures/blocks/coal_ore.png", item: "coal_ore", hardness: 5, tool: "pickaxe"),
