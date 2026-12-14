@@ -12,7 +12,7 @@ impl Server {
         if self.world.get_block(pos) != Some(BlockId::AIR) {
             return;
         }
-        if self.set_block(pos, block) {
+        if self.set_block(pos, block, false) {
             self.send(
                 Target::HasChunk(pos.chunk()),
                 BlockChangedMsg { pos, block },
@@ -24,7 +24,7 @@ impl Server {
         if self.world.get_block_or_air(pos) == BlockId::AIR {
             return;
         }
-        if self.set_block(pos, BlockId::AIR) {
+        if self.set_block(pos, BlockId::AIR, false) {
             self.send(
                 Target::HasChunk(pos.chunk()),
                 BlockChangedMsg { pos, block: BlockId::AIR },

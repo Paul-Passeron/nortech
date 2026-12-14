@@ -10,6 +10,7 @@ use nortech_core::{
         entities::{BlockEntityTypeEntry, BlockEntityTypeRegistry},
         items::{ItemDef, ItemRegistry, RawItemDef, RawItemRegistry},
         recipes::{RawRecipe, RawRecipeRegistry, Recipe, RecipeRegistry},
+        tiers::TierRegistry,
         tool_kinds::ToolKindRegistry,
     },
 };
@@ -70,9 +71,11 @@ pub fn get_linked_registries(
     items_path: impl AsRef<Path>,
     recipes_path: impl AsRef<Path>,
     tool_kinds_path: impl AsRef<Path>,
+    tier_kinds_path: impl AsRef<Path>,
 ) -> Result<(Registries, BlockEntityTypeRegistry), RegistryError> {
     let blocks: Vec<RawBlockDef> = read_ron(blocks_path)?;
     let tool_kind_reg: ToolKindRegistry = read_ron(tool_kinds_path)?;
+    let tier_reg: TierRegistry = read_ron(tier_kinds_path)?;
     let raw_recipes: RawRecipeRegistry =
         read_ron::<Vec<_>>(recipes_path)?.try_into().map_err(
             |err: DuplicateName| RegistryError::duplicate::<RawRecipe>(err.0),
@@ -93,6 +96,7 @@ pub fn get_linked_registries(
         let item = lookup_registry(&raw_items, block.item.as_deref())?;
         let entity = lookup_registry(&entities, block.entity.as_deref())?;
         let tool = lookup_registry(&tool_kind_reg, block.tool.as_deref())?;
+        let tier = lookup_registry(&tier_reg, block.tier.as_deref())?;
 
         let block_def = BlockDef {
             name: block.name.clone(),
@@ -103,6 +107,7 @@ pub fn get_linked_registries(
             seethrough: block.seethrough,
             hardness: block.hardness,
             tool,
+            tier,
         };
 
         block_reg
@@ -117,6 +122,7 @@ pub fn get_linked_registries(
         let block = lookup_registry(&block_reg, item.block.as_deref())?;
         let tool_kind =
             lookup_registry(&tool_kind_reg, item.tool_kind.as_deref())?;
+        let tier = lookup_registry(&tier_reg, item.tier.as_deref())?;
         let item_def = ItemDef {
             name: item.name.clone(),
             default_stack_size: item.default_stack_size,
@@ -125,6 +131,7 @@ pub fn get_linked_registries(
             fuel: item.fuel,
             tool_kind,
             speed_multiplier: item.speed_multiplier.max(1e-6),
+            tier,
         };
 
         item_reg
@@ -149,6 +156,7 @@ pub fn get_linked_registries(
             items: item_reg,
             recipes: recipe_reg,
             tool_kinds: tool_kind_reg,
+            tiers: tier_reg,
         },
         entities,
     ))

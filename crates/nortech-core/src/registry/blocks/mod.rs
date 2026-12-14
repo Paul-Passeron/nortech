@@ -7,6 +7,7 @@ use crate::{
         Registry, RegistryId, RegistryObject,
         entities::{BlockEntityTypeId, BlockEntityTypeRegistry},
         items::ItemId,
+        tiers::TierId,
         tool_kinds::ToolKindId,
     },
 };
@@ -46,7 +47,11 @@ pub struct RawBlockDef {
 
     pub hardness: Option<f32>,
 
+    #[serde(default)]
     pub tool: Option<String>,
+
+    #[serde(default)]
+    pub tier: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -59,6 +64,7 @@ pub struct BlockDef {
     pub entity: Option<BlockEntityTypeId>,
     pub hardness: Option<f32>,
     pub tool: Option<ToolKindId>,
+    pub tier: Option<TierId>,
 }
 
 impl RegistryId for BlockId {
@@ -101,6 +107,7 @@ impl RawBlockDef {
             entity: None,
             hardness: None,
             tool: None,
+            tier: None,
         }
     }
 }
@@ -116,6 +123,7 @@ impl BlockDef {
             entity: None,
             hardness: None,
             tool: None,
+            tier: None,
         }
     }
 }
@@ -195,5 +203,6 @@ fn regular_block(
         entity: None,
         hardness: Some(1.0),
         tool: None,
+        tier: None,
     }
 }

@@ -4,7 +4,7 @@ use bevy::{
 };
 use nortech_core::{
     BlockId, BlockPos,
-    breaking::get_breaking_multiplier,
+    breaking::drop_info,
     items::ItemType,
     protocol::{AbortBreakingMsg, ClientMsg, StartBreakingMsg},
 };
@@ -19,7 +19,7 @@ use crate::{
         place_blocks::send_break_block_msg,
         targetted_block::{TargetedBlockPlugin, TargettedBlock},
     },
-    registry::{BlockRegistryRes, ItemRegistryRes},
+    registry::{BlockRegistryRes, ItemRegistryRes, TierRegistryRes},
     sets::ClientSet,
     world::{WorldRes, prediction::edits::PendingEdits},
 };
@@ -126,6 +126,7 @@ impl BreakingState {
         edits: ResMut<PendingEdits>,
         logger: Res<Logger>,
         registry: Res<BlockRegistryRes>,
+        tiers: Res<TierRegistryRes>,
         items: Res<ItemRegistryRes>,
         player: Single<
             (&InventoryComponent, &PlayerInventoryState),
@@ -167,7 +168,7 @@ impl BreakingState {
             return;
         }
         let speed_multiplier =
-            get_breaking_multiplier(block, held_id, &items, &registry);
+            drop_info(block, held_id, &items, &registry, &tiers).speed;
         let progress = breaking.progress;
         breaking
             .set(progress + time.delta_secs() / hardness * speed_multiplier);
