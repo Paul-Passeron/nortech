@@ -36,6 +36,7 @@ fn air_cannot_be_redefined() {
         entity: None,
         hardness: None,
         tool: None,
+        tier: None,
     };
     let mut r = BlockRegistry::with_air();
     let err = r.insert(air).unwrap_err();

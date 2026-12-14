@@ -4,7 +4,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     BlockId,
-    registry::{Registry, RegistryId, RegistryObject, tool_kinds::ToolKindId},
+    registry::{
+        Registry, RegistryId, RegistryObject, tiers::TierId,
+        tool_kinds::ToolKindId,
+    },
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -45,6 +48,8 @@ pub struct RawItemDef {
 
     #[serde(default = "get_default_speed_multiplier")]
     pub speed_multiplier: f32,
+
+    pub tier: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -56,6 +61,7 @@ pub struct ItemDef {
     pub fuel: Option<NonZeroU32>,
     pub tool_kind: Option<ToolKindId>,
     pub speed_multiplier: f32,
+    pub tier: Option<TierId>,
 }
 
 impl RegistryId for ItemId {

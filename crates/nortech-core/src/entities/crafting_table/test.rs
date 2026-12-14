@@ -9,6 +9,7 @@ use crate::{
         blocks::BlockRegistry,
         items::{ItemDef, ItemId, ItemRegistry},
         recipes::{Recipe, shaped::ShapedRecipe, shapeless::ShapelessRecipe},
+        tiers::TierRegistry,
     },
 };
 
@@ -54,6 +55,7 @@ fn registries() -> Registries {
         items,
         recipes,
         tool_kinds: Registry::new(),
+        tiers: TierRegistry::new(),
     }
 }
 

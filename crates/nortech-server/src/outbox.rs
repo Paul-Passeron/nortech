@@ -65,9 +65,10 @@ impl Server {
         id: EditId,
         pos: BlockPos,
         new_block: Option<BlockId>,
+        drop: bool,
     ) {
         if let Some(block) = new_block {
-            self.set_block(pos, block);
+            self.set_block(pos, block, drop);
             self.send(
                 Target::HasChunkExcept(pos.chunk(), client),
                 BlockChangedMsg { pos, block },
@@ -77,9 +78,14 @@ impl Server {
         self.send(Target::Client(client), EditResultMsg { id, pos, block });
     }
 
-    pub fn change_block(&mut self, pos: BlockPos, block: BlockId) {
+    pub fn change_block(
+        &mut self,
+        pos: BlockPos,
+        block: BlockId,
+        drop_previous: bool,
+    ) {
         let chunk_pos = pos.chunk();
-        let _ = self.set_block(pos, block);
+        let _ = self.set_block(pos, block, drop_previous);
         self.send(Target::HasChunk(chunk_pos), BlockChangedMsg { pos, block });
     }
 

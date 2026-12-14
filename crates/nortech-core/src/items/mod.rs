@@ -42,6 +42,7 @@ impl ItemDef {
             fuel: None,
             tool_kind: None,
             speed_multiplier: 1.0,
+            tier: None,
         }
     }
 

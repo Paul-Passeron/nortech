@@ -434,7 +434,7 @@ fn furnace_open_by_a() -> (Server, ClientId, ClientId, BlockPos, MenuId) {
     let (mut s, a, b, ground) = two_players();
     let furnace = above(ground);
     let id = s.registries.blocks.get_id("furnace").unwrap();
-    assert!(s.set_block(furnace, id));
+    assert!(s.set_block(furnace, id, true));
     s.outbox.clear();
 
     s.handle(a, UseBlockMsg { pos: furnace }.into());
@@ -559,10 +559,11 @@ fn block_placed_by_a_world_command_is_sent_to_every_client() {
             seethrough: false,
             hardness: Some(1.0),
             tool: None,
+            tier: None,
         })
         .unwrap();
     let respawning = s.registries.blocks.get_id("respawning").unwrap();
-    s.change_block(ground, respawning);
+    s.change_block(ground, respawning, true);
     s.outbox.clear();
 
     let id = EditId(1);

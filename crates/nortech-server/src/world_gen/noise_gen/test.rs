@@ -14,6 +14,7 @@ fn registry() -> BlockRegistry {
         registry_path("items.ron"),
         registry_path("recipes.ron"),
         registry_path("tool_kinds.ron"),
+        registry_path("tiers.ron"),
     )
     .unwrap()
     .0

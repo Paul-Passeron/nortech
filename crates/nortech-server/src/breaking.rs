@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use nortech_core::{
     BlockId, BlockPos,
-    breaking::get_breaking_multiplier,
+    breaking::drop_info,
     items::ItemType,
     player::PlayerId,
     registry::{items::ItemRegistry, tool_kinds::ToolKindId},
@@ -53,6 +53,20 @@ impl Server {
         self.hardness(self.get_block(pos)?)
     }
 
+    pub fn should_drop(&self, breaking: &Breaking, pos: BlockPos) -> bool {
+        if breaking.pos != pos {
+            return false;
+        }
+        let drop_info = drop_info(
+            self.get_block_or_air(pos),
+            breaking.item.as_ref().map(|h| h.id),
+            &self.registries.items,
+            &self.registries.blocks,
+            &self.registries.tiers,
+        );
+        drop_info.drops
+    }
+
     pub fn can_break(&self, breaking: &Breaking, pos: BlockPos) -> bool {
         if breaking.pos != pos {
             return false;
@@ -65,13 +79,15 @@ impl Server {
         let elapsed = breaking.instant.elapsed();
 
         const TOLERANCE: f32 = 0.1;
-        let multiplier = get_breaking_multiplier(
+        let drop_info = drop_info(
             self.get_block_or_air(pos),
             breaking.item.as_ref().map(|h| h.id),
             &self.registries.items,
             &self.registries.blocks,
+            &self.registries.tiers,
         );
-        elapsed.as_secs_f32() >= hardness / multiplier - TOLERANCE
+
+        elapsed.as_secs_f32() >= hardness / drop_info.speed - TOLERANCE
     }
 
     pub fn reset_breakings_at(&mut self, pos: BlockPos) {
