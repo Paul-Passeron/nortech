@@ -665,3 +665,84 @@ fn unloading_a_chunk_forgets_its_items_for_that_player_only() {
     )));
     assert!(!sent_to(&s, a, |m| matches!(m, ServerMsg::DroppedItemsDelete(_))));
 }
+
+fn break_with(block: &str, tool: Option<&str>) -> (bool, Vec<String>) {
+    let (mut s, a, _, ground) = two_players();
+    let id = s.registries.blocks.get_id(block).unwrap();
+    s.set_block(ground, id, false);
+    if let Some(tool) = tool {
+        give(&mut s, a, 0, tool, 1);
+    }
+    assert_eq!(s.world.dropped_items().count(), 0);
+
+    hold_break(&mut s, a, ground);
+    s.handle(a, BreakBlockMsg { id: EditId(11), pos: ground }.into());
+
+    let dropped = s
+        .world
+        .dropped_items()
+        .map(|d| {
+            let item = s.world.get_dropped_item(d).unwrap().item();
+            s.registries.items.name(item).to_owned()
+        })
+        .collect();
+    (is_broken(&s, ground), dropped)
+}
+
+#[test]
+fn tiered_block_broken_by_hand_drops_nothing() {
+    assert_eq!(break_with("stone", None), (true, vec![]));
+}
+
+#[test]
+fn tiered_block_broken_with_matching_tier_drops_its_item() {
+    let expected = (true, vec!["stone".to_owned()]);
+    assert_eq!(break_with("stone", Some("wood_pickaxe")), expected);
+}
+
+#[test]
+fn tiered_block_broken_with_higher_tier_drops_its_item() {
+    let expected = (true, vec!["stone".to_owned()]);
+    assert_eq!(break_with("stone", Some("iron_pickaxe")), expected);
+}
+
+#[test]
+fn iron_ore_broken_with_wood_pickaxe_drops_nothing() {
+    assert_eq!(break_with("iron_ore", Some("wood_pickaxe")), (true, vec![]));
+}
+
+#[test]
+fn iron_ore_broken_with_iron_pickaxe_drops_it() {
+    let expected = (true, vec!["iron_ore".to_owned()]);
+    assert_eq!(break_with("iron_ore", Some("iron_pickaxe")), expected);
+}
+
+#[test]
+fn tiered_block_broken_with_wrong_tool_kind_drops_nothing() {
+    assert_eq!(break_with("stone", Some("iron_shovel")), (true, vec![]));
+}
+
+#[test]
+fn untiered_block_broken_by_hand_drops_its_item() {
+    assert_eq!(break_with("dirt", None), (true, vec!["dirt".to_owned()]));
+}
+
+#[test]
+fn refused_break_drops_nothing() {
+    let (mut s, a, _, ground) = two_players();
+    give(&mut s, a, 0, "wood_pickaxe", 1);
+    let stone = s.registries.blocks.get_id("stone").unwrap();
+    s.set_block(ground, stone, false);
+    // Never started breaking, so the break is refused.
+    s.handle(a, BreakBlockMsg { id: EditId(12), pos: ground }.into());
+
+    assert!(!is_broken(&s, ground));
+    assert_eq!(s.world.dropped_items().count(), 0);
+}
+
+#[test]
+fn shipped_tiers_are_ordered_wood_then_iron() {
+    let s = Server::default();
+    let level = |name| s.registries.tiers.get(name).unwrap().level;
+    assert!(level("wood") < level("iron"));
+}
