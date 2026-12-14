@@ -4,13 +4,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::registry::{
     blocks::BlockRegistry, items::ItemRegistry, recipes::RecipeRegistry,
-    tool_kinds::ToolKindRegistry,
+    tiers::TierRegistry, tool_kinds::ToolKindRegistry,
 };
 
 pub mod blocks;
 pub mod entities;
 pub mod items;
 pub mod recipes;
+pub mod tiers;
 pub mod tool_kinds;
 
 /// Numeric id handed out by a `Registry`, in registration order starting at
@@ -143,4 +144,5 @@ pub struct Registries {
     pub items: ItemRegistry,
     pub recipes: RecipeRegistry,
     pub tool_kinds: ToolKindRegistry,
+    pub tiers: TierRegistry,
 }

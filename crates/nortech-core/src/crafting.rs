@@ -116,6 +116,7 @@ mod tests {
         blocks::BlockRegistry,
         items::{ItemDef, ItemRegistry},
         recipes::{shaped::ShapedRecipe, shapeless::ShapelessRecipe},
+        tiers::TierRegistry,
         tool_kinds::ToolKindRegistry,
     };
 
@@ -155,6 +156,7 @@ mod tests {
             items,
             recipes,
             tool_kinds: ToolKindRegistry::new(),
+            tiers: TierRegistry::new(),
         }
     }
 

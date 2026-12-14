@@ -180,7 +180,13 @@ impl Server {
         place_block: PlaceBlockMsg,
     ) {
         let placed = self.handle_place_block_impl(client, place_block);
-        self.finish_edit(client, place_block.id, place_block.pos, placed);
+        self.finish_edit(
+            client,
+            place_block.id,
+            place_block.pos,
+            placed,
+            false,
+        );
     }
 
     fn handle_use_block(&mut self, client: ClientId, use_block: UseBlockMsg) {
@@ -537,18 +543,26 @@ impl Server {
         let breaking =
             player.and_then(|p| self.player_state(p).breaking.clone());
         let broken = breaking
-            .is_some_and(|b| self.can_break(&b, break_block.pos))
+            .as_ref()
+            .is_some_and(|b| self.can_break(b, break_block.pos))
             && self.handle_break_block_impl(client, break_block);
+
+        let drop = broken
+            && breaking
+                .as_ref()
+                .is_some_and(|b| self.should_drop(b, break_block.pos));
         if broken
             && let Some(state) = player.and_then(|p| self.players.get_mut(&p))
         {
             state.breaking = None;
         }
+
         self.finish_edit(
             client,
             break_block.id,
             break_block.pos,
             broken.then_some(BlockId::AIR),
+            drop,
         );
     }
 

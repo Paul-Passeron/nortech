@@ -248,6 +248,7 @@ impl Server {
         pos: BlockPos,
         previous_block: BlockId,
         new_block: BlockId,
+        drop: bool,
     ) {
         self.close_menus_at(pos);
         if previous_block == BlockId::AIR {
@@ -259,15 +260,18 @@ impl Server {
             self.remove_breakings_at(pos);
         }
 
-        let Some(stack) = self.get_item_stack_for_block(previous_block) else {
-            return;
-        };
-        let id = self.world.add_dropped_item(DroppedItem::new(
-            stack,
-            pos.as_vec3() + Vec3::splat(0.5),
-            Vec3::ZERO,
-        ));
-        self.announce_dropped_item(id);
+        if drop {
+            let Some(stack) = self.get_item_stack_for_block(previous_block)
+            else {
+                return;
+            };
+            let id = self.world.add_dropped_item(DroppedItem::new(
+                stack,
+                pos.as_vec3() + Vec3::splat(0.5),
+                Vec3::ZERO,
+            ));
+            self.announce_dropped_item(id);
+        }
     }
 
     fn get_item_stack_for_block(
@@ -291,7 +295,12 @@ impl Server {
     }
 
     /// Also closes the menus open on the block it replaces.
-    pub fn set_block(&mut self, pos: BlockPos, block: BlockId) -> bool {
+    pub fn set_block(
+        &mut self,
+        pos: BlockPos,
+        block: BlockId,
+        drop_previous: bool,
+    ) -> bool {
         let previous_block = self.get_block_or_air(pos);
         let changed = self.world.set_block(
             pos,
@@ -301,7 +310,7 @@ impl Server {
             &mut self.cmds,
         );
         if changed {
-            self.on_set_block_change(pos, previous_block, block);
+            self.on_set_block_change(pos, previous_block, block, drop_previous);
         }
         changed
     }

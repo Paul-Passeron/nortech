@@ -23,7 +23,7 @@ use crate::{
         place_blocks::PlaceBreakBlocksPlugin,
         targetted_block::TargetedBlockPlugin,
     },
-    registry::{BlockRegistryRes, ItemRegistryRes},
+    registry::{BlockRegistryRes, ItemRegistryRes, TierRegistryRes},
     sets::ClientSet,
 };
 
@@ -85,6 +85,7 @@ impl PlayerPlugin {
         >,
         mut block_r: ResMut<BlockRegistryRes>,
         mut item_r: ResMut<ItemRegistryRes>,
+        mut tier_r: ResMut<TierRegistryRes>,
         logger: Res<Logger>,
     ) {
         // Block textures are rebuilt by `BlockTexturesPlugin` when the
@@ -99,6 +100,12 @@ impl PlayerPlugin {
         logger.info(format!(
             "Loaded item registry with {} entries.",
             item_r.0.len()
+        ));
+
+        std::mem::swap(&mut tier_r.0, &mut welcome.registries.tiers);
+        logger.info(format!(
+            "Loaded tier registry with {} entries.",
+            tier_r.0.len()
         ));
 
         player.0.translation = welcome.spawn;
