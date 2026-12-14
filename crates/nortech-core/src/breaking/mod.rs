@@ -8,6 +8,9 @@ use crate::{
     },
 };
 
+#[cfg(test)]
+mod test;
+
 pub struct DropInfo {
     pub speed: f32,
     pub drops: bool,
