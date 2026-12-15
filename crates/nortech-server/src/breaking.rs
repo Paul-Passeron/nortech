@@ -91,7 +91,7 @@ impl Server {
     }
 
     pub fn reset_breakings_at(&mut self, pos: BlockPos) {
-        for (_player, state) in self.players.iter_mut() {
+        for state in self.players.values_mut() {
             let Some(b) = &mut state.breaking else { continue };
             if b.pos != pos {
                 continue;
@@ -140,7 +140,7 @@ impl Server {
     }
 
     pub fn remove_breakings_at(&mut self, pos: BlockPos) {
-        for (_player, state) in self.players.iter_mut() {
+        for state in self.players.values_mut() {
             state.breaking.take_if(|b| b.pos == pos);
         }
     }
