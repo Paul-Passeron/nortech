@@ -61,7 +61,7 @@ pub fn default_player_inventory(registry: &ItemRegistry) -> Inventory {
         0,
         ItemStack {
             item: ItemType {
-                id: registry.get_id("iron_pickaxe").unwrap(),
+                id: registry.get_id("nortech:iron_pickaxe").unwrap(),
                 metadata: ItemMetadata::default(),
             },
             count: 1.try_into().unwrap(),
@@ -72,7 +72,7 @@ pub fn default_player_inventory(registry: &ItemRegistry) -> Inventory {
         1,
         ItemStack {
             item: ItemType {
-                id: registry.get_id("wood_pickaxe").unwrap(),
+                id: registry.get_id("nortech:wood_pickaxe").unwrap(),
                 metadata: ItemMetadata::default(),
             },
             count: 1.try_into().unwrap(),
