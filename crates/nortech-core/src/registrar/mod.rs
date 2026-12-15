@@ -114,21 +114,21 @@ impl Namespaceable for ToolKindDef {
 impl Namespaceable for RawRecipe {
     fn mut_name(&mut self) -> &mut String {
         match self {
-            RawRecipe::Smelting(recipe) => &mut recipe.name,
-            RawRecipe::Shaped(recipe) => &mut recipe.name,
-            RawRecipe::Shapeless(recipe) => &mut recipe.name,
+            Self::Smelting(recipe) => &mut recipe.name,
+            Self::Shaped(recipe) => &mut recipe.name,
+            Self::Shapeless(recipe) => &mut recipe.name,
         }
     }
 
     fn mut_refs(&mut self) -> Vec<&mut String> {
         match self {
-            RawRecipe::Smelting(recipe) => {
+            Self::Smelting(recipe) => {
                 vec![&mut recipe.input.0, &mut recipe.output.0]
             }
-            RawRecipe::Shaped(recipe) => {
+            Self::Shaped(recipe) => {
                 recipe.keys.values_mut().chain([&mut recipe.result.0]).collect()
             }
-            RawRecipe::Shapeless(recipe) => recipe
+            Self::Shapeless(recipe) => recipe
                 .ingredients
                 .iter_mut()
                 .chain([&mut recipe.result.0])
@@ -216,7 +216,7 @@ impl Registrar {
             }
 
             let name = raw.mut_name();
-            if name.contains(":") {
+            if name.contains(':') {
                 errs.push(RegistrarError::InvalidObjectName(name.clone()));
                 continue;
             }
@@ -224,7 +224,6 @@ impl Registrar {
 
             if !names.insert(name.as_str()) || T::in_registrar(self, name) {
                 errs.push(RegistrarError::duplicate::<T>(name.clone()));
-                continue;
             }
         }
 
@@ -254,7 +253,7 @@ impl Registrar {
     }
 
     fn collect_raw_registries(
-        &mut self,
+        &self,
         p: &Path,
         namespace: String,
         errs: &mut Vec<RegistrarError>,
@@ -288,6 +287,7 @@ impl Registrar {
         RawRegistries { blocks, items, tiers, tool_kinds, recipes }
     }
 
+    #[allow(clippy::option_option)]
     fn lookup<T>(
         r: &Registry<T>,
         query: Option<&str>,
@@ -312,9 +312,8 @@ impl Registrar {
         // Air comes from the raw registry, like every other block.
         let mut block_reg = BlockRegistry::new();
         for (_, block) in self.blocks.iter() {
-            let block_def = match self.get_block_def(errs, block) {
-                Some(value) => value,
-                None => continue,
+            let Some(block_def) = self.get_block_def(errs, block) else {
+                continue;
             };
 
             match block_reg
@@ -446,6 +445,12 @@ impl Registrar {
             },
             self.entities,
         ))
+    }
+}
+
+impl Default for Registrar {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
