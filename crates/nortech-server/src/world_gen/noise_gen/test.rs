@@ -126,6 +126,7 @@ fn ores_stay_in_their_y_range() {
     let iron = r.get_id("nortech:iron_ore").unwrap();
     let config = Config {
         ores: vec![everywhere("nortech:iron_ore", "nortech:stone", -40..-30)],
+        ..Config::default()
     };
     let mut generator = NoiseGen::with_config(7, config);
 
@@ -149,6 +150,7 @@ fn first_ore_in_the_list_wins() {
             everywhere("nortech:coal_ore", "nortech:stone", -40..-30),
             everywhere("nortech:iron_ore", "nortech:stone", -40..-30),
         ],
+        ..Config::default()
     };
     let blocks = deep_blocks(&mut NoiseGen::with_config(7, config));
 
@@ -162,6 +164,7 @@ fn ores_only_replace_their_block() {
     let iron = r.get_id("nortech:iron_ore").unwrap();
     let config = Config {
         ores: vec![everywhere("nortech:iron_ore", "nortech:dirt", -64..64)],
+        ..Config::default()
     };
     let blocks = deep_blocks(&mut NoiseGen::with_config(7, config));
 
@@ -172,7 +175,8 @@ fn ores_only_replace_their_block() {
 fn no_ores_is_all_stone_underground() {
     let r = registry();
     let stone = r.get_id("nortech:stone").unwrap();
-    let mut generator = NoiseGen::with_config(7, Config { ores: vec![] });
+    let mut generator =
+        NoiseGen::with_config(7, Config { ores: vec![], ..Config::default() });
     let chunk = generator.generate_chunk(ChunkPos::new(0, -3, 0), &r);
 
     assert!(LocalPos::all().all(|p| chunk.get(p) == stone));
@@ -189,7 +193,10 @@ fn ores_have_independent_noise() {
     };
     let generator = NoiseGen::with_config(
         7,
-        Config { ores: vec![ore("nortech:iron_ore"), ore("nortech:coal_ore")] },
+        Config {
+            ores: vec![ore("nortech:iron_ore"), ore("nortech:coal_ore")],
+            ..Config::default()
+        },
     );
     let [a, b] = &generator.ores[..] else { unreachable!() };
 
@@ -214,7 +221,10 @@ fn adding_an_ore_does_not_move_the_others() {
         scale: 1.0 / 5.0,
         threshold: 0.6,
     };
-    let alone = NoiseGen::with_config(7, Config { ores: vec![iron()] });
+    let alone = NoiseGen::with_config(
+        7,
+        Config { ores: vec![iron()], ..Config::default() },
+    );
     let mut config = Config::default();
     config
         .ores
@@ -400,5 +410,46 @@ fn spawn_is_clear_of_trees() {
                 "tree block at {pos:?} with tree seed {seed}"
             );
         }
+    }
+}
+
+#[test]
+fn every_block_comes_from_the_config() {
+    let r = registry();
+    let id = |name: &str| r.get_id(name).unwrap();
+    let config = Config {
+        filler: "nortech:plank".into(),
+        surface_main: "nortech:iron_ore".into(),
+        surface_detail: "nortech:coal_ore".into(),
+        tree_log: "nortech:stone".into(),
+        tree_leaves: "nortech:dirt".into(),
+        ores: vec![],
+    };
+    let mut generator = NoiseGen::with_config(7, config);
+
+    let mut found = HashMap::new();
+    for x in -2..2 {
+        for z in -2..2 {
+            for y in -2..=2 {
+                let pos = ChunkPos::new(x, y, z);
+                let chunk = generator.generate_chunk(pos, &r);
+                for p in LocalPos::all() {
+                    *found.entry(chunk.get(p)).or_insert(0) += 1;
+                }
+            }
+        }
+    }
+
+    for name in ["nortech:grass", "nortech:log", "nortech:leaves"] {
+        assert!(!found.contains_key(&id(name)), "{name} was placed");
+    }
+    for name in [
+        "nortech:plank",
+        "nortech:iron_ore",
+        "nortech:coal_ore",
+        "nortech:stone",
+        "nortech:dirt",
+    ] {
+        assert!(found.contains_key(&id(name)), "{name} was never placed");
     }
 }
