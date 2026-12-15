@@ -707,8 +707,9 @@ fn tiered_block_broken_with_higher_tier_drops_its_item() {
 }
 
 #[test]
-fn iron_ore_broken_with_wood_pickaxe_drops_nothing() {
-    assert_eq!(break_with("iron_ore", Some("wood_pickaxe")), (true, vec![]));
+fn iron_ore_broken_with_wood_pickaxe_drops_it() {
+    let expected = (true, vec!["iron_ore".to_owned()]);
+    assert_eq!(break_with("iron_ore", Some("wood_pickaxe")), expected);
 }
 
 #[test]
