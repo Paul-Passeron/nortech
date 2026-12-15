@@ -5,12 +5,14 @@ use std::time::Instant;
 use nortech_core::{
     BlockId, BlockPos,
     breaking::drop_info,
-    items::ItemType,
+    items::{ItemStack, ItemType},
     player::PlayerId,
     registry::{items::ItemRegistry, tool_kinds::ToolKindId},
 };
 
 use crate::Server;
+
+const TOLERANCE: f32 = 0.1;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct Breaking {
@@ -78,7 +80,6 @@ impl Server {
         };
         let elapsed = breaking.instant.elapsed();
 
-        const TOLERANCE: f32 = 0.1;
         let drop_info = drop_info(
             self.get_block_or_air(pos),
             breaking.item.as_ref().map(|h| h.id),
@@ -96,7 +97,7 @@ impl Server {
             if b.pos != pos {
                 continue;
             }
-            b.instant = Instant::now()
+            b.instant = Instant::now();
         }
     }
 
