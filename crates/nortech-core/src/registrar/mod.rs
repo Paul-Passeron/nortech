@@ -141,6 +141,7 @@ impl Registrar {
     where
         T: Namespaceable + for<'de> serde::Deserialize<'de>,
     {
+        let mut names = HashSet::new();
         let mut raws: Vec<T> = match read_ron(path) {
             Ok(raws) => raws,
             Err(err) => {
@@ -161,7 +162,8 @@ impl Registrar {
                 return vec![];
             }
             *name = format!("{namespace}:{name}");
-            if T::in_registrar(self, name) {
+
+            if !names.insert(name.as_str()) || T::in_registrar(self, name) {
                 errs.push(RegistrarError::duplicate::<RawBlockDef>(
                     name.clone(),
                 ));
