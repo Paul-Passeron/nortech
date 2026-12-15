@@ -3,11 +3,12 @@ use std::{collections::HashSet, fs::read_to_string, path::Path};
 use ron::extensions::Extensions;
 
 use crate::{
+    entities::BlockEntityType,
     registrar::error::RegistrarError,
     registry::{
         Registries, Registry, RegistryObject,
         blocks::{BlockDef, BlockRegistry, RawBlockDef, RawBlockRegistry},
-        entities::BlockEntityTypeRegistry,
+        entities::{BlockEntityTypeEntry, BlockEntityTypeRegistry},
         items::{ItemDef, ItemRegistry, RawItemDef, RawItemRegistry},
         recipes::{RawRecipe, RawRecipeRegistry, Recipe, RecipeRegistry},
         tiers::{TierDef, TierRegistry},
@@ -118,6 +119,41 @@ impl Registrar {
         }
     }
 
+    pub fn add_data_dir(
+        &mut self,
+        namespace: impl Into<String>,
+        dir: impl AsRef<Path>,
+    ) -> Result<(), Vec<RegistrarError>> {
+        let p = dir.as_ref();
+        if !p.exists() {
+            return Err(vec![RegistrarError::DataDirNotFound(p.to_path_buf())]);
+        }
+
+        let namespace = namespace.into();
+        let mut errs = vec![];
+
+        let raws = self.collect_raw_registries(p, namespace, &mut errs);
+
+        self.finish_add_data_dir(errs, raws)
+    }
+
+    pub fn register_entity<Ty: BlockEntityType>(
+        &mut self,
+        namespace: impl Into<String>,
+        name: impl Into<String>,
+        ty: Ty,
+    ) -> Result<(), RegistrarError> {
+        self.entities
+            .insert(BlockEntityTypeEntry {
+                name: format!("{}:{}", namespace.into(), name.into()),
+                ty: Box::new(ty),
+            })
+            .map_err(|entry| {
+                RegistrarError::duplicate::<BlockEntityTypeEntry>(entry.name)
+            })?;
+        Ok(())
+    }
+
     fn get_raw_in_data_dir<T>(
         &self,
         namespace: &str,
@@ -147,24 +183,6 @@ impl Registrar {
         }
 
         raws
-    }
-
-    pub fn add_data_dir(
-        &mut self,
-        namespace: impl Into<String>,
-        dir: impl AsRef<Path>,
-    ) -> Result<(), Vec<RegistrarError>> {
-        let p = dir.as_ref();
-        if !p.exists() {
-            return Err(vec![RegistrarError::DataDirNotFound(p.to_path_buf())]);
-        }
-
-        let namespace = namespace.into();
-        let mut errs = vec![];
-
-        let raws = self.collect_raw_registries(p, namespace, &mut errs);
-
-        self.finish_add_data_dir(errs, raws)
     }
 
     fn finish_add_data_dir(
