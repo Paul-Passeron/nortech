@@ -14,6 +14,5 @@ workspace = true
 noise = "0.9.0"
 nortech-core.workspace = true
 glam.workspace = true
-ron.workspace = true
 serde.workspace = true
 clap.workspace = true
