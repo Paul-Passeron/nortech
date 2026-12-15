@@ -146,8 +146,8 @@ impl NoiseGen {
         chunk: &mut Chunk,
         registry: &BlockRegistry,
     ) {
-        let log_id = registry.get_id("log").unwrap();
-        let leaves_id = registry.get_id("leaves").unwrap();
+        let log_id = registry.get_id("nortech:log").unwrap();
+        let leaves_id = registry.get_id("nortech:leaves").unwrap();
         let chunk_bottom = pos.origin().y();
         let chunk_top = chunk_bottom + CHUNK_SIZE - 1;
 
@@ -184,11 +184,11 @@ impl NoiseGen {
             }
         }
 
-        let stone_id = registry.get_id("stone").unwrap();
-        let dirt_id = registry.get_id("dirt").unwrap();
-        let grass_id = registry.get_id("grass").unwrap();
-        let iron_ore_id = registry.get_id("iron_ore").unwrap();
-        let coal_ore_id = registry.get_id("coal_ore").unwrap();
+        let stone_id = registry.get_id("nortech:stone").unwrap();
+        let dirt_id = registry.get_id("nortech:dirt").unwrap();
+        let grass_id = registry.get_id("nortech:grass").unwrap();
+        let iron_ore_id = registry.get_id("nortech:iron_ore").unwrap();
+        let coal_ore_id = registry.get_id("nortech:coal_ore").unwrap();
 
         let chunk_bottom = origin.y();
         let chunk_top = origin.y() + CHUNK_SIZE - 1;

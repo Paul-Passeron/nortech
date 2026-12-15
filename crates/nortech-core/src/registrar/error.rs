@@ -2,6 +2,7 @@ use std::{any::type_name, path::PathBuf};
 
 use crate::registry::RegistryObject;
 
+#[derive(Debug)]
 pub enum RegistrarError {
     DataDirNotFound(PathBuf),
     InvalidObjectName(String),

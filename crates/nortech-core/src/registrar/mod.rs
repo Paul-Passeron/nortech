@@ -42,12 +42,28 @@ fn read_ron<T: for<'de> serde::Deserialize<'de>>(
 trait Namespaceable {
     fn mut_name(&mut self) -> &mut String;
 
+    fn mut_refs(&mut self) -> Vec<&mut String> {
+        vec![]
+    }
+
     fn in_registrar(registrar: &Registrar, name: &str) -> bool;
 }
 
 impl Namespaceable for RawBlockDef {
     fn mut_name(&mut self) -> &mut String {
         &mut self.name
+    }
+
+    fn mut_refs(&mut self) -> Vec<&mut String> {
+        [
+            self.item.as_mut(),
+            self.entity.as_mut(),
+            self.tool.as_mut(),
+            self.tier.as_mut(),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 
     fn in_registrar(registrar: &Registrar, name: &str) -> bool {
@@ -58,6 +74,13 @@ impl Namespaceable for RawBlockDef {
 impl Namespaceable for RawItemDef {
     fn mut_name(&mut self) -> &mut String {
         &mut self.name
+    }
+
+    fn mut_refs(&mut self) -> Vec<&mut String> {
+        [self.block.as_mut(), self.tool_kind.as_mut(), self.tier.as_mut()]
+            .into_iter()
+            .flatten()
+            .collect()
     }
 
     fn in_registrar(registrar: &Registrar, name: &str) -> bool {
@@ -91,6 +114,22 @@ impl Namespaceable for RawRecipe {
             RawRecipe::Smelting(recipe) => &mut recipe.name,
             RawRecipe::Shaped(recipe) => &mut recipe.name,
             RawRecipe::Shapeless(recipe) => &mut recipe.name,
+        }
+    }
+
+    fn mut_refs(&mut self) -> Vec<&mut String> {
+        match self {
+            RawRecipe::Smelting(recipe) => {
+                vec![&mut recipe.input.0, &mut recipe.output.0]
+            }
+            RawRecipe::Shaped(recipe) => {
+                recipe.keys.values_mut().chain([&mut recipe.result.0]).collect()
+            }
+            RawRecipe::Shapeless(recipe) => recipe
+                .ingredients
+                .iter_mut()
+                .chain([&mut recipe.result.0])
+                .collect(),
         }
     }
 
@@ -167,6 +206,12 @@ impl Registrar {
         let mut raws: Vec<T> = raws(path, errs);
 
         for raw in &mut raws {
+            for r in raw.mut_refs() {
+                if !r.contains(':') {
+                    *r = format!("{namespace}:{r}");
+                }
+            }
+
             let name = raw.mut_name();
             if name.contains(":") {
                 errs.push(RegistrarError::InvalidObjectName(name.clone()));
@@ -263,7 +308,8 @@ impl Registrar {
         &self,
         errs: &mut Vec<RegistrarError>,
     ) -> Registry<BlockDef> {
-        let mut block_reg = BlockRegistry::with_air();
+        // Air comes from the raw registry, like every other block.
+        let mut block_reg = BlockRegistry::new();
         for (_, block) in self.blocks.iter() {
             let block_def = match self.get_block_def(errs, block) {
                 Some(value) => value,
@@ -383,6 +429,10 @@ impl Registrar {
         let block_reg = self.get_block_reg(&mut errs);
         let item_reg = self.get_item_reg(&mut errs);
         let recipe_reg = self.get_recipe_reg(&mut errs);
+
+        if !errs.is_empty() {
+            return Err(errs);
+        }
 
         Ok((
             Registries {

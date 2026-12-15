@@ -169,7 +169,7 @@ fn accepted_edit_answers_sender_and_tells_others() {
 #[test]
 fn refused_edit_only_answers_sender() {
     let (mut s, a, _, ground) = two_players();
-    give(&mut s, a, 0, "dirt", 1);
+    give(&mut s, a, 0, "nortech:dirt", 1);
     s.outbox.clear();
     let before = s.world.get_block_or_air(ground);
     let id = EditId(3);
@@ -212,11 +212,11 @@ fn placing_uses_the_slot_item_and_consumes_it() {
     let (mut s, a, _, ground) = two_players();
     let pos = above(ground);
     assert_eq!(s.world.get_block_or_air(pos), BlockId::AIR);
-    give(&mut s, a, 2, "stone", 3);
+    give(&mut s, a, 2, "nortech:stone", 3);
 
     s.handle(a, PlaceBlockMsg { id: EditId(1), pos, slot: 2 }.into());
 
-    let stone = s.registries.blocks.get_id("stone").unwrap();
+    let stone = s.registries.blocks.get_id("nortech:stone").unwrap();
     assert_eq!(s.world.get_block_or_air(pos), stone);
     assert_eq!(slot_count(&s, a, 2), Some(2));
 }
@@ -224,7 +224,7 @@ fn placing_uses_the_slot_item_and_consumes_it() {
 #[test]
 fn placing_last_item_empties_the_slot() {
     let (mut s, a, _, ground) = two_players();
-    give(&mut s, a, 0, "dirt", 1);
+    give(&mut s, a, 0, "nortech:dirt", 1);
 
     s.handle(
         a,
@@ -255,7 +255,7 @@ fn placing_from_empty_or_invalid_slot_is_refused() {
 #[test]
 fn refused_placement_keeps_the_item() {
     let (mut s, a, _, ground) = two_players();
-    give(&mut s, a, 0, "dirt", 5);
+    give(&mut s, a, 0, "nortech:dirt", 5);
 
     // Ground isn't air: refused.
     s.handle(a, PlaceBlockMsg { id: EditId(1), pos: ground, slot: 0 }.into());
@@ -281,7 +281,7 @@ fn sent_to(
 #[test]
 fn inventory_click_moves_a_stack_without_a_menu() {
     let (mut s, a, _, _) = two_players();
-    give(&mut s, a, 0, "dirt", 5);
+    give(&mut s, a, 0, "nortech:dirt", 5);
     s.outbox.clear();
 
     let primary = ClickButton::Primary;
@@ -301,7 +301,7 @@ fn inventory_click_moves_a_stack_without_a_menu() {
 #[test]
 fn inventory_click_on_invalid_slot_changes_nothing() {
     let (mut s, a, _, _) = two_players();
-    give(&mut s, a, 0, "dirt", 5);
+    give(&mut s, a, 0, "nortech:dirt", 5);
     s.outbox.clear();
 
     let slot = u16::try_from(INVENTORY_CAPACITY).unwrap();
@@ -364,7 +364,7 @@ fn is_broken(s: &Server, ground: BlockPos) -> bool {
 #[test]
 fn switching_from_hand_to_tool_resets_breaking() {
     let (mut s, a, _, ground) = two_players();
-    give(&mut s, a, 1, "wood_pickaxe", 1);
+    give(&mut s, a, 1, "nortech:wood_pickaxe", 1);
     hold_break(&mut s, a, ground);
     s.handle(a, SelectSlotMsg { slot: 1 }.into());
     s.handle(a, BreakBlockMsg { id: EditId(6), pos: ground }.into());
@@ -375,8 +375,8 @@ fn switching_from_hand_to_tool_resets_breaking() {
 #[test]
 fn switching_from_tool_to_plain_item_resets_breaking() {
     let (mut s, a, _, ground) = two_players();
-    give(&mut s, a, 0, "wood_pickaxe", 1);
-    give(&mut s, a, 1, "dirt", 1);
+    give(&mut s, a, 0, "nortech:wood_pickaxe", 1);
+    give(&mut s, a, 1, "nortech:dirt", 1);
     hold_break(&mut s, a, ground);
     s.handle(a, SelectSlotMsg { slot: 1 }.into());
     s.handle(a, BreakBlockMsg { id: EditId(7), pos: ground }.into());
@@ -387,7 +387,7 @@ fn switching_from_tool_to_plain_item_resets_breaking() {
 #[test]
 fn switching_between_non_tools_keeps_breaking() {
     let (mut s, a, _, ground) = two_players();
-    give(&mut s, a, 1, "dirt", 1);
+    give(&mut s, a, 1, "nortech:dirt", 1);
     hold_break(&mut s, a, ground);
     s.handle(a, SelectSlotMsg { slot: 1 }.into());
     s.handle(a, BreakBlockMsg { id: EditId(8), pos: ground }.into());
@@ -398,8 +398,8 @@ fn switching_between_non_tools_keeps_breaking() {
 #[test]
 fn switching_between_tools_of_the_same_kind_drops_breaking() {
     let (mut s, a, _, ground) = two_players();
-    give(&mut s, a, 0, "wood_pickaxe", 1);
-    give(&mut s, a, 1, "iron_pickaxe", 1);
+    give(&mut s, a, 0, "nortech:wood_pickaxe", 1);
+    give(&mut s, a, 1, "nortech:iron_pickaxe", 1);
     hold_break(&mut s, a, ground);
     s.handle(a, SelectSlotMsg { slot: 1 }.into());
     s.handle(a, BreakBlockMsg { id: EditId(9), pos: ground }.into());
@@ -410,7 +410,7 @@ fn switching_between_tools_of_the_same_kind_drops_breaking() {
 #[test]
 fn dropping_the_held_tool_resets_breaking() {
     let (mut s, a, _, ground) = two_players();
-    give(&mut s, a, 0, "wood_pickaxe", 1);
+    give(&mut s, a, 0, "nortech:wood_pickaxe", 1);
     hold_break(&mut s, a, ground);
     let amount = 1.try_into().unwrap();
     s.handle(a, DropItemMsg { slot: 0, amount }.into());
@@ -433,7 +433,7 @@ fn selecting_a_slot_outside_the_hotbar_is_ignored() {
 fn furnace_open_by_a() -> (Server, ClientId, ClientId, BlockPos, MenuId) {
     let (mut s, a, b, ground) = two_players();
     let furnace = above(ground);
-    let id = s.registries.blocks.get_id("furnace").unwrap();
+    let id = s.registries.blocks.get_id("nortech:furnace").unwrap();
     assert!(s.set_block(furnace, id, true));
     s.outbox.clear();
 
@@ -591,7 +591,7 @@ fn block_placed_by_a_world_command_is_sent_to_every_client() {
 /// `a` drops one coal from slot 0. Both players spawn at the same place, so
 /// both have the item's chunk.
 fn drop_coal(s: &mut Server, a: ClientId) -> DroppedItemId {
-    give(s, a, 0, "coal", 3);
+    give(s, a, 0, "nortech:coal", 3);
     s.outbox.clear();
     s.handle(a, DropItemMsg { slot: 0, amount: 1.try_into().unwrap() }.into());
     s.world.dropped_items().next().unwrap()
@@ -691,48 +691,66 @@ fn break_with(block: &str, tool: Option<&str>) -> (bool, Vec<String>) {
 
 #[test]
 fn tiered_block_broken_by_hand_drops_nothing() {
-    assert_eq!(break_with("stone", None), (true, vec![]));
+    assert_eq!(break_with("nortech:stone", None), (true, vec![]));
 }
 
 #[test]
 fn tiered_block_broken_with_matching_tier_drops_its_item() {
-    let expected = (true, vec!["stone".to_owned()]);
-    assert_eq!(break_with("stone", Some("wood_pickaxe")), expected);
+    let expected = (true, vec!["nortech:stone".to_owned()]);
+    assert_eq!(
+        break_with("nortech:stone", Some("nortech:wood_pickaxe")),
+        expected
+    );
 }
 
 #[test]
 fn tiered_block_broken_with_higher_tier_drops_its_item() {
-    let expected = (true, vec!["stone".to_owned()]);
-    assert_eq!(break_with("stone", Some("iron_pickaxe")), expected);
+    let expected = (true, vec!["nortech:stone".to_owned()]);
+    assert_eq!(
+        break_with("nortech:stone", Some("nortech:iron_pickaxe")),
+        expected
+    );
 }
 
 #[test]
 fn iron_ore_broken_with_wood_pickaxe_drops_it() {
-    let expected = (true, vec!["iron_ore".to_owned()]);
-    assert_eq!(break_with("iron_ore", Some("wood_pickaxe")), expected);
+    let expected = (true, vec!["nortech:iron_ore".to_owned()]);
+    assert_eq!(
+        break_with("nortech:iron_ore", Some("nortech:wood_pickaxe")),
+        expected
+    );
 }
 
 #[test]
 fn iron_ore_broken_with_iron_pickaxe_drops_it() {
-    let expected = (true, vec!["iron_ore".to_owned()]);
-    assert_eq!(break_with("iron_ore", Some("iron_pickaxe")), expected);
+    let expected = (true, vec!["nortech:iron_ore".to_owned()]);
+    assert_eq!(
+        break_with("nortech:iron_ore", Some("nortech:iron_pickaxe")),
+        expected
+    );
 }
 
 #[test]
 fn tiered_block_broken_with_wrong_tool_kind_drops_nothing() {
-    assert_eq!(break_with("stone", Some("iron_shovel")), (true, vec![]));
+    assert_eq!(
+        break_with("nortech:stone", Some("nortech:iron_shovel")),
+        (true, vec![])
+    );
 }
 
 #[test]
 fn untiered_block_broken_by_hand_drops_its_item() {
-    assert_eq!(break_with("dirt", None), (true, vec!["dirt".to_owned()]));
+    assert_eq!(
+        break_with("nortech:dirt", None),
+        (true, vec!["nortech:dirt".to_owned()])
+    );
 }
 
 #[test]
 fn refused_break_drops_nothing() {
     let (mut s, a, _, ground) = two_players();
-    give(&mut s, a, 0, "wood_pickaxe", 1);
-    let stone = s.registries.blocks.get_id("stone").unwrap();
+    give(&mut s, a, 0, "nortech:wood_pickaxe", 1);
+    let stone = s.registries.blocks.get_id("nortech:stone").unwrap();
     s.set_block(ground, stone, false);
     // Never started breaking, so the break is refused.
     s.handle(a, BreakBlockMsg { id: EditId(12), pos: ground }.into());
@@ -745,5 +763,5 @@ fn refused_break_drops_nothing() {
 fn shipped_tiers_are_ordered_wood_then_iron() {
     let s = Server::default();
     let level = |name| s.registries.tiers.get(name).unwrap().level;
-    assert!(level("wood") < level("iron"));
+    assert!(level("nortech:wood") < level("nortech:iron"));
 }

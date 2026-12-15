@@ -3,22 +3,13 @@ use std::{collections::HashMap, ops::Range};
 use super::*;
 use crate::{registry::get_linked_registries, world_gen::noise_gen::trees};
 
-fn registry_path(name: &str) -> String {
-    format!("{}/assets/registries/{}", env!("CARGO_MANIFEST_DIR"), name)
+fn registry_path() -> String {
+    format!("{}/assets/registries", env!("CARGO_MANIFEST_DIR"))
 }
 
 /// The registry the server actually uses.
 fn registry() -> BlockRegistry {
-    get_linked_registries(
-        registry_path("blocks.ron"),
-        registry_path("items.ron"),
-        registry_path("recipes.ron"),
-        registry_path("tool_kinds.ron"),
-        registry_path("tiers.ron"),
-    )
-    .unwrap()
-    .0
-    .blocks
+    get_linked_registries(registry_path()).unwrap().0.blocks
 }
 
 #[test]
@@ -44,19 +35,22 @@ fn columns_are_air_above_dirt_above_stone() {
             let expected = if y > surface {
                 vec![
                     BlockId::AIR,
-                    r.get_id("log").unwrap(),
-                    r.get_id("leaves").unwrap(),
+                    r.get_id("nortech:log").unwrap(),
+                    r.get_id("nortech:leaves").unwrap(),
                 ]
             } else if y > surface - DIRT_DEPTH {
-                vec![r.get_id("dirt").unwrap(), r.get_id("grass").unwrap()]
+                vec![
+                    r.get_id("nortech:dirt").unwrap(),
+                    r.get_id("nortech:grass").unwrap(),
+                ]
             } else if (MIN_IRON_ORE_SPAWN..MAX_IRON_ORE_SPAWN).contains(&y) {
                 vec![
-                    r.get_id("stone").unwrap(),
-                    r.get_id("iron_ore").unwrap(),
-                    r.get_id("coal_ore").unwrap(),
+                    r.get_id("nortech:stone").unwrap(),
+                    r.get_id("nortech:iron_ore").unwrap(),
+                    r.get_id("nortech:coal_ore").unwrap(),
                 ]
             } else {
-                vec![r.get_id("stone").unwrap()]
+                vec![r.get_id("nortech:stone").unwrap()]
             };
             assert!(expected.contains(&chunk.get(p)));
         }
@@ -67,7 +61,7 @@ fn columns_are_air_above_dirt_above_stone() {
 fn iron_ore_spawns_in_underground_chunks() {
     let mut generator = NoiseGen::new(7);
     let r = registry();
-    let iron_ore = r.get_id("iron_ore").unwrap();
+    let iron_ore = r.get_id("nortech:iron_ore").unwrap();
     // y in -48..-32: below any surface, and overlapping the ore band.
     let found = (-2..2).any(|x| {
         (-2..2).any(|z| {
@@ -194,8 +188,8 @@ fn shape_has_no_duplicates_and_trunk_first() {
 fn trees_are_identical_across_chunk_borders() {
     let mut generator = NoiseGen::new(7);
     let r = registry();
-    let log = r.get_id("log").unwrap();
-    let leaves = r.get_id("leaves").unwrap();
+    let log = r.get_id("nortech:log").unwrap();
+    let leaves = r.get_id("nortech:leaves").unwrap();
     let blocks = tree_blocks(&generator, -3..3, -3..3);
     assert!(!blocks.is_empty(), "no trees around the origin");
 
@@ -222,7 +216,7 @@ fn trees_are_identical_across_chunk_borders() {
 fn trees_only_grow_on_grass() {
     let mut generator = NoiseGen::new(7);
     let r = registry();
-    let grass = r.get_id("grass").unwrap();
+    let grass = r.get_id("nortech:grass").unwrap();
     for (pos, part) in tree_blocks(&generator, -3..3, -3..3) {
         let below = BlockPos::new(pos.x(), pos.y() - 1, pos.z());
         let is_base = part == TreePart::Log
