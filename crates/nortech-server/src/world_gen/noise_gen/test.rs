@@ -43,7 +43,7 @@ fn columns_are_air_above_dirt_above_stone() {
                     r.get_id("nortech:dirt").unwrap(),
                     r.get_id("nortech:grass").unwrap(),
                 ]
-            } else if (MIN_IRON_ORE_SPAWN..MAX_IRON_ORE_SPAWN).contains(&y) {
+            } else if generator.ore_y.contains(&y) {
                 vec![
                     r.get_id("nortech:stone").unwrap(),
                     r.get_id("nortech:iron_ore").unwrap(),
@@ -72,23 +72,164 @@ fn iron_ore_spawns_in_underground_chunks() {
     assert!(found, "no iron ore in 16 underground chunks");
 }
 
+fn area(y: Range<i32>) -> impl Iterator<Item = BlockPos> {
+    (-32..32).flat_map(move |x| {
+        let y = y.clone();
+        (-32..32)
+            .flat_map(move |z| y.clone().map(move |y| BlockPos::new(x, y, z)))
+    })
+}
+
+fn density(ore: &Ore) -> f64 {
+    let positions: Vec<_> = area(ore.config.y.clone()).collect();
+    let found = positions.iter().filter(|p| ore.at(**p)).count();
+    found as f64 / positions.len() as f64
+}
+
 #[test]
-fn iron_ore_is_rare() {
+fn default_ores_are_rare_but_present() {
     let generator = NoiseGen::new(7);
-    let mut ore = 0;
-    let mut total = 0;
-    for x in -32..32 {
-        for z in -32..32 {
-            for y in MIN_IRON_ORE_SPAWN..MAX_IRON_ORE_SPAWN {
-                total += 1;
-                if generator.iron_ore(BlockPos::new(x, y, z)) {
-                    ore += 1;
-                }
-            }
-        }
+    for ore in &generator.ores {
+        let d = density(ore);
+        let name = &ore.config.block;
+        assert!(d > 0.001, "{name}: {:.2}% is ore", d * 100.0);
+        assert!(d < 0.15, "{name}: {:.2}% is ore", d * 100.0);
     }
-    let ratio = f64::from(ore) / f64::from(total);
-    assert!(ratio < 0.15, "{:.1}% of the ore band is ore", ratio * 100.0);
+}
+
+fn everywhere(block: &str, replaces: &str, y: Range<i32>) -> OreConfig {
+    OreConfig {
+        block: block.into(),
+        replaces: replaces.into(),
+        y,
+        scale: 1.0 / 5.0,
+        threshold: -2.0,
+    }
+}
+
+fn deep_blocks(generator: &mut NoiseGen) -> Vec<(BlockPos, BlockId)> {
+    let r = registry();
+    (-4..0)
+        .flat_map(|cy| {
+            let pos = ChunkPos::new(0, cy, 0);
+            let chunk = generator.generate_chunk(pos, &r);
+            LocalPos::all()
+                .map(move |p| (pos + p, chunk.get(p)))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+#[test]
+fn ores_stay_in_their_y_range() {
+    let r = registry();
+    let iron = r.get_id("nortech:iron_ore").unwrap();
+    let config = Config {
+        ores: vec![everywhere("nortech:iron_ore", "nortech:stone", -40..-30)],
+    };
+    let mut generator = NoiseGen::with_config(7, config);
+
+    for (pos, block) in deep_blocks(&mut generator) {
+        let below_surface =
+            pos.y() <= generator.surface_height(pos.x(), pos.z()) - DIRT_DEPTH;
+        let expected = below_surface && (-40..-30).contains(&pos.y());
+        assert_eq!(block == iron, expected, "at {pos:?}");
+    }
+}
+
+#[test]
+fn first_ore_in_the_list_wins() {
+    let r = registry();
+    let (iron, coal) = (
+        r.get_id("nortech:iron_ore").unwrap(),
+        r.get_id("nortech:coal_ore").unwrap(),
+    );
+    let config = Config {
+        ores: vec![
+            everywhere("nortech:coal_ore", "nortech:stone", -40..-30),
+            everywhere("nortech:iron_ore", "nortech:stone", -40..-30),
+        ],
+    };
+    let blocks = deep_blocks(&mut NoiseGen::with_config(7, config));
+
+    assert!(blocks.iter().any(|(_, b)| *b == coal));
+    assert!(blocks.iter().all(|(_, b)| *b != iron));
+}
+
+#[test]
+fn ores_only_replace_their_block() {
+    let r = registry();
+    let iron = r.get_id("nortech:iron_ore").unwrap();
+    let config = Config {
+        ores: vec![everywhere("nortech:iron_ore", "nortech:dirt", -64..64)],
+    };
+    let blocks = deep_blocks(&mut NoiseGen::with_config(7, config));
+
+    assert!(blocks.iter().all(|(_, b)| *b != iron));
+}
+
+#[test]
+fn no_ores_is_all_stone_underground() {
+    let r = registry();
+    let stone = r.get_id("nortech:stone").unwrap();
+    let mut generator = NoiseGen::with_config(7, Config { ores: vec![] });
+    let chunk = generator.generate_chunk(ChunkPos::new(0, -3, 0), &r);
+
+    assert!(LocalPos::all().all(|p| chunk.get(p) == stone));
+}
+
+#[test]
+fn ores_have_independent_noise() {
+    let ore = |block: &str| OreConfig {
+        block: block.into(),
+        replaces: "nortech:stone".into(),
+        y: -40..-10,
+        scale: 1.0 / 5.0,
+        threshold: 0.3,
+    };
+    let generator = NoiseGen::with_config(
+        7,
+        Config { ores: vec![ore("nortech:iron_ore"), ore("nortech:coal_ore")] },
+    );
+    let [a, b] = &generator.ores[..] else { unreachable!() };
+
+    let positions: Vec<_> = area(-40..-10).collect();
+    let both = positions.iter().filter(|p| a.at(**p) && b.at(**p)).count();
+    let overlap = both as f64 / positions.len() as f64;
+    let expected = density(a) * density(b);
+    assert!(
+        overlap < 3.0 * expected,
+        "overlap {:.3}%, expected about {:.3}%",
+        overlap * 100.0,
+        expected * 100.0
+    );
+}
+
+#[test]
+fn adding_an_ore_does_not_move_the_others() {
+    let iron = || OreConfig {
+        block: "nortech:iron_ore".into(),
+        replaces: "nortech:stone".into(),
+        y: -40..-10,
+        scale: 1.0 / 5.0,
+        threshold: 0.6,
+    };
+    let alone = NoiseGen::with_config(7, Config { ores: vec![iron()] });
+    let mut config = Config::default();
+    config
+        .ores
+        .insert(0, everywhere("nortech:coal_ore", "nortech:stone", 0..0));
+    config.ores.push(iron());
+    let crowded = NoiseGen::with_config(7, config);
+    let (a, b) = (&alone.ores[0], crowded.ores.last().unwrap());
+
+    assert!(area(-40..-10).all(|p| a.at(p) == b.at(p)));
+}
+
+#[test]
+fn name_hash_is_stable() {
+    assert_eq!(name_hash(""), 0x811c_9dc5);
+    assert_eq!(name_hash("a"), 0xe40c_292c);
 }
 
 #[test]
