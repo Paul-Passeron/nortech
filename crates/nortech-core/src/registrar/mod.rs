@@ -148,7 +148,7 @@ impl Registrar {
             let name = raw.mut_name();
             if name.contains(":") {
                 errs.push(RegistrarError::InvalidObjectName(name.clone()));
-                return vec![];
+                break;
             }
             *name = format!("{namespace}:{name}");
 
@@ -156,7 +156,7 @@ impl Registrar {
                 errs.push(RegistrarError::duplicate::<RawBlockDef>(
                     name.clone(),
                 ));
-                return vec![];
+                break;
             }
         }
 
