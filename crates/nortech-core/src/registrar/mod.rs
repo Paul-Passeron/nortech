@@ -189,20 +189,31 @@ impl Registrar {
 
         let raws = self.collect_raw_registries(p, namespace, &mut errs);
 
+        self.finish_add_data_dir(errs, raws)
+    }
+
+    fn finish_add_data_dir(
+        &mut self,
+        errs: Vec<RegistrarError>,
+        raws: RawRegistries,
+    ) -> Result<(), Vec<RegistrarError>> {
         if !errs.is_empty() {
             return Err(errs);
         }
+        self.extend_raw_registries(raws);
+        Ok(())
+    }
 
+    fn extend_raw_registries(&mut self, raws: RawRegistries) {
         self.block_names
             .extend(raws.blocks.iter().map(RawBlockDef::name).map(Into::into));
-        // The unwraps are fine since the blocks are checked above
+        // The unwraps are fine since the blocks are checked when building
+        // `RawRegistries`
         self.blocks.extend(raws.blocks);
         self.items.extend(raws.items).unwrap();
         self.tiers.extend(raws.tiers).unwrap();
         self.tool_kinds.extend(raws.tool_kinds).unwrap();
         self.recipes.extend(raws.recipes).unwrap();
-
-        Ok(())
     }
 
     fn collect_raw_registries(
