@@ -170,8 +170,9 @@ impl BreakingState {
         let speed_multiplier =
             drop_info(block, held_id, &items, &registry, &tiers).speed;
         let progress = breaking.progress;
-        breaking
-            .set(progress + time.delta_secs() / hardness * speed_multiplier);
+        breaking.set(
+            (time.delta_secs() / hardness).mul_add(speed_multiplier, progress),
+        );
         if breaking.progress < 1.0 {
             return;
         }
