@@ -204,17 +204,19 @@ impl Registrar {
             &mut errs,
         );
 
+        if !errs.is_empty() {
+            return Err(errs);
+        }
+
         self.block_names
             .extend(blocks.iter().map(RawBlockDef::name).map(Into::into));
+        // The unwraps are fine since the blocks are checked above
         self.blocks.extend(blocks);
         self.items.extend(items).unwrap();
         self.tiers.extend(tiers).unwrap();
         self.tool_kinds.extend(tool_kinds).unwrap();
         self.recipes.extend(recipes).unwrap();
 
-        if !errs.is_empty() {
-            return Err(errs);
-        }
         Ok(())
     }
 
