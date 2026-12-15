@@ -123,7 +123,7 @@ impl Server {
                 // Ensure they are the exact same tool
                 held == b.item
             }
-            (Some(_), Some(_)) | (None, Some(_)) | (Some(_), None) => false,
+            (Some(_) | None, Some(_)) | (Some(_), None) => false,
             (None, None) => true,
         };
 
