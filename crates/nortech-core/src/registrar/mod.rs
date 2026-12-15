@@ -142,18 +142,7 @@ impl Registrar {
         T: Namespaceable + for<'de> serde::Deserialize<'de>,
     {
         let mut names = HashSet::new();
-        let mut raws: Vec<T> = match read_ron(path) {
-            Ok(raws) => raws,
-            Err(err) => {
-                return match err {
-                    RegistrarError::Io(_) => vec![],
-                    err => {
-                        errs.push(err);
-                        vec![]
-                    }
-                };
-            }
-        };
+        let mut raws: Vec<T> = raws(path, errs);
 
         for raw in &mut raws {
             let name = raw.mut_name();
@@ -254,4 +243,16 @@ impl Registrar {
     pub fn link(self) -> Result<Regs, Vec<RegistrarError>> {
         todo!()
     }
+}
+
+fn raws<T>(path: impl AsRef<Path>, errs: &mut Vec<RegistrarError>) -> Vec<T>
+where
+    T: Namespaceable + for<'de> serde::Deserialize<'de>,
+{
+    match read_ron(path) {
+        Ok(raws) => return raws,
+        Err(RegistrarError::Io(_)) => {}
+        Err(err) => errs.push(err),
+    }
+    vec![]
 }
