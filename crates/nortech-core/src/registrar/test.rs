@@ -467,3 +467,108 @@ fn errors_in_several_entries_are_all_reported() {
     assert!(errs.iter().any(|e| is_unknown(e, "base:nope_a")), "{errs:?}");
     assert!(errs.iter().any(|e| is_unknown(e, "base:nope_b")), "{errs:?}");
 }
+
+fn is_duplicate_in(err: &RegistrarError, name: &str, registry: &str) -> bool {
+    matches!(
+        err,
+        RegistrarError::Duplicate { key, registry: r }
+            if key == name && r.ends_with(registry)
+    )
+}
+
+#[test]
+fn duplicate_errors_name_their_registry() {
+    let dir = DataDir::new(&[
+        (
+            "items.ron",
+            r#"[(name: "coal", texture: "a.png"),
+                (name: "coal", texture: "b.png")]"#,
+        ),
+        (
+            "recipes.ron",
+            r#"[Shapeless(name: "r", ingredients: ["coal"], result: ("coal", 1)),
+                Shapeless(name: "r", ingredients: ["coal"], result: ("coal", 1))]"#,
+        ),
+    ]);
+    let errs = Registrar::new().add_data_dir("base", dir.path()).unwrap_err();
+
+    assert!(
+        errs.iter().any(|e| is_duplicate_in(e, "base:coal", "RawItemDef")),
+        "{errs:?}"
+    );
+    assert!(
+        errs.iter().any(|e| is_duplicate_in(e, "base:r", "RawRecipe")),
+        "{errs:?}"
+    );
+}
+
+#[test]
+fn every_bad_reference_of_one_block_is_reported() {
+    let errs = unwrap_errs(link_one(
+        "base",
+        &[(
+            "blocks.ron",
+            r#"[(name: "ore", item: "nope_item", entity: "nope_entity",
+                 tool: "nope_tool", tier: "nope_tier")]"#,
+        )],
+    ));
+
+    for name in ["nope_item", "nope_entity", "nope_tool", "nope_tier"] {
+        let name = format!("base:{name}");
+        assert!(errs.iter().any(|e| is_unknown(e, &name)), "{name}: {errs:?}");
+    }
+}
+
+#[test]
+fn every_bad_reference_of_one_item_is_reported() {
+    let errs = unwrap_errs(link_one(
+        "base",
+        &[(
+            "items.ron",
+            r#"[(name: "pick", texture: "pick.png", block: "nope_block",
+                 tool_kind: "nope_tool", tier: "nope_tier")]"#,
+        )],
+    ));
+
+    for name in ["nope_block", "nope_tool", "nope_tier"] {
+        let name = format!("base:{name}");
+        assert!(errs.iter().any(|e| is_unknown(e, &name)), "{name}: {errs:?}");
+    }
+}
+
+#[test]
+fn every_bad_name_in_one_file_is_reported() {
+    let dir = DataDir::new(&[(
+        "items.ron",
+        r#"[(name: "other:a", texture: "a.png"),
+            (name: "other:b", texture: "b.png"),
+            (name: "c", texture: "c.png"),
+            (name: "c", texture: "c.png"),
+            (name: "d", texture: "d.png"),
+            (name: "d", texture: "d.png")]"#,
+    )]);
+    let errs = Registrar::new().add_data_dir("base", dir.path()).unwrap_err();
+
+    for name in ["other:a", "other:b"] {
+        assert!(
+            errs.iter().any(|e| matches!(
+                e,
+                RegistrarError::InvalidObjectName(n) if n == name
+            )),
+            "{name}: {errs:?}"
+        );
+    }
+    for name in ["base:c", "base:d"] {
+        assert!(errs.iter().any(|e| is_duplicate(e, name)), "{name}: {errs:?}");
+    }
+}
+
+#[test]
+fn unreadable_registry_file_is_an_error() {
+    // A directory where a file is expected: it exists, but can't be read.
+    let dir = DataDir::new(&[]);
+    fs::create_dir(dir.path().join("items.ron")).unwrap();
+    let errs = Registrar::new().add_data_dir("base", dir.path()).unwrap_err();
+
+    assert!(matches!(errs.as_slice(), [RegistrarError::Io(_)]), "{errs:?}");
+}
