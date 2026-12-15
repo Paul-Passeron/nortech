@@ -1,12 +1,15 @@
 use std::f32::consts::PI;
 
-use bevy::{light::NotShadowCaster, prelude::*};
+use bevy::{
+    camera::visibility::RenderLayers, light::NotShadowCaster, prelude::*,
+};
 use nortech_core::{items::ItemStack, registry::items::ItemId};
 
 use crate::{
     player::{
         Player,
         inventory::{InventoryComponent, PlayerInventoryState},
+        movement::fly_projection,
     },
     registry::ItemRegistryRes,
     render::{
@@ -19,6 +22,8 @@ use crate::{
 };
 
 pub struct HandPlugin;
+
+pub const HAND_RENDER_LAYER: usize = 1;
 
 #[derive(Component)]
 struct Hand {
@@ -34,6 +39,10 @@ impl HandPlugin {
     const SPRITE_SIZE: f32 = 0.4;
     const ITEM_TILT: f32 = 0.6;
 
+    const fn layer() -> RenderLayers {
+        RenderLayers::layer(HAND_RENDER_LAYER)
+    }
+
     fn spawn_hand(
         add: On<Add<Player>>,
         mut commands: Commands,
@@ -47,8 +56,19 @@ impl HandPlugin {
             Transform::from_translation(Self::ARM_OFFSET)
                 .with_rotation(Quat::from_euler(EulerRot::YXZ, 0.15, 0.1, 0.0)),
             NotShadowCaster,
+            Self::layer(),
         );
-        commands.entity(add.entity).with_child(arm);
+        let camera = (
+            Camera3d::default(),
+            Camera {
+                order: 1,
+                clear_color: ClearColorConfig::None,
+                ..default()
+            },
+            fly_projection(),
+            Self::layer(),
+        );
+        commands.entity(add.entity).with_child(arm).with_child(camera);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -100,7 +120,7 @@ impl HandPlugin {
                 Some((mesh, material.0.clone()))
             });
 
-        let common = (NotShadowCaster, ChildOf(hand_entity));
+        let common = (NotShadowCaster, Self::layer(), ChildOf(hand_entity));
         let held = if let Some((mesh, material)) = block {
             commands.spawn((
                 common,
