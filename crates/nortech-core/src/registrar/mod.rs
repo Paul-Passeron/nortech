@@ -18,6 +18,9 @@ use crate::{
 
 pub mod error;
 
+#[cfg(test)]
+mod test;
+
 pub struct Registrar {
     blocks: RawBlockRegistry,
     items: RawItemRegistry,
