@@ -47,6 +47,15 @@ const MIN_COAL_ORE_SPAWN: i32 = -40;
 
 const COAL_ORE_THRESHOLD: f64 = 0.5;
 
+pub struct Config {
+    pub surface_main: BlockId,
+    pub surface_detail: BlockId,
+    pub filler: BlockId,
+    pub tree_log: BlockId,
+    pub tree_leave: BlockId,
+    pub ores: Vec<BlockId>,
+}
+
 /// Heightmap terrain: every `(x, z)` column gets a surface height from two
 /// layers of Perlin noise, stone below it with a few blocks of dirt on top.
 pub struct NoiseGen {
