@@ -9,7 +9,7 @@ use nortech_server::{Server, run_server, world_gen::noise_gen::NoiseGen};
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
 pub struct CliArgs {
-    #[arg(short, long)]
+    #[arg(short, long, default_value_t = 0xdead_beef)]
     pub seed: u32,
 
     #[arg(short, long, default_value_t = "127.0.0.1:0".into())]
