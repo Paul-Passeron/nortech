@@ -100,6 +100,14 @@ impl Namespaceable for RawRecipe {
     }
 }
 
+struct RawRegistries {
+    blocks: Vec<RawBlockDef>,
+    items: Vec<RawItemDef>,
+    tiers: Vec<TierDef>,
+    tool_kinds: Vec<ToolKindDef>,
+    recipes: Vec<RawRecipe>,
+}
+
 impl Registrar {
     pub fn new() -> Self {
         Self {
@@ -177,47 +185,57 @@ impl Registrar {
         let namespace = namespace.into();
         let mut errs = vec![];
 
-        // First, we collect raw registries, namespaced
-        let blocks = self.get_raw_in_data_dir::<RawBlockDef>(
-            &namespace,
-            p.join("blocks.ron"),
-            &mut errs,
-        );
-        let items = self.get_raw_in_data_dir::<RawItemDef>(
-            &namespace,
-            p.join("items.ron"),
-            &mut errs,
-        );
-        let tiers = self.get_raw_in_data_dir::<TierDef>(
-            &namespace,
-            p.join("tiers.ron"),
-            &mut errs,
-        );
-        let tool_kinds = self.get_raw_in_data_dir::<ToolKindDef>(
-            &namespace,
-            p.join("tool_kinds.ron"),
-            &mut errs,
-        );
-        let recipes = self.get_raw_in_data_dir::<RawRecipe>(
-            &namespace,
-            p.join("recipes.ron"),
-            &mut errs,
-        );
+        let raws = self.collect_raw_registries(p, namespace, &mut errs);
 
         if !errs.is_empty() {
             return Err(errs);
         }
 
         self.block_names
-            .extend(blocks.iter().map(RawBlockDef::name).map(Into::into));
+            .extend(raws.blocks.iter().map(RawBlockDef::name).map(Into::into));
         // The unwraps are fine since the blocks are checked above
-        self.blocks.extend(blocks);
-        self.items.extend(items).unwrap();
-        self.tiers.extend(tiers).unwrap();
-        self.tool_kinds.extend(tool_kinds).unwrap();
-        self.recipes.extend(recipes).unwrap();
+        self.blocks.extend(raws.blocks);
+        self.items.extend(raws.items).unwrap();
+        self.tiers.extend(raws.tiers).unwrap();
+        self.tool_kinds.extend(raws.tool_kinds).unwrap();
+        self.recipes.extend(raws.recipes).unwrap();
 
         Ok(())
+    }
+
+    fn collect_raw_registries(
+        &mut self,
+        p: &Path,
+        namespace: String,
+        errs: &mut Vec<RegistrarError>,
+    ) -> RawRegistries {
+        // First, we collect raw registries, namespaced
+        let blocks = self.get_raw_in_data_dir::<RawBlockDef>(
+            &namespace,
+            p.join("blocks.ron"),
+            errs,
+        );
+        let items = self.get_raw_in_data_dir::<RawItemDef>(
+            &namespace,
+            p.join("items.ron"),
+            errs,
+        );
+        let tiers = self.get_raw_in_data_dir::<TierDef>(
+            &namespace,
+            p.join("tiers.ron"),
+            errs,
+        );
+        let tool_kinds = self.get_raw_in_data_dir::<ToolKindDef>(
+            &namespace,
+            p.join("tool_kinds.ron"),
+            errs,
+        );
+        let recipes = self.get_raw_in_data_dir::<RawRecipe>(
+            &namespace,
+            p.join("recipes.ron"),
+            errs,
+        );
+        RawRegistries { blocks, items, tiers, tool_kinds, recipes }
     }
 
     pub fn link(self) -> Result<Regs, Vec<RegistrarError>> {
