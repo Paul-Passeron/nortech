@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use noise::{NoiseFn, Perlin};
 use nortech_core::{
     BlockId, BlockPos, CHUNK_SIZE, Chunk, ChunkPos, LocalPos,
@@ -29,65 +31,105 @@ const GRASS_THRESHOLD: f64 = 0.2;
 
 const COLUMN_COUNT: usize = (CHUNK_SIZE * CHUNK_SIZE) as usize;
 
-const IRON_ORE_SCALE: f64 = 1.0 / 5.0;
+#[derive(Debug, Clone, PartialEq)]
+pub struct OreConfig {
+    pub block: String,
+    pub replaces: String,
+    pub y: Range<i32>,
+    pub scale: f64,
+    pub threshold: f64,
+}
 
-/// Iron ore spawns in stone with `MIN_IRON_ORE_SPAWN <= y <
-/// MAX_IRON_ORE_SPAWN`.
-const MAX_IRON_ORE_SPAWN: i32 = -10;
-const MIN_IRON_ORE_SPAWN: i32 = -40;
-
-/// Iron ore spawns where its noise is above this. Perlin noise is centered on
-/// 0, so the higher this is, the rarer and smaller the veins.
-const IRON_ORE_THRESHOLD: f64 = 0.6;
-
-const COAL_ORE_SCALE: f64 = 1.0 / 3.0;
-
-const MAX_COAL_ORE_SPAWN: i32 = -10;
-const MIN_COAL_ORE_SPAWN: i32 = -40;
-
-const COAL_ORE_THRESHOLD: f64 = 0.5;
-
+#[derive(Debug, Clone, PartialEq)]
 pub struct Config {
-    pub surface_main: BlockId,
-    pub surface_detail: BlockId,
-    pub filler: BlockId,
-    pub tree_log: BlockId,
-    pub tree_leave: BlockId,
-    pub ores: Vec<BlockId>,
+    pub ores: Vec<OreConfig>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            ores: vec![
+                OreConfig {
+                    block: "nortech:iron_ore".into(),
+                    replaces: "nortech:stone".into(),
+                    y: -40..-10,
+                    scale: 1.0 / 5.0,
+                    threshold: 0.6,
+                },
+                OreConfig {
+                    block: "nortech:coal_ore".into(),
+                    replaces: "nortech:stone".into(),
+                    y: -40..-10,
+                    scale: 1.0 / 3.0,
+                    threshold: 0.5,
+                },
+            ],
+        }
+    }
+}
+
+struct Ore {
+    config: OreConfig,
+    noise: Perlin,
+}
+
+impl Ore {
+    fn new(seed: u32, config: OreConfig) -> Self {
+        let noise = Perlin::new(seed ^ name_hash(&config.block));
+        Self { config, noise }
+    }
+
+    fn at(&self, pos: BlockPos) -> bool {
+        if !self.config.y.contains(&pos.y()) {
+            return false;
+        }
+        let scale = self.config.scale;
+        let (x, y, z) =
+            (f64::from(pos.x()), f64::from(pos.y()), f64::from(pos.z()));
+        self.noise.get([x * scale, y * scale, z * scale])
+            > self.config.threshold
+    }
+}
+
+fn name_hash(name: &str) -> u32 {
+    name.bytes()
+        .fold(0x811c_9dc5, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193))
 }
 
 /// Heightmap terrain: every `(x, z)` column gets a surface height from two
 /// layers of Perlin noise, stone below it with a few blocks of dirt on top.
 pub struct NoiseGen {
-    /// Large, smooth hills.
     terrain: Perlin,
-    /// Small bumps on top of the hills.
     detail: Perlin,
-    // Chooses whether to use grass or dirt for the terrain
     grass: Perlin,
-    /// Where iron ore veins are.
-    iron_ore: Perlin,
-    /// Where coal ore veins are.
-    coal_ore: Perlin,
-
-    /// Seed of the tree hash (see `trees`).
+    ores: Vec<Ore>,
+    ore_y: Range<i32>,
     tree_seed: u32,
 }
 
 impl NoiseGen {
     pub fn new(seed: u32) -> Self {
+        Self::with_config(seed, Config::default())
+    }
+
+    pub fn with_config(seed: u32, config: Config) -> Self {
         let terrain = seed;
         let grass = terrain.wrapping_mul(31).wrapping_add(1);
         let detail = grass.wrapping_mul(31).wrapping_add(1);
-        let iron_ore = detail.wrapping_mul(31).wrapping_add(1);
-        let coal_ore = iron_ore.wrapping_mul(31).wrapping_add(1);
-        let tree_seed = coal_ore.wrapping_mul(31).wrapping_add(1);
+        let ores = detail.wrapping_mul(31).wrapping_add(1);
+        let tree_seed = ores.wrapping_mul(31).wrapping_add(1);
+        let ore_y = config
+            .ores
+            .iter()
+            .map(|ore| ore.y.clone())
+            .reduce(|a, b| a.start.min(b.start)..a.end.max(b.end))
+            .unwrap_or(0..0);
         Self {
             terrain: Perlin::new(terrain),
             grass: Perlin::new(grass),
             detail: Perlin::new(detail),
-            iron_ore: Perlin::new(iron_ore),
-            coal_ore: Perlin::new(coal_ore),
+            ores: config.ores.into_iter().map(|c| Ore::new(ores, c)).collect(),
+            ore_y,
             tree_seed,
         }
     }
@@ -96,34 +138,6 @@ impl NoiseGen {
         let (x, z) = (f64::from(x), f64::from(z));
         let grass = self.grass.get([x * GRASS_SCALE, z * GRASS_SCALE]);
         grass < GRASS_THRESHOLD
-    }
-
-    fn iron_ore(&self, pos: BlockPos) -> bool {
-        if !(MIN_IRON_ORE_SPAWN..MAX_IRON_ORE_SPAWN).contains(&pos.y()) {
-            return false;
-        }
-        let (x, y, z) =
-            (f64::from(pos.x()), f64::from(pos.y()), f64::from(pos.z()));
-        let ore = self.iron_ore.get([
-            x * IRON_ORE_SCALE,
-            y * IRON_ORE_SCALE,
-            z * IRON_ORE_SCALE,
-        ]);
-        ore > IRON_ORE_THRESHOLD
-    }
-
-    fn coal_ore(&self, pos: BlockPos) -> bool {
-        if !(MIN_COAL_ORE_SPAWN..MAX_COAL_ORE_SPAWN).contains(&pos.y()) {
-            return false;
-        }
-        let (x, y, z) =
-            (f64::from(pos.x()), f64::from(pos.y()), f64::from(pos.z()));
-        let ore = self.coal_ore.get([
-            x * COAL_ORE_SCALE,
-            y * COAL_ORE_SCALE,
-            z * COAL_ORE_SCALE,
-        ]);
-        ore > COAL_ORE_THRESHOLD
     }
 }
 
@@ -196,8 +210,16 @@ impl NoiseGen {
         let stone_id = registry.get_id("nortech:stone").unwrap();
         let dirt_id = registry.get_id("nortech:dirt").unwrap();
         let grass_id = registry.get_id("nortech:grass").unwrap();
-        let iron_ore_id = registry.get_id("nortech:iron_ore").unwrap();
-        let coal_ore_id = registry.get_id("nortech:coal_ore").unwrap();
+
+        let ores: Vec<_> = self
+            .ores
+            .iter()
+            .map(|ore| {
+                let block = registry.get_id(&ore.config.block).unwrap();
+                let replaces = registry.get_id(&ore.config.replaces).unwrap();
+                (ore, block, replaces)
+            })
+            .collect();
 
         let chunk_bottom = origin.y();
         let chunk_top = origin.y() + CHUNK_SIZE - 1;
@@ -207,8 +229,8 @@ impl NoiseGen {
         if chunk_bottom > highest_surface {
             return Chunk::empty();
         }
-        let overlaps_ore = chunk_bottom < MAX_IRON_ORE_SPAWN
-            && chunk_top >= MIN_IRON_ORE_SPAWN;
+        let overlaps_ore =
+            chunk_bottom < self.ore_y.end && chunk_top >= self.ore_y.start;
         if chunk_top <= lowest_surface - DIRT_DEPTH && !overlaps_ore {
             return Chunk::from_function(|_| stone_id);
         }
@@ -222,12 +244,12 @@ impl NoiseGen {
             } else if y > surface - DIRT_DEPTH {
                 let grass = self.grass((pos + local).x(), (pos + local).z());
                 if grass { grass_id } else { dirt_id }
-            } else if self.iron_ore(current_pos) {
-                iron_ore_id
-            } else if self.coal_ore(current_pos) {
-                coal_ore_id
             } else {
-                stone_id
+                ores.iter()
+                    .find(|(ore, _, replaces)| {
+                        *replaces == stone_id && ore.at(current_pos)
+                    })
+                    .map_or(stone_id, |(_, block, _)| *block)
             }
         })
     }
