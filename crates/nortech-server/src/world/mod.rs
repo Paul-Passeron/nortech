@@ -254,10 +254,10 @@ impl Server {
         if previous_block == BlockId::AIR {
             return;
         }
-        if new_block != BlockId::AIR {
-            self.reset_breakings_at(pos);
-        } else {
+        if new_block == BlockId::AIR {
             self.remove_breakings_at(pos);
+        } else {
+            self.reset_breakings_at(pos);
         }
 
         if drop {
