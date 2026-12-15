@@ -203,7 +203,7 @@ impl Registrar {
         errs: &mut Vec<RegistrarError>,
     ) -> Vec<T>
     where
-        T: Namespaceable + for<'de> serde::Deserialize<'de>,
+        T: Namespaceable + RegistryObject + for<'de> serde::Deserialize<'de>,
     {
         let mut names = HashSet::new();
         let mut raws: Vec<T> = raws(path, errs);
@@ -218,15 +218,13 @@ impl Registrar {
             let name = raw.mut_name();
             if name.contains(":") {
                 errs.push(RegistrarError::InvalidObjectName(name.clone()));
-                break;
+                continue;
             }
             *name = format!("{namespace}:{name}");
 
             if !names.insert(name.as_str()) || T::in_registrar(self, name) {
-                errs.push(RegistrarError::duplicate::<RawBlockDef>(
-                    name.clone(),
-                ));
-                break;
+                errs.push(RegistrarError::duplicate::<T>(name.clone()));
+                continue;
             }
         }
 
@@ -335,21 +333,21 @@ impl Registrar {
         errs: &mut Vec<RegistrarError>,
         block: &RawBlockDef,
     ) -> Option<BlockDef> {
-        let item = Self::lookup(&self.items, block.item.as_deref(), errs)?;
+        let item = Self::lookup(&self.items, block.item.as_deref(), errs);
         let entity =
-            Self::lookup(&self.entities, block.entity.as_deref(), errs)?;
-        let tool = Self::lookup(&self.tool_kinds, block.tool.as_deref(), errs)?;
-        let tier = Self::lookup(&self.tiers, block.tier.as_deref(), errs)?;
+            Self::lookup(&self.entities, block.entity.as_deref(), errs);
+        let tool = Self::lookup(&self.tool_kinds, block.tool.as_deref(), errs);
+        let tier = Self::lookup(&self.tiers, block.tier.as_deref(), errs);
         Some(BlockDef {
             name: block.name.clone(),
             solid: block.solid,
             texture: block.texture.clone(),
-            item,
-            entity,
+            item: item?,
+            entity: entity?,
             seethrough: block.seethrough,
             hardness: block.hardness,
-            tool,
-            tier,
+            tool: tool?,
+            tier: tier?,
         })
     }
 
@@ -358,20 +356,21 @@ impl Registrar {
         errs: &mut Vec<RegistrarError>,
         item: &RawItemDef,
     ) -> Option<ItemDef> {
-        let block = Self::lookup(&self.blocks, item.block.as_deref(), errs)?;
+        // Every lookup runs before any `?`, so each bad reference is reported.
+        let block = Self::lookup(&self.blocks, item.block.as_deref(), errs);
         let tool_kind =
-            Self::lookup(&self.tool_kinds, item.tool_kind.as_deref(), errs)?;
-        let tier = Self::lookup(&self.tiers, item.tier.as_deref(), errs)?;
+            Self::lookup(&self.tool_kinds, item.tool_kind.as_deref(), errs);
+        let tier = Self::lookup(&self.tiers, item.tier.as_deref(), errs);
 
         Some(ItemDef {
             name: item.name.clone(),
             default_stack_size: item.default_stack_size,
-            block,
+            block: block?,
             texture: item.texture.clone(),
             fuel: item.fuel,
-            tool_kind,
+            tool_kind: tool_kind?,
             speed_multiplier: item.speed_multiplier.max(1e-6),
-            tier,
+            tier: tier?,
         })
     }
 
@@ -406,7 +405,7 @@ impl Registrar {
             };
 
             if let Err(err) = recipe_reg.insert(recipe).map_err(|err| {
-                RegistrarError::duplicate::<ItemDef>(err.name().to_owned())
+                RegistrarError::duplicate::<Recipe>(err.name().to_owned())
             }) {
                 errs.push(err);
             }
@@ -456,7 +455,8 @@ where
 {
     match read_ron(path) {
         Ok(raws) => return raws,
-        Err(RegistrarError::Io(_)) => {}
+        Err(RegistrarError::Io(err))
+            if err.kind() == std::io::ErrorKind::NotFound => {}
         Err(err) => errs.push(err),
     }
     vec![]
