@@ -1,13 +1,15 @@
 use serde::{Deserialize, Serialize};
 
-use crate::registry::{
-    Registry, RegistryId, RegistryObject,
-    blocks::BlockRegistry,
-    items::{ItemId, ItemRegistry},
-    recipes::{
-        shaped::{RawShapedRecipe, ShapedRecipe},
-        shapeless::{RawShapelessRecipe, ShapelessRecipe},
-        smelting::{RawSmeltingRecipe, SmeltingRecipe},
+use crate::{
+    BlockId,
+    registry::{
+        Registry, RegistryId, RegistryObject,
+        items::ItemId,
+        recipes::{
+            shaped::{RawShapedRecipe, ShapedRecipe},
+            shapeless::{RawShapelessRecipe, ShapelessRecipe},
+            smelting::{RawSmeltingRecipe, SmeltingRecipe},
+        },
     },
 };
 
@@ -84,10 +86,13 @@ impl RegistryObject for RawRecipe {
 }
 
 impl RawRecipe {
-    pub fn resolve(
+    pub fn resolve<
+        Block: RegistryObject<Id = BlockId>,
+        Item: RegistryObject<Id = ItemId>,
+    >(
         &self,
-        block_registry: &BlockRegistry,
-        item_registry: &ItemRegistry,
+        block_registry: &Registry<Block>,
+        item_registry: &Registry<Item>,
     ) -> Option<Recipe> {
         match self {
             Self::Smelting(raw_smelting_recipe) => Some(Recipe::Smelting(

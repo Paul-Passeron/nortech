@@ -98,28 +98,9 @@ pub struct Server {
 
 impl Server {
     pub fn new<T: WorldGen + 'static>(generator: T) -> Self {
-        let (registries, entities) = get_linked_registries(
-            PathBuf::from(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/assets/registries/blocks.ron"
-            )),
-            PathBuf::from(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/assets/registries/items.ron"
-            )),
-            PathBuf::from(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/assets/registries/recipes.ron"
-            )),
-            PathBuf::from(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/assets/registries/tool_kinds.ron"
-            )),
-            PathBuf::from(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/assets/registries/tiers.ron"
-            )),
-        )
+        let (registries, entities) = get_linked_registries(PathBuf::from(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/assets/registries"),
+        ))
         .unwrap();
 
         Self {

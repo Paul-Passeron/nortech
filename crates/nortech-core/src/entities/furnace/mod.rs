@@ -44,6 +44,7 @@ impl Default for FurnaceEntity {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct Furnace;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
