@@ -9,7 +9,7 @@ pub enum RegistrarError {
     Parse(ron::error::SpannedError),
     Unknown { registry: String, key: String },
     Duplicate { registry: String, key: String },
-    InvalidRecipe,
+    InvalidRecipe(String),
 }
 
 impl RegistrarError {

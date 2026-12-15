@@ -6,10 +6,10 @@ use crate::{
     registrar::error::RegistrarError,
     registry::{
         Registries, Registry, RegistryObject,
-        blocks::RawBlockDef,
+        blocks::{BlockDef, BlockRegistry, RawBlockDef, RawBlockRegistry},
         entities::BlockEntityTypeRegistry,
-        items::{RawItemDef, RawItemRegistry},
-        recipes::{RawRecipe, RawRecipeRegistry},
+        items::{ItemDef, ItemRegistry, RawItemDef, RawItemRegistry},
+        recipes::{RawRecipe, RawRecipeRegistry, Recipe, RecipeRegistry},
         tiers::{TierDef, TierRegistry},
         tool_kinds::{ToolKindDef, ToolKindRegistry},
     },
@@ -17,15 +17,13 @@ use crate::{
 
 pub mod error;
 
-#[derive(Debug, Clone)]
 pub struct Registrar {
-    blocks: Vec<RawBlockDef>,
-    block_names: HashSet<String>,
-
+    blocks: RawBlockRegistry,
     items: RawItemRegistry,
     recipes: RawRecipeRegistry,
     tool_kinds: ToolKindRegistry,
     tiers: TierRegistry,
+    entities: BlockEntityTypeRegistry,
 }
 
 type Regs = (Registries, BlockEntityTypeRegistry);
@@ -52,7 +50,7 @@ impl Namespaceable for RawBlockDef {
     }
 
     fn in_registrar(registrar: &Registrar, name: &str) -> bool {
-        registrar.block_names.contains(name)
+        registrar.blocks.get_id(name).is_some()
     }
 }
 
@@ -111,25 +109,13 @@ struct RawRegistries {
 impl Registrar {
     pub fn new() -> Self {
         Self {
-            blocks: Vec::new(),
-            block_names: HashSet::new(),
+            blocks: RawBlockRegistry::with_air(),
             items: Registry::new(),
             recipes: Registry::new(),
             tool_kinds: Registry::new(),
             tiers: Registry::new(),
+            entities: Registry::new(),
         }
-    }
-
-    pub fn snapshot<T, Err>(
-        &mut self,
-        f: impl Fn(&mut Self) -> Result<T, Err>,
-    ) -> Result<T, Err> {
-        // TODO: Maybe try to use the monotonicity of the registries instead of
-        // cloning them (Discard every registry greater than the current one)
-        let mut this = self.clone();
-        let res = f(&mut this)?;
-        *self = this;
-        Ok(res)
     }
 
     fn get_raw_in_data_dir<T>(
@@ -194,11 +180,9 @@ impl Registrar {
     }
 
     fn extend_raw_registries(&mut self, raws: RawRegistries) {
-        self.block_names
-            .extend(raws.blocks.iter().map(RawBlockDef::name).map(Into::into));
         // The unwraps are fine since the blocks are checked when building
         // `RawRegistries`
-        self.blocks.extend(raws.blocks);
+        self.blocks.extend(raws.blocks).unwrap();
         self.items.extend(raws.items).unwrap();
         self.tiers.extend(raws.tiers).unwrap();
         self.tool_kinds.extend(raws.tool_kinds).unwrap();
@@ -240,8 +224,158 @@ impl Registrar {
         RawRegistries { blocks, items, tiers, tool_kinds, recipes }
     }
 
+    fn lookup<T>(
+        r: &Registry<T>,
+        query: Option<&str>,
+        errs: &mut Vec<RegistrarError>,
+    ) -> Option<Option<T::Id>>
+    where
+        T: RegistryObject,
+    {
+        match lookup_registry(r, query) {
+            Ok(x) => Some(x),
+            Err(err) => {
+                errs.push(err);
+                None
+            }
+        }
+    }
+
+    fn get_block_reg(
+        &self,
+        errs: &mut Vec<RegistrarError>,
+    ) -> Registry<BlockDef> {
+        let mut block_reg = BlockRegistry::with_air();
+        for (_, block) in self.blocks.iter() {
+            let block_def = match self.get_block_def(errs, block) {
+                Some(value) => value,
+                None => continue,
+            };
+
+            match block_reg
+                .insert(block_def)
+                .map_err(|err| RegistrarError::duplicate::<BlockDef>(err.name))
+            {
+                Ok(_id) => (),
+                Err(err) => errs.push(err),
+            }
+        }
+        block_reg
+    }
+
+    fn get_block_def(
+        &self,
+        errs: &mut Vec<RegistrarError>,
+        block: &RawBlockDef,
+    ) -> Option<BlockDef> {
+        let item = Self::lookup(&self.items, block.item.as_deref(), errs)?;
+        let entity =
+            Self::lookup(&self.entities, block.entity.as_deref(), errs)?;
+        let tool = Self::lookup(&self.tool_kinds, block.tool.as_deref(), errs)?;
+        let tier = Self::lookup(&self.tiers, block.tier.as_deref(), errs)?;
+        Some(BlockDef {
+            name: block.name.clone(),
+            solid: block.solid,
+            texture: block.texture.clone(),
+            item,
+            entity,
+            seethrough: block.seethrough,
+            hardness: block.hardness,
+            tool,
+            tier,
+        })
+    }
+
+    fn get_item_def(
+        &self,
+        errs: &mut Vec<RegistrarError>,
+        item: &RawItemDef,
+    ) -> Option<ItemDef> {
+        let block = Self::lookup(&self.blocks, item.block.as_deref(), errs)?;
+        let tool_kind =
+            Self::lookup(&self.tool_kinds, item.tool_kind.as_deref(), errs)?;
+        let tier = Self::lookup(&self.tiers, item.tier.as_deref(), errs)?;
+
+        Some(ItemDef {
+            name: item.name.clone(),
+            default_stack_size: item.default_stack_size,
+            block,
+            texture: item.texture.clone(),
+            fuel: item.fuel,
+            tool_kind,
+            speed_multiplier: item.speed_multiplier.max(1e-6),
+            tier,
+        })
+    }
+
+    fn get_item_reg(
+        &self,
+        errs: &mut Vec<RegistrarError>,
+    ) -> Registry<ItemDef> {
+        let mut item_reg = ItemRegistry::new();
+        for (_, item) in self.items.iter() {
+            let Some(item_def) = self.get_item_def(errs, item) else {
+                continue;
+            };
+
+            if let Err(err) = item_reg
+                .insert(item_def)
+                .map_err(|err| RegistrarError::duplicate::<ItemDef>(err.name))
+            {
+                errs.push(err);
+            }
+        }
+        item_reg
+    }
+
+    fn get_recipe_reg(
+        &self,
+        errs: &mut Vec<RegistrarError>,
+    ) -> Registry<Recipe> {
+        let mut recipe_reg = RecipeRegistry::new();
+        for (_, recipe) in self.recipes.iter() {
+            let Some(recipe) = self.get_recipe(errs, recipe) else {
+                continue;
+            };
+
+            if let Err(err) = recipe_reg.insert(recipe).map_err(|err| {
+                RegistrarError::duplicate::<ItemDef>(err.name().to_owned())
+            }) {
+                errs.push(err);
+            }
+        }
+        recipe_reg
+    }
+
+    fn get_recipe(
+        &self,
+        errs: &mut Vec<RegistrarError>,
+        recipe: &RawRecipe,
+    ) -> Option<Recipe> {
+        let Some(recipe) = recipe.resolve(&self.blocks, &self.items) else {
+            errs.push(RegistrarError::InvalidRecipe(recipe.name().to_owned()));
+            return None;
+        };
+        Some(recipe)
+    }
+
     pub fn link(self) -> Result<Regs, Vec<RegistrarError>> {
-        todo!()
+        let mut errs = vec![];
+
+        let block_reg = self.get_block_reg(&mut errs);
+        let item_reg = self.get_item_reg(&mut errs);
+        let recipe_reg = self.get_recipe_reg(&mut errs);
+
+        Ok((
+            Registries {
+                blocks: block_reg,
+                items: item_reg,
+                recipes: recipe_reg,
+                tool_kinds: self.tool_kinds,
+                tiers: self.tiers,
+            },
+            self.entities,
+        ))
     }
 }
 
@@ -255,4 +389,17 @@ where
         Err(err) => errs.push(err),
     }
     vec![]
+}
+
+fn lookup_registry<T: RegistryObject>(
+    r: &Registry<T>,
+    query: Option<&str>,
+) -> Result<Option<T::Id>, RegistrarError> {
+    let Some(name) = query else {
+        return Ok(None);
+    };
+    let Some(id) = r.get_id(name) else {
+        return Err(RegistrarError::unknown::<T>(name));
+    };
+    Ok(Some(id))
 }

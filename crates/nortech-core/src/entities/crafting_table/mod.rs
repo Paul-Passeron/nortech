@@ -24,6 +24,7 @@ pub struct CraftingTableEntity {
     inventory: Inventory,
 }
 
+#[derive(Clone, Copy)]
 pub struct CraftingTable;
 
 impl Default for CraftingTableEntity {
