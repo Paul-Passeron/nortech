@@ -86,17 +86,94 @@ pub fn get_linked_registries(
             |err: DuplicateName| RegistryError::duplicate::<RawItemDef>(err.0),
         )?;
 
-    let mut block_reg = BlockRegistry::with_air();
-    let mut item_reg = ItemRegistry::new();
-    let mut recipe_reg = RecipeRegistry::new();
-
     let entities = get_default_entity_registry()?;
 
+    let block_reg = get_block_reg(
+        blocks,
+        &tool_kind_reg,
+        &tier_reg,
+        &raw_items,
+        &entities,
+    )?;
+
+    let item_reg =
+        get_item_reg(&tool_kind_reg, &tier_reg, raw_items, &block_reg)?;
+
+    let recipe_reg = get_recipe_reg(raw_recipes, &block_reg, &item_reg)?;
+
+    Ok((
+        Registries {
+            blocks: block_reg,
+            items: item_reg,
+            recipes: recipe_reg,
+            tool_kinds: tool_kind_reg,
+            tiers: tier_reg,
+        },
+        entities,
+    ))
+}
+
+fn get_recipe_reg(
+    raw_recipes: Registry<RawRecipe>,
+    block_reg: &Registry<BlockDef>,
+    item_reg: &Registry<ItemDef>,
+) -> Result<Registry<Recipe>, RegistryError> {
+    let mut recipe_reg = RecipeRegistry::new();
+    for (_, recipe) in raw_recipes.iter() {
+        recipe_reg
+            .insert(
+                recipe
+                    .resolve(block_reg, item_reg)
+                    .ok_or(RegistryError::InvalidRecipe)?,
+            )
+            .map_err(|err| RegistryError::duplicate::<Recipe>(err.name()))?;
+    }
+    Ok(recipe_reg)
+}
+
+fn get_item_reg(
+    tool_kind_reg: &Registry<nortech_core::registry::tool_kinds::ToolKindDef>,
+    tier_reg: &Registry<nortech_core::registry::tiers::TierDef>,
+    raw_items: Registry<RawItemDef>,
+    block_reg: &Registry<BlockDef>,
+) -> Result<Registry<ItemDef>, RegistryError> {
+    let mut item_reg = ItemRegistry::new();
+    for (_, item) in raw_items.iter() {
+        let block = lookup_registry(block_reg, item.block.as_deref())?;
+        let tool_kind =
+            lookup_registry(tool_kind_reg, item.tool_kind.as_deref())?;
+        let tier = lookup_registry(tier_reg, item.tier.as_deref())?;
+        let item_def = ItemDef {
+            name: item.name.clone(),
+            default_stack_size: item.default_stack_size,
+            block,
+            texture: item.texture.clone(),
+            fuel: item.fuel,
+            tool_kind,
+            speed_multiplier: item.speed_multiplier.max(1e-6),
+            tier,
+        };
+
+        item_reg
+            .insert(item_def)
+            .map_err(|err| RegistryError::duplicate::<ItemDef>(err.name))?;
+    }
+    Ok(item_reg)
+}
+
+fn get_block_reg(
+    blocks: Vec<RawBlockDef>,
+    tool_kind_reg: &Registry<nortech_core::registry::tool_kinds::ToolKindDef>,
+    tier_reg: &Registry<nortech_core::registry::tiers::TierDef>,
+    raw_items: &Registry<RawItemDef>,
+    entities: &Registry<BlockEntityTypeEntry>,
+) -> Result<Registry<BlockDef>, RegistryError> {
+    let mut block_reg = BlockRegistry::with_air();
     for block in &blocks {
-        let item = lookup_registry(&raw_items, block.item.as_deref())?;
-        let entity = lookup_registry(&entities, block.entity.as_deref())?;
-        let tool = lookup_registry(&tool_kind_reg, block.tool.as_deref())?;
-        let tier = lookup_registry(&tier_reg, block.tier.as_deref())?;
+        let item = lookup_registry(raw_items, block.item.as_deref())?;
+        let entity = lookup_registry(entities, block.entity.as_deref())?;
+        let tool = lookup_registry(tool_kind_reg, block.tool.as_deref())?;
+        let tier = lookup_registry(tier_reg, block.tier.as_deref())?;
 
         let block_def = BlockDef {
             name: block.name.clone(),
@@ -114,52 +191,7 @@ pub fn get_linked_registries(
             .insert(block_def)
             .map_err(|err| RegistryError::duplicate::<BlockDef>(err.name))?;
     }
-
-    // Fine because item are iterated on in registration order. This means we
-    // don't have to backpatch anything. This can change with changes to the
-    // registry API.
-    for (_, item) in raw_items.iter() {
-        let block = lookup_registry(&block_reg, item.block.as_deref())?;
-        let tool_kind =
-            lookup_registry(&tool_kind_reg, item.tool_kind.as_deref())?;
-        let tier = lookup_registry(&tier_reg, item.tier.as_deref())?;
-        let item_def = ItemDef {
-            name: item.name.clone(),
-            default_stack_size: item.default_stack_size,
-            block,
-            texture: item.texture.clone(),
-            fuel: item.fuel,
-            tool_kind,
-            speed_multiplier: item.speed_multiplier.max(1e-6),
-            tier,
-        };
-
-        item_reg
-            .insert(item_def)
-            .map_err(|err| RegistryError::duplicate::<ItemDef>(err.name))?;
-    }
-
-    // Ditto
-    for (_, recipe) in raw_recipes.iter() {
-        recipe_reg
-            .insert(
-                recipe
-                    .resolve(&block_reg, &item_reg)
-                    .ok_or(RegistryError::InvalidRecipe)?,
-            )
-            .map_err(|err| RegistryError::duplicate::<Recipe>(err.name()))?;
-    }
-
-    Ok((
-        Registries {
-            blocks: block_reg,
-            items: item_reg,
-            recipes: recipe_reg,
-            tool_kinds: tool_kind_reg,
-            tiers: tier_reg,
-        },
-        entities,
-    ))
+    Ok(block_reg)
 }
 
 fn lookup_registry<T: RegistryObject>(
