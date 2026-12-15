@@ -42,12 +42,22 @@ pub struct OreConfig {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
+    pub surface_main: String,
+    pub surface_detail: String,
+    pub filler: String,
+    pub tree_log: String,
+    pub tree_leaves: String,
     pub ores: Vec<OreConfig>,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
+            filler: "nortech:stone".into(),
+            surface_main: "nortech:dirt".into(),
+            surface_detail: "nortech:grass".into(),
+            tree_log: "nortech:log".into(),
+            tree_leaves: "nortech:leaves".into(),
             ores: vec![
                 OreConfig {
                     block: "nortech:iron_ore".into(),
@@ -105,6 +115,12 @@ pub struct NoiseGen {
     ores: Vec<Ore>,
     ore_y: Range<i32>,
     tree_seed: u32,
+
+    filler: String,
+    surface_main: String,
+    surface_detail: String,
+    tree_log: String,
+    tree_leaves: String,
 }
 
 impl NoiseGen {
@@ -118,8 +134,15 @@ impl NoiseGen {
         let detail = grass.wrapping_mul(31).wrapping_add(1);
         let ores = detail.wrapping_mul(31).wrapping_add(1);
         let tree_seed = ores.wrapping_mul(31).wrapping_add(1);
-        let ore_y = config
-            .ores
+        let Config {
+            filler,
+            surface_main,
+            surface_detail,
+            tree_log,
+            tree_leaves,
+            ores: ore_configs,
+        } = config;
+        let ore_y = ore_configs
             .iter()
             .map(|ore| ore.y.clone())
             .reduce(|a, b| a.start.min(b.start)..a.end.max(b.end))
@@ -128,9 +151,14 @@ impl NoiseGen {
             terrain: Perlin::new(terrain),
             grass: Perlin::new(grass),
             detail: Perlin::new(detail),
-            ores: config.ores.into_iter().map(|c| Ore::new(ores, c)).collect(),
+            ores: ore_configs.into_iter().map(|c| Ore::new(ores, c)).collect(),
             ore_y,
             tree_seed,
+            filler,
+            surface_main,
+            surface_detail,
+            tree_log,
+            tree_leaves,
         }
     }
 
@@ -169,8 +197,8 @@ impl NoiseGen {
         chunk: &mut Chunk,
         registry: &BlockRegistry,
     ) {
-        let log_id = registry.get_id("nortech:log").unwrap();
-        let leaves_id = registry.get_id("nortech:leaves").unwrap();
+        let log_id = registry.get_id(&self.tree_log).unwrap();
+        let leaves_id = registry.get_id(&self.tree_leaves).unwrap();
         let chunk_bottom = pos.origin().y();
         let chunk_top = chunk_bottom + CHUNK_SIZE - 1;
 
@@ -207,9 +235,9 @@ impl NoiseGen {
             }
         }
 
-        let stone_id = registry.get_id("nortech:stone").unwrap();
-        let dirt_id = registry.get_id("nortech:dirt").unwrap();
-        let grass_id = registry.get_id("nortech:grass").unwrap();
+        let stone_id = registry.get_id(&self.filler).unwrap();
+        let dirt_id = registry.get_id(&self.surface_main).unwrap();
+        let grass_id = registry.get_id(&self.surface_detail).unwrap();
 
         let ores: Vec<_> = self
             .ores
