@@ -74,7 +74,7 @@ impl BreakOverlay {
     ) {
         commands.spawn((
             Transform::default(),
-            BreakOverlay,
+            Self,
             Mesh3d(meshes.add(Cuboid::from_length(1.001))),
             MeshMaterial3d(mats.textures[0].clone()),
             Visibility::Hidden,
@@ -107,7 +107,7 @@ impl BreakOverlayMaterials {
                     ..default()
                 })
             });
-        commands.insert_resource(BreakOverlayMaterials { textures });
+        commands.insert_resource(Self { textures });
     }
 }
 
@@ -117,7 +117,7 @@ impl BreakingState {
     /// progress is full. Changing the tool kind in hand restarts breaking.
     #[allow(clippy::too_many_arguments)]
     fn update(
-        mut state: ResMut<BreakingState>,
+        mut state: ResMut<Self>,
         mbs: Res<ButtonInput<MouseButton>>,
         target: Res<TargettedBlock>,
         time: Res<Time>,
@@ -170,8 +170,9 @@ impl BreakingState {
         let speed_multiplier =
             drop_info(block, held_id, &items, &registry, &tiers).speed;
         let progress = breaking.progress;
-        breaking
-            .set(progress + time.delta_secs() / hardness * speed_multiplier);
+        breaking.set(
+            (time.delta_secs() / hardness).mul_add(speed_multiplier, progress),
+        );
         if breaking.progress < 1.0 {
             return;
         }
@@ -191,7 +192,7 @@ impl BreakingState {
 
     /// Opening a menu stops breaking.
     fn abort(
-        mut state: ResMut<BreakingState>,
+        mut state: ResMut<Self>,
         mut connection: ResMut<ClientConnectionRes>,
         logger: Res<Logger>,
     ) {
@@ -219,7 +220,7 @@ impl BreakOverlay {
                 &mut MeshMaterial3d<StandardMaterial>,
                 &mut Visibility,
             ),
-            With<BreakOverlay>,
+            With<Self>,
         >,
         mats: Res<BreakOverlayMaterials>,
         state: Res<BreakingState>,

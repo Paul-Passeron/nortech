@@ -5,12 +5,14 @@ use std::time::Instant;
 use nortech_core::{
     BlockId, BlockPos,
     breaking::drop_info,
-    items::ItemType,
+    items::{ItemStack, ItemType},
     player::PlayerId,
     registry::{items::ItemRegistry, tool_kinds::ToolKindId},
 };
 
 use crate::Server;
+
+const TOLERANCE: f32 = 0.1;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct Breaking {
@@ -78,7 +80,6 @@ impl Server {
         };
         let elapsed = breaking.instant.elapsed();
 
-        const TOLERANCE: f32 = 0.1;
         let drop_info = drop_info(
             self.get_block_or_air(pos),
             breaking.item.as_ref().map(|h| h.id),
@@ -91,12 +92,12 @@ impl Server {
     }
 
     pub fn reset_breakings_at(&mut self, pos: BlockPos) {
-        for (_player, state) in self.players.iter_mut() {
+        for state in self.players.values_mut() {
             let Some(b) = &mut state.breaking else { continue };
             if b.pos != pos {
                 continue;
             }
-            b.instant = Instant::now()
+            b.instant = Instant::now();
         }
     }
 
@@ -107,10 +108,7 @@ impl Server {
 
     pub fn held_item(&self, player: PlayerId) -> Option<&ItemType> {
         let state = self.player_state(player);
-        state
-            .inventory
-            .get(state.selected_slot)
-            .and_then(|stack| Some(stack.item_type()))
+        state.inventory.get(state.selected_slot).map(ItemStack::item_type)
     }
 
     pub fn reset_breaking_on_tool_change(&mut self, player: PlayerId) {
@@ -123,7 +121,7 @@ impl Server {
                 // Ensure they are the exact same tool
                 held == b.item
             }
-            (Some(_), Some(_)) | (None, Some(_)) | (Some(_), None) => false,
+            (Some(_) | None, Some(_)) | (Some(_), None) => false,
             (None, None) => true,
         };
 
@@ -140,7 +138,7 @@ impl Server {
     }
 
     pub fn remove_breakings_at(&mut self, pos: BlockPos) {
-        for (_player, state) in self.players.iter_mut() {
+        for state in self.players.values_mut() {
             state.breaking.take_if(|b| b.pos == pos);
         }
     }

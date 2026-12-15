@@ -254,10 +254,10 @@ impl Server {
         if previous_block == BlockId::AIR {
             return;
         }
-        if new_block != BlockId::AIR {
-            self.reset_breakings_at(pos);
-        } else {
+        if new_block == BlockId::AIR {
             self.remove_breakings_at(pos);
+        } else {
+            self.reset_breakings_at(pos);
         }
 
         if drop {
@@ -275,15 +275,10 @@ impl Server {
     }
 
     fn get_item_stack_for_block(
-        &mut self,
+        &self,
         previous_block: BlockId,
     ) -> Option<ItemStack> {
-        let Some(b) = self.registries.blocks.get_from_id(previous_block) else {
-            return None;
-        };
-        let Some(item) = b.item else {
-            return None;
-        };
+        let item = self.registries.blocks.get_from_id(previous_block)?.item?;
         let stack = ItemStack {
             item: ItemType {
                 id: item,
