@@ -107,10 +107,7 @@ impl Server {
 
     pub fn held_item(&self, player: PlayerId) -> Option<&ItemType> {
         let state = self.player_state(player);
-        state
-            .inventory
-            .get(state.selected_slot)
-            .and_then(|stack| Some(stack.item_type()))
+        state.inventory.get(state.selected_slot).map(ItemStack::item_type)
     }
 
     pub fn reset_breaking_on_tool_change(&mut self, player: PlayerId) {
