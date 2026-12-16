@@ -1,14 +1,15 @@
 use std::ops::Range;
 
 use noise::{NoiseFn, Perlin};
-use nortech_core::{
+use serde::Deserialize;
+
+use crate::{
     BlockId, BlockPos, CHUNK_SIZE, Chunk, ChunkPos, LocalPos,
     registry::blocks::BlockRegistry,
-};
-
-use crate::world_gen::{
-    WorldGen,
-    noise_gen::trees::{TreePart, cells_reaching},
+    world_gen::{
+        WorldGen,
+        noise_gen::trees::{TreePart, cells_reaching},
+    },
 };
 
 #[cfg(test)]
@@ -31,7 +32,7 @@ const GRASS_THRESHOLD: f64 = 0.2;
 
 const COLUMN_COUNT: usize = (CHUNK_SIZE * CHUNK_SIZE) as usize;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct OreConfig {
     pub block: String,
     pub replaces: String,
@@ -40,7 +41,7 @@ pub struct OreConfig {
     pub threshold: f64,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Config {
     pub surface_main: String,
     pub surface_detail: String,
@@ -50,31 +51,40 @@ pub struct Config {
     pub ores: Vec<OreConfig>,
 }
 
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            filler: "nortech:stone".into(),
-            surface_main: "nortech:dirt".into(),
-            surface_detail: "nortech:grass".into(),
-            tree_log: "nortech:log".into(),
-            tree_leaves: "nortech:leaves".into(),
-            ores: vec![
-                OreConfig {
-                    block: "nortech:iron_ore".into(),
-                    replaces: "nortech:stone".into(),
-                    y: -40..-10,
-                    scale: 1.0 / 5.0,
-                    threshold: 0.6,
-                },
-                OreConfig {
-                    block: "nortech:coal_ore".into(),
-                    replaces: "nortech:stone".into(),
-                    y: -40..-10,
-                    scale: 1.0 / 3.0,
-                    threshold: 0.5,
-                },
-            ],
-        }
+impl Config {
+    /// Every block name in the config.
+    pub fn block_names(&self) -> impl Iterator<Item = &str> {
+        let Self {
+            surface_main,
+            surface_detail,
+            filler,
+            tree_log,
+            tree_leaves,
+            ores,
+        } = self;
+        [surface_main, surface_detail, filler, tree_log, tree_leaves]
+            .into_iter()
+            .chain(ores.iter().flat_map(|ore| [&ore.block, &ore.replaces]))
+            .map(String::as_str)
+    }
+
+    pub(crate) fn block_names_mut(
+        &mut self,
+    ) -> impl Iterator<Item = &mut String> {
+        let Self {
+            surface_main,
+            surface_detail,
+            filler,
+            tree_log,
+            tree_leaves,
+            ores,
+        } = self;
+        [surface_main, surface_detail, filler, tree_log, tree_leaves]
+            .into_iter()
+            .chain(
+                ores.iter_mut()
+                    .flat_map(|ore| [&mut ore.block, &mut ore.replaces]),
+            )
     }
 }
 
@@ -124,11 +134,7 @@ pub struct NoiseGen {
 }
 
 impl NoiseGen {
-    pub fn new(seed: u32) -> Self {
-        Self::with_config(seed, Config::default())
-    }
-
-    pub fn with_config(seed: u32, config: Config) -> Self {
+    pub fn new(seed: u32, config: Config) -> Self {
         let terrain = seed;
         let grass = terrain.wrapping_mul(31).wrapping_add(1);
         let detail = grass.wrapping_mul(31).wrapping_add(1);

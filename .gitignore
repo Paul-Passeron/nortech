@@ -2,3 +2,5 @@ target
 docs
 .DS_Store
 *.png~
+tools
+.bevy-shaders

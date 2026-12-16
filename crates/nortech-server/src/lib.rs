@@ -13,15 +13,15 @@ use nortech_core::{
     menu::MenuId,
     player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{ClientMsg, ServerMsg, transport::Connection},
+    registrar::{Regs, get_linked_registries},
     registry::{Registries, entities::BlockEntityTypeRegistry},
+    world_gen::WorldGen,
 };
 
 use crate::{
     clients::{ClientId, ClientState, PlayerState},
     menus::OpenMenu,
-    registry::get_linked_registries,
     world::ServerWorld,
-    world_gen::{WorldGen, noise_gen::NoiseGen},
 };
 
 mod breaking;
@@ -31,14 +31,15 @@ mod handlers;
 mod inventory;
 mod menus;
 mod outbox;
-pub mod registry;
 mod streaming;
 mod world;
 mod world_cmd;
-pub mod world_gen;
 
 #[cfg(test)]
 mod test;
+
+/// Registry name of the world generator used when none is chosen.
+pub const DEFAULT_WORLD_GEN: &str = "nortech:noise";
 
 pub const MAX_WORLD_CMD_PER_TICK: u32 = 4096;
 
@@ -97,15 +98,26 @@ pub struct Server {
 }
 
 impl Server {
-    pub fn new<T: WorldGen + 'static>(generator: T) -> Self {
-        let (registries, entities) = get_linked_registries(PathBuf::from(
-            concat!(env!("CARGO_MANIFEST_DIR"), "/assets/registries"),
-        ))
-        .unwrap();
+    /// Creates a server whose world comes from the generator registered as
+    /// `world_gen`.
+    ///
+    /// # Panics
+    ///
+    /// If the registries can't be loaded, or have no such generator.
+    pub fn new(world_gen: &str, seed: u32) -> Self {
+        let Regs { registries, entities, world_gens } =
+            get_linked_registries(PathBuf::from(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/assets/registries"
+            )))
+            .unwrap();
+        let generator = world_gens
+            .build(world_gen, seed, &registries)
+            .unwrap_or_else(|| panic!("unknown world generator `{world_gen}`"));
 
         Self {
             world: ServerWorld::empty(),
-            generator: Box::new(generator),
+            generator,
             wanted_chunks_changed: false,
 
             registries,
@@ -184,7 +196,7 @@ impl Server {
 
 impl Default for Server {
     fn default() -> Self {
-        Self::new(NoiseGen::new(0xdead_beef))
+        Self::new(DEFAULT_WORLD_GEN, 0xdead_beef)
     }
 }
 

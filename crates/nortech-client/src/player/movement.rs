@@ -12,7 +12,7 @@ use crate::{
     logging::Logger,
     menus::Menu,
     net::ClientConnectionRes,
-    player::Player,
+    player::{Player, gamepad},
     registry::BlockRegistryRes,
     render::crosshair::CrosshairMarker,
     world::{WorldRes, prediction::movement::PendingMovements},
@@ -91,6 +91,20 @@ pub fn fly_projection() -> Projection {
     })
 }
 
+/// Turns the player, keeping the pitch within `PITCH_LIMIT`.
+pub fn rotate_look(
+    transform: &mut Transform,
+    delta_yaw: f32,
+    delta_pitch: f32,
+) {
+    let (yaw, pitch, roll) = transform.rotation.to_euler(EulerRot::YXZ);
+    let yaw = yaw + delta_yaw;
+
+    let pitch = (pitch + delta_pitch).clamp(-PITCH_LIMIT, PITCH_LIMIT);
+
+    transform.rotation = Quat::from_euler(EulerRot::YXZ, yaw, pitch, roll);
+}
+
 pub fn update_look(
     accumulated_mouse_motion: Res<AccumulatedMouseMotion>,
     player: Single<(&mut Transform, &CameraSensitivity), With<Player>>,
@@ -102,13 +116,7 @@ pub fn update_look(
     if delta != Vec2::ZERO {
         let delta_yaw = -delta.x * camera_sensitivity.x;
         let delta_pitch = -delta.y * camera_sensitivity.y;
-
-        let (yaw, pitch, roll) = transform.rotation.to_euler(EulerRot::YXZ);
-        let yaw = yaw + delta_yaw;
-
-        let pitch = (pitch + delta_pitch).clamp(-PITCH_LIMIT, PITCH_LIMIT);
-
-        transform.rotation = Quat::from_euler(EulerRot::YXZ, yaw, pitch, roll);
+        rotate_look(&mut transform, delta_yaw, delta_pitch);
     }
 }
 
@@ -167,9 +175,11 @@ pub fn change_movement_mode(
 }
 
 /// Runs in `FixedUpdate`, once per tick.
+#[allow(clippy::too_many_arguments)]
 pub fn update_position(
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
+    gamepads: Query<&Gamepad>,
     mut buffered: ResMut<BufferedInput>,
     mut player: Single<
         (
@@ -190,15 +200,24 @@ pub fn update_position(
     let jump = std::mem::take(&mut buffered.jump) && !in_menu;
 
     let dt = time.delta_secs();
-    let (mode_mvt, gravity) = match mode {
-        MovementMode::Fly => {
-            (if in_menu { Vec3::ZERO } else { fly(&keys) }, false)
-        }
-        MovementMode::Walk => (Vec3::ZERO, true),
+    let gravity = match mode {
+        MovementMode::Fly => false,
+        MovementMode::Walk => true,
     };
-    let mvt =
-        if in_menu { Vec3::ZERO } else { wasd(&keys, transform.rotation) }
-            + mode_mvt;
+    let mvt = if in_menu {
+        Vec3::ZERO
+    } else {
+        // Clamped so that using both devices at once isn't faster.
+        let horizontal = (wasd(&keys, transform.rotation)
+            + gamepad::walk(&gamepads, transform.rotation))
+        .clamp_length_max(PLAYER_SPEED);
+        let vertical = match mode {
+            MovementMode::Fly => (fly(&keys) + gamepad::fly(&gamepads))
+                .clamp_length_max(PLAYER_FLY_SPEED),
+            MovementMode::Walk => Vec3::ZERO,
+        };
+        horizontal + vertical
+    };
     let player_aabb = player_aabb_from_eye_position(physical.0);
     let actual_mvt = body.step(
         player_aabb,

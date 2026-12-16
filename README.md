@@ -9,8 +9,8 @@ This is a mirror of https://codeberg.org/norezap/nortech
 
 The game is a work-in-progress and still in very early stages !
 
-![](readme_assets/iron.png)
-![In-game screenshot](readme_assets/wood.png)
+![](readme_assets/in-game-multiplayer.png)
+![In-game screenshot](readme_assets/in-game.png)
 
 It has some features though:
 - Chunk meshing only faces not touching a solid block
@@ -98,3 +98,13 @@ Options:
 - `E` to open / close the inventory, `Escape` to close a menu
 - `Q` to drop one item from the selected slot, `Ctrl + Q` to drop the whole stack
 - Hold `Shift` while right-clicking a block entity (furnace, crafting table) to place a block against it instead of opening it
+
+With a gamepad (Xbox button names):
+- Left stick to move (or to move the cursor in menus), right stick to look around
+- `A` to jump (or go up when flying), `B` to go down when flying
+- D-pad up to toggle between fly and walk modes
+- Right trigger to break a block, left trigger to place the held block or open a block entity's menu
+- Left / right bumper to select the previous / next hotbar slot
+- `Y` to open / close the inventory
+- In menus, `A` to left click, `X` to right click and `B` to close the menu
+- Hold `B` with the left trigger to place a block against a block entity instead of opening it

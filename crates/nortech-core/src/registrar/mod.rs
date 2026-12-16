@@ -1,9 +1,16 @@
-use std::{collections::HashSet, fs::read_to_string, path::Path};
+use std::{
+    collections::{BTreeSet, HashSet},
+    fs::read_to_string,
+    path::Path,
+};
 
 use ron::extensions::Extensions;
 
 use crate::{
-    entities::BlockEntityType,
+    entities::{
+        BlockEntityType, crafting_table::CraftingTable, furnace::Furnace,
+        greeter::Greeter,
+    },
     registrar::error::RegistrarError,
     registry::{
         Registries, Registry, RegistryObject,
@@ -13,6 +20,11 @@ use crate::{
         recipes::{RawRecipe, RawRecipeRegistry, Recipe, RecipeRegistry},
         tiers::{TierDef, TierRegistry},
         tool_kinds::{ToolKindDef, ToolKindRegistry},
+        world_gen::{WorldGenEntry, WorldGenRegistry},
+    },
+    world_gen::{
+        WorldGen,
+        noise_gen::{Config as NoiseConfig, NoiseGen},
     },
 };
 
@@ -28,9 +40,14 @@ pub struct Registrar {
     tool_kinds: ToolKindRegistry,
     tiers: TierRegistry,
     entities: BlockEntityTypeRegistry,
+    world_gens: WorldGenRegistry,
 }
 
-type Regs = (Registries, BlockEntityTypeRegistry);
+pub struct Regs {
+    pub registries: Registries,
+    pub entities: BlockEntityTypeRegistry,
+    pub world_gens: WorldGenRegistry,
+}
 
 fn read_ron<T: for<'de> serde::Deserialize<'de>>(
     path: impl AsRef<Path>,
@@ -40,6 +57,41 @@ fn read_ron<T: for<'de> serde::Deserialize<'de>>(
     );
     let s = read_to_string(path).map_err(RegistrarError::Io)?;
     options.from_str(&s).map_err(RegistrarError::Parse)
+}
+
+/// Prefixes `name` with `namespace`, unless it already has one.
+fn add_namespace(namespace: &str, name: &mut String) {
+    if !name.contains(':') {
+        *name = format!("{namespace}:{name}");
+    }
+}
+
+/// Reads the config of a `NoiseGen`. Block names without a namespace get
+/// `namespace`.
+pub(crate) fn read_noise_config(
+    namespace: &str,
+    path: impl AsRef<Path>,
+) -> Result<NoiseConfig, RegistrarError> {
+    let mut config: NoiseConfig = read_ron(path)?;
+    for name in config.block_names_mut() {
+        add_namespace(namespace, name);
+    }
+    Ok(config)
+}
+
+/// Reports every block `config` names that isn't in `blocks`.
+fn check_noise_config(
+    config: &NoiseConfig,
+    blocks: &BlockRegistry,
+) -> Result<(), Vec<RegistrarError>> {
+    let unknown: BTreeSet<_> = config
+        .block_names()
+        .filter(|name| blocks.get_id(name).is_none())
+        .collect();
+    if unknown.is_empty() {
+        return Ok(());
+    }
+    Err(unknown.into_iter().map(RegistrarError::unknown::<BlockDef>).collect())
 }
 
 trait Namespaceable {
@@ -158,6 +210,7 @@ impl Registrar {
             tool_kinds: Registry::new(),
             tiers: Registry::new(),
             entities: Registry::new(),
+            world_gens: Registry::new(),
         }
     }
 
@@ -196,6 +249,19 @@ impl Registrar {
         Ok(())
     }
 
+    pub fn register_world_gen<G: WorldGen + 'static>(
+        &mut self,
+        namespace: impl Into<String>,
+        name: impl Into<String>,
+        builder: impl Fn(u32, &Registries) -> G + 'static,
+    ) -> Result<(), RegistrarError> {
+        let name = format!("{}:{}", namespace.into(), name.into());
+        self.world_gens.insert_world_gen(name, builder).map_err(|entry| {
+            RegistrarError::duplicate::<WorldGenEntry>(entry.name())
+        })?;
+        Ok(())
+    }
+
     fn get_raw_in_data_dir<T>(
         &self,
         namespace: &str,
@@ -210,9 +276,7 @@ impl Registrar {
 
         for raw in &mut raws {
             for r in raw.mut_refs() {
-                if !r.contains(':') {
-                    *r = format!("{namespace}:{r}");
-                }
+                add_namespace(namespace, r);
             }
 
             let name = raw.mut_name();
@@ -435,16 +499,17 @@ impl Registrar {
             return Err(errs);
         }
 
-        Ok((
-            Registries {
+        Ok(Regs {
+            registries: Registries {
                 blocks: block_reg,
                 items: item_reg,
                 recipes: recipe_reg,
                 tool_kinds: self.tool_kinds,
                 tiers: self.tiers,
             },
-            self.entities,
-        ))
+            entities: self.entities,
+            world_gens: self.world_gens,
+        })
     }
 }
 
@@ -478,4 +543,29 @@ fn lookup_registry<T: RegistryObject>(
         return Err(RegistrarError::unknown::<T>(name));
     };
     Ok(Some(id))
+}
+
+pub fn get_linked_registries(
+    data_dir: impl AsRef<Path>,
+) -> Result<Regs, Vec<RegistrarError>> {
+    let mut r = Registrar::new();
+    let data_dir = data_dir.as_ref();
+    r.add_data_dir("nortech", data_dir)?;
+    r.register_entity("nortech", "greeter", Greeter).map_err(|x| vec![x])?;
+    r.register_entity("nortech", "furnace", Furnace).map_err(|x| vec![x])?;
+    r.register_entity("nortech", "crafting_table", CraftingTable)
+        .map_err(|x| vec![x])?;
+
+    let noise =
+        read_noise_config("nortech", data_dir.join("world_gen/noise.ron"))
+            .map_err(|x| vec![x])?;
+    let noise_config = noise.clone();
+    r.register_world_gen("nortech", "noise", move |seed, _| {
+        NoiseGen::new(seed, noise_config.clone())
+    })
+    .map_err(|x| vec![x])?;
+
+    let regs = r.link()?;
+    check_noise_config(&noise, &regs.registries.blocks)?;
+    Ok(regs)
 }

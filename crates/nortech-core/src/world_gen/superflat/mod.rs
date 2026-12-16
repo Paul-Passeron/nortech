@@ -1,10 +1,9 @@
 use std::array;
 
-use nortech_core::{
+use crate::{
     BlockId, CHUNK_SIZE, Chunk, ChunkPos, registry::blocks::BlockRegistry,
+    world_gen::WorldGen,
 };
-
-use crate::world_gen::WorldGen;
 
 #[cfg(test)]
 mod test;
