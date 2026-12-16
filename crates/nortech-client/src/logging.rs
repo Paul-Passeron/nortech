@@ -33,7 +33,7 @@ impl Logger {
         if level < self.0 {
             return;
         }
-        eprintln!("[{level}] [client] {msg}");
+        eprintln!("[client] [{level}] {msg}");
     }
 
     pub fn info(&self, msg: impl Display) {

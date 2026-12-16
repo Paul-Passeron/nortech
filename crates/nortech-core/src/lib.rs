@@ -13,6 +13,7 @@ pub mod menu;
 pub mod meshing;
 pub mod player;
 pub mod protocol;
+pub mod registrar;
 pub mod registry;
 pub mod streaming;
 pub mod textures;

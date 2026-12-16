@@ -2,9 +2,9 @@ use std::num::NonZeroU32;
 
 use serde::{Deserialize, Serialize};
 
-use crate::registry::{
-    blocks::BlockRegistry,
-    items::{ItemId, ItemRegistry},
+use crate::{
+    BlockId,
+    registry::{Registry, RegistryObject, items::ItemId},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,10 +25,13 @@ pub struct SmeltingRecipe {
 }
 
 impl RawSmeltingRecipe {
-    pub fn resolve(
+    pub fn resolve<
+        Block: RegistryObject<Id = BlockId>,
+        Item: RegistryObject<Id = ItemId>,
+    >(
         &self,
-        _block_registry: &BlockRegistry,
-        item_registry: &ItemRegistry,
+        _block_registry: &Registry<Block>,
+        item_registry: &Registry<Item>,
     ) -> Option<SmeltingRecipe> {
         let input = item_registry.get_id(&self.input.0)?;
         let output = item_registry.get_id(&self.output.0)?;

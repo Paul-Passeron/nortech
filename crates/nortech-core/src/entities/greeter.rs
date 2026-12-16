@@ -12,6 +12,7 @@ pub struct GreeterEntity {
     pub tick_count: u64,
 }
 
+#[derive(Clone, Copy)]
 pub struct Greeter;
 
 impl BlockEntity for GreeterEntity {

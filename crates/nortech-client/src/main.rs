@@ -18,7 +18,8 @@ use crate::{
         dropped_items::DroppedItemRenderPlugin, hand::HandPlugin,
         item_icon::ItemIconPlugin, item_models::ItemModelsPlugin,
         items::ItemTexturesPlugin, lighting::LightingPlugin,
-        players::PlayerRenderPlugin, textures::BlockTexturesPlugin,
+        players::PlayerRenderPlugin, sky::SkyPlugin,
+        textures::BlockTexturesPlugin,
     },
     sets::ClientSetsPlugin,
     ui::UiPlugin,
@@ -71,16 +72,15 @@ fn main() {
         .insert_resource(WorldRes::default())
         .init_resource::<PendingEdits>()
         .init_resource::<PendingMovements>()
-        .insert_resource(ClearColor(Color::srgb(0.4, 0.7, 1.0)))
         .add_plugins((
             DefaultPlugins,
             FpsOverlayPlugin::default(),
             ClientSetsPlugin,
-            NetPlugin { player_name, server_addr },
+            NetPlugin { player_name, server_addr, seed: config.seed },
             PlayerPlugin,
             ChunkRenderPlugin,
             CrosshairPlugin,
-            LightingPlugin,
+            (LightingPlugin, SkyPlugin),
             LoggingPlugin { level: logging_level },
             RegistryPlugin,
             BlockTexturesPlugin,

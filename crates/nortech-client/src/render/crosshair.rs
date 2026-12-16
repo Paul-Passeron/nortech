@@ -1,4 +1,5 @@
 use bevy::{
+    anti_alias::smaa::smaa,
     core_pipeline::{
         Core3dSystems,
         fullscreen_material::{FullscreenMaterial, FullscreenMaterialPlugin},
@@ -52,7 +53,9 @@ impl FullscreenMaterial for Crosshair {
     fn schedule_configs(
         system: ScheduleConfigs<BoxedSystem>,
     ) -> ScheduleConfigs<BoxedSystem> {
-        system.in_set(Core3dSystems::PostProcess).after(tonemapping)
+        // Post-process passes swap the view's textures, so they must not run
+        // in parallel.
+        system.in_set(Core3dSystems::PostProcess).after(tonemapping).after(smaa)
     }
 }
 

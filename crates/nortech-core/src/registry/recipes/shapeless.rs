@@ -2,10 +2,11 @@ use std::{collections::HashMap, num::NonZeroU32};
 
 use serde::{Deserialize, Serialize};
 
-use crate::registry::{
-    blocks::BlockRegistry,
-    items::{ItemId, ItemRegistry},
-    recipes::CraftingGrid,
+use crate::{
+    BlockId,
+    registry::{
+        Registry, RegistryObject, items::ItemId, recipes::CraftingGrid,
+    },
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,10 +40,13 @@ fn count_items(items: impl Iterator<Item = ItemId>) -> HashMap<ItemId, u32> {
 }
 
 impl RawShapelessRecipe {
-    pub fn resolve(
+    pub fn resolve<
+        Block: RegistryObject<Id = BlockId>,
+        Item: RegistryObject<Id = ItemId>,
+    >(
         &self,
-        _block_registry: &BlockRegistry,
-        item_registry: &ItemRegistry,
+        _block_registry: &Registry<Block>,
+        item_registry: &Registry<Item>,
     ) -> Option<ShapelessRecipe> {
         if self.ingredients.is_empty() || self.ingredients.len() > 9 {
             return None;

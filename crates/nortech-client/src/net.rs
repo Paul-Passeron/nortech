@@ -45,10 +45,14 @@ use crate::{
 pub struct NetPlugin {
     pub player_name: String,
     pub server_addr: Option<String>,
+    pub seed: u32,
 }
 
 #[derive(Resource)]
 struct ServerAddr(Option<String>);
+
+#[derive(Resource)]
+struct ClientSeed(u32);
 
 #[derive(Resource)]
 struct PlayerName(String);
@@ -79,6 +83,7 @@ impl NetPlugin {
         mut commands: Commands,
         player_name: Res<PlayerName>,
         addr: Res<ServerAddr>,
+        client_seed: Res<ClientSeed>,
         logger: Res<Logger>,
     ) {
         let (mut conn, _): (BoxedConnection, _) = if let Some(addr) = &addr.0 {
@@ -88,7 +93,8 @@ impl NetPlugin {
             logger.info(format!("connected to {addr}"));
             (Box::new(NetworkConnection::new(stream)), None)
         } else {
-            let (for_client, handle) = Self::start_integrated_server();
+            let (for_client, handle) =
+                Self::start_integrated_server(client_seed.0);
             (Box::new(for_client), Some(handle))
         };
         conn.send(HelloMsg { name: player_name.0.clone() }.into())
@@ -96,8 +102,9 @@ impl NetPlugin {
         commands.insert_resource(ClientConnectionRes(SyncCell::new(conn)));
     }
 
-    fn start_integrated_server()
-    -> (impl Connection<ClientMsg, ServerMsg> + 'static, JoinHandle<Server>)
+    fn start_integrated_server(
+        seed: u32,
+    ) -> (impl Connection<ClientMsg, ServerMsg> + 'static, JoinHandle<Server>)
     {
         let (for_client, for_server) = channel_pair();
         let (clients_tx, clients_rx) = std::sync::mpsc::channel::<
@@ -105,7 +112,7 @@ impl NetPlugin {
         >();
         clients_tx.send(Box::new(for_server)).unwrap();
         let handle = std::thread::spawn(move || {
-            run_server(Server::new(NoiseGen::new(0xdead_beef)), clients_rx)
+            run_server(Server::new(NoiseGen::new(seed)), clients_rx)
         });
         drop(clients_tx);
         (for_client, handle)
@@ -403,6 +410,7 @@ impl Plugin for NetPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(ServerAddr(self.server_addr.clone()));
         app.insert_resource(PlayerName(self.player_name.clone()));
+        app.insert_resource(ClientSeed(self.seed));
         app.add_systems(Startup, Self::connect);
         app.add_systems(
             Update,

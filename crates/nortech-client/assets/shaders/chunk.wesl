@@ -18,6 +18,9 @@ import bevy_pbr::render::{
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var atlas_texture: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var atlas_sampler: sampler;
 
+const GROUND_BOUNCE: vec3<f32> = vec3(0.55, 0.5, 0.42);
+const SIDE_AMBIENT: f32 = 0.8;
+
 @fragment
 fn fragment(
     in: VertexOutput,
@@ -28,6 +31,12 @@ fn fragment(
     let layer = u32(round(in.uv_b.x));
     let texel = textureSample(atlas_texture, atlas_sampler, in.uv, layer);
     pbr_input.material.base_color *= texel;
+
+    let n = normalize(in.world_normal);
+    let sky_facing = n.y * 0.5 + 0.5;
+    let face_ambient = mix(GROUND_BOUNCE, vec3(1.0), sky_facing)
+        * mix(SIDE_AMBIENT, 1.0, abs(n.y));
+    pbr_input.diffuse_occlusion *= face_ambient;
 
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags,

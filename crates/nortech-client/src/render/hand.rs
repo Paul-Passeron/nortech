@@ -1,7 +1,11 @@
 use std::f32::consts::PI;
 
 use bevy::{
-    camera::visibility::RenderLayers, light::NotShadowCaster, prelude::*,
+    camera::{RenderTarget, visibility::RenderLayers},
+    light::NotShadowCaster,
+    prelude::*,
+    render::render_resource::{Extent3d, TextureFormat},
+    window::{PrimaryWindow, WindowResized},
 };
 use nortech_core::{items::ItemStack, registry::items::ItemId};
 
@@ -16,6 +20,7 @@ use crate::{
         block_items::{BlockItemMeshes, block_mesh},
         chunk::ChunkMaterialHandle,
         item_models::ItemModels,
+        lighting::LightingPlugin,
         textures::BlockTexturesRes,
     },
     sets::ClientSet,
@@ -24,6 +29,9 @@ use crate::{
 pub struct HandPlugin;
 
 pub const HAND_RENDER_LAYER: usize = 1;
+
+#[derive(Resource)]
+struct HandView(Handle<Image>);
 
 #[derive(Component)]
 struct Hand {
@@ -48,7 +56,30 @@ impl HandPlugin {
         mut commands: Commands,
         mut meshes: ResMut<Assets<Mesh>>,
         mut materials: ResMut<Assets<StandardMaterial>>,
+        mut images: ResMut<Assets<Image>>,
+        window: Single<&Window, With<PrimaryWindow>>,
     ) {
+        let size = window.physical_size().max(UVec2::ONE);
+        let view = images.add(Image::new_target_texture(
+            size.x,
+            size.y,
+            TextureFormat::Bgra8UnormSrgb,
+            None,
+        ));
+        commands.insert_resource(HandView(view.clone()));
+        commands.spawn((
+            ImageNode::new(view.clone()),
+            Node {
+                position_type: PositionType::Absolute,
+                width: percent(100),
+                height: percent(100),
+                ..default()
+            },
+            // Under the rest of the UI.
+            GlobalZIndex(i32::MIN),
+            Pickable::IGNORE,
+        ));
+
         let arm = (
             Hand { shown: None, held: None },
             Mesh3d(meshes.add(Cuboid::from_size(Self::ARM_SIZE))),
@@ -61,10 +92,14 @@ impl HandPlugin {
         let camera = (
             Camera3d::default(),
             Camera {
-                order: 1,
-                clear_color: ClearColorConfig::None,
+                order: -1,
+                clear_color: ClearColorConfig::Custom(Color::NONE),
                 ..default()
             },
+            RenderTarget::from(view),
+            LightingPlugin::EXPOSURE,
+            LightingPlugin::TONEMAPPING,
+            LightingPlugin::color_grading(),
             fly_projection(),
             Self::layer(),
         );
@@ -152,12 +187,37 @@ impl HandPlugin {
     }
 }
 
+impl HandPlugin {
+    fn resize_view(
+        mut resized: MessageReader<WindowResized>,
+        window: Single<&Window, With<PrimaryWindow>>,
+        view: Res<HandView>,
+        mut images: ResMut<Assets<Image>>,
+    ) {
+        if resized.read().last().is_none() {
+            return;
+        }
+        let size = window.physical_size().max(UVec2::ONE);
+        if let Some(mut image) = images.get_mut(&view.0) {
+            image.resize(Extent3d {
+                width: size.x,
+                height: size.y,
+                depth_or_array_layers: 1,
+            });
+        }
+    }
+}
+
 impl Plugin for HandPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<BlockItemMeshes>()
             .add_systems(
                 Update,
-                Self::update_held_item.in_set(ClientSet::Render),
+                (
+                    Self::update_held_item,
+                    Self::resize_view.run_if(resource_exists::<HandView>),
+                )
+                    .in_set(ClientSet::Render),
             )
             .add_observer(Self::spawn_hand);
     }

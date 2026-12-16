@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use nortech_core::{
     BlockId, BlockPos, Chunk, ChunkPos,
+    entities::greeter::Greeter,
     registry::{
         Registries,
         blocks::{BlockDef, BlockRegistry},
@@ -14,7 +15,6 @@ use nortech_core::{
 };
 
 use super::*;
-use crate::registry::get_default_entity_registry;
 
 fn block(name: &str, entity: Option<BlockEntityTypeId>) -> BlockDef {
     BlockDef {
@@ -33,7 +33,8 @@ fn block(name: &str, entity: Option<BlockEntityTypeId>) -> BlockDef {
 /// Registries with `stone` (no entity) and `greeter` (entity) blocks.
 fn registries() -> (Registries, BlockEntityTypeRegistry, BlockId, BlockId) {
     let mut block_registry = BlockRegistry::new();
-    let block_entity_registry = get_default_entity_registry().ok().unwrap();
+    let mut block_entity_registry = BlockEntityTypeRegistry::new();
+    block_entity_registry.insert_entity("greeter", Greeter).ok().unwrap();
     block_registry.insert(block("stone", None)).unwrap();
     block_registry
         .insert(block(

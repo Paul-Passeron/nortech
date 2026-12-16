@@ -71,10 +71,23 @@ Usage: nortech-client [OPTIONS]
 Options:
   -a, --addr <ADDR>
   -l, --log-level <LOG_LEVEL>
-  -h, --help                   Print help
+  -p, --player-name <PLAYER_NAME>
+  -h, --help                       Print help
 ```
 
 where `LOG_LEVEL` is either `info`, `warn` or `error`.
+
+```
+Nortech server, running the game logic headlessly
+
+Usage: nortech-server [OPTIONS] --seed <SEED>
+
+Options:
+  -s, --seed <SEED>
+  -a, --address <ADDRESS>  [default: 127.0.0.1:0]
+  -h, --help               Print help
+  -V, --version            Print version
+```
 
 ## Controls
 
