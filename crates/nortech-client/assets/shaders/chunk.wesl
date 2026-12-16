@@ -20,6 +20,14 @@ import bevy_pbr::render::{
 
 const GROUND_BOUNCE: vec3<f32> = vec3(0.55, 0.5, 0.42);
 const SIDE_AMBIENT: f32 = 0.8;
+// Brightness where no sky light reaches, so caves are dark but not void.
+const MIN_BRIGHTNESS: f32 = 0.015;
+
+// Maps a sky light level in 0..1 to a brightness, falling off quickly away
+// from the sky like Minecraft's light curve.
+fn sky_brightness(level: f32) -> f32 {
+    return mix(MIN_BRIGHTNESS, 1.0, level / (4.0 - 3.0 * level));
+}
 
 @fragment
 fn fragment(
@@ -50,6 +58,8 @@ fn fragment(
     var out: FragmentOutput;
 @if(!PREPASS_PIPELINE)
     out.color = apply_pbr_lighting(pbr_input);
+@if(!PREPASS_PIPELINE)
+    out.color = vec4(out.color.rgb * sky_brightness(in.uv_b.y), out.color.a);
 @if(!PREPASS_PIPELINE)
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
 
