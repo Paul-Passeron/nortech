@@ -510,6 +510,12 @@ impl Server {
                             disconnect.push(*client);
                             break 'inner;
                         }
+                        // The stream can't be read past that message.
+                        ConnectionError::MessageTooLarge { .. } => {
+                            eprintln!("Disconnecting {client:?}: {err}");
+                            disconnect.push(*client);
+                            break 'inner;
+                        }
                         ConnectionError::Io(error) => {
                             eprintln!("Io error: {error:?}");
                         }

@@ -11,6 +11,9 @@ pub enum ConnectionError {
     Serialize(bincode::Error),
     /// The incoming bytes are not a valid message.
     Deserialize(bincode::Error),
+    /// A message is over the size limit. When receiving, the connection can't
+    /// be used anymore: the rest of the stream is that message.
+    MessageTooLarge { size: usize, max: usize },
 }
 
 impl fmt::Display for ConnectionError {
@@ -22,6 +25,9 @@ impl fmt::Display for ConnectionError {
             Self::Deserialize(err) => {
                 write!(f, "could not deserialize: {err}")
             }
+            Self::MessageTooLarge { size, max } => {
+                write!(f, "message of {size} bytes is over the {max} limit")
+            }
         }
     }
 }
@@ -29,7 +35,7 @@ impl fmt::Display for ConnectionError {
 impl std::error::Error for ConnectionError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Disconnected => None,
+            Self::Disconnected | Self::MessageTooLarge { .. } => None,
             Self::Io(err) => Some(err),
             Self::Serialize(err) | Self::Deserialize(err) => Some(err),
         }

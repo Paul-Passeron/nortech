@@ -178,6 +178,10 @@ fn handle_error(logger: &Res<'_, Logger>, error: ConnectionError) -> bool {
             logger.info("Server disconnected !".to_owned());
             return false;
         }
+        ConnectionError::MessageTooLarge { .. } => {
+            logger.error(format!("Can't read from server anymore: {error}"));
+            return false;
+        }
         ConnectionError::Io(error) => logger
             .error(format!("Io error while receiving from server {error}")),
         ConnectionError::Serialize(error_kind)
