@@ -14,7 +14,7 @@ use crate::{
     menus::InMenu,
     net::ClientConnectionRes,
     player::{
-        Player,
+        Player, gamepad,
         inventory::{InventoryComponent, PlayerInventoryState},
         place_blocks::send_break_block_msg,
         targetted_block::{TargetedBlockPlugin, TargettedBlock},
@@ -112,13 +112,15 @@ impl BreakOverlayMaterials {
 }
 
 impl BreakingState {
-    /// Breaks the targeted block while the left button is held: tells the
-    /// server when breaking starts or stops, and breaks the block once
-    /// progress is full. Changing the tool kind in hand restarts breaking.
+    /// Breaks the targeted block while the left button (or the gamepad's
+    /// break button) is held: tells the server when breaking starts or stops,
+    /// and breaks the block once progress is full. Changing the tool kind in
+    /// hand restarts breaking.
     #[allow(clippy::too_many_arguments)]
     fn update(
         mut state: ResMut<Self>,
         mbs: Res<ButtonInput<MouseButton>>,
+        gamepads: Query<&Gamepad>,
         target: Res<TargettedBlock>,
         time: Res<Time>,
         mut connection: ResMut<ClientConnectionRes>,
@@ -137,11 +139,9 @@ impl BreakingState {
         let slot = inventory_state.selected_slot();
         let held = inventory.get(slot).map(|val| val.item.clone());
         let held_id = held.as_ref().map(|h| h.id);
-        let target = if mbs.pressed(MouseButton::Left) {
-            target.0.map(|t| t.block)
-        } else {
-            None
-        };
+        let break_held =
+            mbs.pressed(MouseButton::Left) || gamepad::breaking(&gamepads);
+        let target = if break_held { target.0.map(|t| t.block) } else { None };
 
         let tool = held.filter(|h| items.def(h.id).tool_kind.is_some());
         let current = state.0.as_ref().map(|b| (b.pos, b.tool.as_ref()));

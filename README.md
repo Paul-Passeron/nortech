@@ -95,3 +95,11 @@ Options:
 - `E` to open / close the inventory, `Escape` to close a menu
 - `Q` to drop one item from the selected slot, `Ctrl + Q` to drop the whole stack
 - Hold `Shift` while right-clicking a block entity (furnace, crafting table) to place a block against it instead of opening it
+
+With a gamepad (Xbox button names; the inventory and menus still need the keyboard and mouse):
+- Left stick to move, right stick to look around
+- `A` to jump (or go up when flying), `B` to go down when flying
+- D-pad up to toggle between fly and walk modes
+- Right trigger to break a block, left trigger to place the held block or open a block entity's menu
+- Left / right bumper to select the previous / next hotbar slot
+- Hold `B` with the left trigger to place a block against a block entity instead of opening it

@@ -11,7 +11,7 @@ use crate::{
     logging::Logger,
     menus::Menu,
     net::ClientConnectionRes,
-    player::Player,
+    player::{Player, gamepad},
     sets::ClientSet,
     ui::{
         slots::{SlotView, SlotsPlugin, slot},
@@ -72,6 +72,7 @@ impl PlayerInventoryPlugin {
     fn select_slot(
         keys: Res<ButtonInput<KeyCode>>,
         scroll: Res<AccumulatedMouseScroll>,
+        gamepads: Query<&Gamepad>,
         mut state: Single<&mut PlayerInventoryState, With<Player>>,
         mut connection: ResMut<ClientConnectionRes>,
         logger: Res<Logger>,
@@ -91,11 +92,13 @@ impl PlayerInventoryPlugin {
             state.selected_slot
         };
 
-        // Scrolling up moves left, scrolling down moves right; wraps around.
+        // Scrolling up or the left bumper moves left, scrolling down or the
+        // right bumper moves right; wraps around.
         let dy = scroll.delta.y;
-        if dy > 0.0 {
+        if dy > 0.0 || gamepad::previous_slot(&gamepads) {
             selected = (selected + count - 1) % count;
-        } else if dy < 0.0 {
+        }
+        if dy < 0.0 || gamepad::next_slot(&gamepads) {
             selected = (selected + 1) % count;
         }
 

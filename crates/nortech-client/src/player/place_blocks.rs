@@ -12,7 +12,7 @@ use crate::{
     logging::Logger,
     net::ClientConnectionRes,
     player::{
-        Player,
+        Player, gamepad,
         inventory::{InventoryComponent, PlayerInventoryState},
         movement::PhysicalTranslation,
         targetted_block::{TargetedBlockPlugin, TargettedBlock},
@@ -41,6 +41,7 @@ impl PlaceBreakBlocksPlugin {
     fn break_and_place_blocks(
         mbs: Res<ButtonInput<MouseButton>>,
         kbs: Res<ButtonInput<KeyCode>>,
+        gamepads: Query<&Gamepad>,
         targeted_block: Res<TargettedBlock>,
         connection: ResMut<ClientConnectionRes>,
         world: ResMut<WorldRes>,
@@ -52,28 +53,39 @@ impl PlaceBreakBlocksPlugin {
     ) {
         let Some(info) = targeted_block.0 else { return };
         // Breaking is handled over time by `BreakingState`.
-        if mbs.just_pressed(MouseButton::Right) {
+        if mbs.just_pressed(MouseButton::Right)
+            || gamepad::just_placed(&gamepads)
+        {
+            let force_place = kbs.pressed(KeyCode::ShiftLeft)
+                || gamepad::force_place(&gamepads);
             use_or_place_block(
-                kbs, connection, world, edits, logger, br, ir, player, info,
+                force_place,
+                connection,
+                world,
+                edits,
+                logger,
+                br,
+                ir,
+                player,
+                info,
             );
         }
     }
 }
 
 fn interact(
-    kbs: Res<ButtonInput<KeyCode>>,
+    force_place: bool,
     world: &WorldRes,
     br: &BlockRegistry,
     pos: BlockPos,
 ) -> bool {
     let target = world.world.get_block_or_air(pos);
-    !kbs.pressed(KeyCode::ShiftLeft)
-        && br.get_from_id(target).and_then(|def| def.entity).is_some()
+    !force_place && br.get_from_id(target).and_then(|def| def.entity).is_some()
 }
 
 #[allow(clippy::too_many_arguments)]
 fn use_or_place_block(
-    kbs: Res<ButtonInput<KeyCode>>,
+    force_place: bool,
     mut connection: ResMut<ClientConnectionRes>,
     world: ResMut<WorldRes>,
     edits: ResMut<PendingEdits>,
@@ -83,7 +95,7 @@ fn use_or_place_block(
     player: PlayerInteractionQuery,
     info: RaycastHitInfo,
 ) {
-    if interact(kbs, &world, &br, info.block) {
+    if interact(force_place, &world, &br, info.block) {
         use_block(&mut connection, &logger, info);
     } else {
         place_block(connection, world, edits, logger, ir, player, info);
