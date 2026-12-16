@@ -1,7 +1,12 @@
 use std::f32::consts::PI;
 
 use bevy::{
-    camera::visibility::RenderLayers, light::NotShadowCaster, prelude::*,
+    anti_alias::smaa::Smaa,
+    camera::{Hdr, visibility::RenderLayers},
+    core_pipeline::tonemapping::Tonemapping,
+    light::NotShadowCaster,
+    prelude::*,
+    render::view::{ColorGrading, ColorGradingGlobal},
 };
 use nortech_core::{items::ItemStack, registry::items::ItemId};
 
@@ -15,7 +20,9 @@ use crate::{
     render::{
         block_items::{BlockItemMeshes, block_mesh},
         chunk::ChunkMaterialHandle,
+        crosshair::CrosshairMarker,
         item_models::ItemModels,
+        lighting::LightingPlugin,
         textures::BlockTexturesRes,
     },
     sets::ClientSet,
@@ -65,6 +72,19 @@ impl HandPlugin {
                 clear_color: ClearColorConfig::None,
                 ..default()
             },
+            Hdr,
+            Msaa::Off,
+            LightingPlugin::EXPOSURE,
+            Tonemapping::AcesFitted,
+            ColorGrading {
+                global: ColorGradingGlobal {
+                    post_saturation: 1.05,
+                    ..default()
+                },
+                ..default()
+            },
+            Smaa::default(),
+            CrosshairMarker,
             fly_projection(),
             Self::layer(),
         );
