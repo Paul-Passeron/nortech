@@ -1,10 +1,12 @@
 use bevy::{
+    anti_alias::smaa::Smaa,
     camera::{Exposure, Hdr, visibility::RenderLayers},
-    core_pipeline::tonemapping::{DebandDither, Tonemapping},
+    core_pipeline::tonemapping::Tonemapping,
     light::{CascadeShadowConfigBuilder, DirectionalLightShadowMap},
     pbr::{DistanceFog, FogFalloff, ScreenSpaceAmbientOcclusion},
     post_process::bloom::Bloom,
     prelude::*,
+    render::view::{ColorGrading, ColorGradingGlobal},
 };
 
 use crate::{
@@ -30,6 +32,14 @@ impl LightingPlugin {
     const SUN_ILLUMINANCE: f32 = 13_000.0;
 
     pub const EXPOSURE: Exposure = Exposure { ev100: 10.4 };
+    pub const TONEMAPPING: Tonemapping = Tonemapping::AcesFitted;
+
+    pub fn color_grading() -> ColorGrading {
+        ColorGrading {
+            global: ColorGradingGlobal { post_saturation: 1.05, ..default() },
+            ..default()
+        }
+    }
 
     const AMBIENT: GlobalAmbientLight = GlobalAmbientLight {
         color: Color::srgb(0.68, 0.8, 1.0),
@@ -76,9 +86,9 @@ impl LightingPlugin {
                 Hdr,
                 Msaa::Off,
                 Self::EXPOSURE,
-                // The hand camera draws over this one and tonemaps the frame.
-                Tonemapping::None,
-                DebandDither::Disabled,
+                Self::TONEMAPPING,
+                Self::color_grading(),
+                Smaa::default(),
                 Bloom { intensity: 0.08, ..Bloom::NATURAL },
                 ScreenSpaceAmbientOcclusion::default(),
                 DistanceFog {
