@@ -6,6 +6,9 @@ use crate::{
     textures::{BlockTextures, MISSING_TEXTURE_LAYER, TextureLookup},
 };
 
+#[cfg(test)]
+mod test;
+
 pub struct MeshData {
     pub positions: Vec<[u32; 3]>,
     pub normals: Vec<[i32; 3]>,
