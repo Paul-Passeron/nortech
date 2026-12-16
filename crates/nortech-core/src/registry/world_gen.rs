@@ -8,9 +8,11 @@ use crate::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
 pub struct WorldGenId(pub(crate) u16);
 
+type WorldGenBuilder = Box<dyn Fn(u32, &Registries) -> Box<dyn WorldGen>>;
+
 pub struct WorldGenEntry {
     name: String,
-    builder: Box<dyn Fn(u32, &Registries) -> Box<dyn WorldGen>>,
+    builder: WorldGenBuilder,
 }
 
 impl RegistryId for WorldGenId {

@@ -109,7 +109,7 @@ impl Server {
         .map_err(|errs| errs.iter().map(|err| format!("{err:?}")).join("\n"))?;
         let generator =
             world_gens.build(world_gen, seed, &registries).ok_or_else(
-                || "unknown world generator `{world_gen}`".to_string(),
+                || "unknown world generator `{world_gen}`".to_owned(),
             )?;
 
         Ok(Self {

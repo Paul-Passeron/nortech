@@ -1,8 +1,5 @@
 use super::*;
-use crate::{
-    LocalPos,
-    registrar::{get_linked_registries, read_world_gen_config},
-};
+use crate::{LocalPos, registrar::get_linked_registries};
 
 fn registry_path() -> String {
     format!(
