@@ -100,30 +100,39 @@ impl SkyLight {
         Self { levels }
     }
 
+    const OFFSETS: &[[i32; 2]] = &[[0, 0], [0, 1], [1, 0], [1, 1]];
+
     /// Smooth sky light of a face corner: the average light of the
     /// non-opaque blocks touching the corner in front of the face.
     pub fn vertex_light(&self, corner: [u32; 3], normal: [i32; 3]) -> f32 {
         let m = Self::MARGIN;
         let corner = corner.map(|c| c as i32 + m);
-        let (mut sum, mut count) = (0u32, 0u32);
-        for offsets in [[0, 0], [0, 1], [1, 0], [1, 1]] {
-            let mut tangent = offsets.into_iter();
-            let block: [i32; 3] = std::array::from_fn(|axis| {
-                if normal[axis] != 0 {
-                    corner[axis] - i32::from(normal[axis] < 0)
-                } else {
-                    corner[axis] - tangent.next().unwrap()
-                }
-            });
-            if let Some(level) = Self::index(block).and_then(|i| self.levels[i])
-            {
-                sum += u32::from(level);
-                count += 1;
-            }
-        }
-        if count == 0 {
-            return 0.0;
-        }
-        sum as f32 / (count * u32::from(SKY_LIGHT_SPREAD)) as f32
+        average(Self::OFFSETS.iter().flat_map(|&offset| {
+            self.get_level(normal, corner, offset).map(f32::from)
+        })) / f32::from(SKY_LIGHT_SPREAD)
     }
+
+    fn get_level(
+        &self,
+        normal: [i32; 3],
+        corner: [i32; 3],
+        offsets: [i32; 2],
+    ) -> Option<u8> {
+        let mut tangent = offsets.into_iter();
+        let block: [i32; 3] = std::array::from_fn(|axis| {
+            if normal[axis] != 0 {
+                corner[axis] - i32::from(normal[axis] < 0)
+            } else {
+                corner[axis] - tangent.next().unwrap()
+            }
+        });
+        Self::index(block).and_then(|i| self.levels[i])
+    }
+}
+
+fn average(x: impl Iterator<Item = f32>) -> f32 {
+    let iter = x;
+    let (sum, count) =
+        iter.fold((0.0_f32, 0_usize), |(sum, count), x| (sum + x, count + 1));
+    if count == 0 { 0.0 } else { sum / count as f32 }
 }
