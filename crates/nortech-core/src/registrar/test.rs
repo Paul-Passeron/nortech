@@ -50,7 +50,7 @@ fn link_one(
 
 fn unwrap_regs(res: Result<Regs, Vec<RegistrarError>>) -> Registries {
     match res {
-        Ok((regs, _)) => regs,
+        Ok(Regs { registries, .. }) => registries,
         Err(errs) => panic!("expected the registrar to link, got {errs:?}"),
     }
 }
@@ -72,7 +72,8 @@ fn is_duplicate(err: &RegistrarError, name: &str) -> bool {
 
 #[test]
 fn empty_registrar_has_only_air() {
-    let (regs, entities) = match Registrar::new().link() {
+    let Regs { registries: regs, entities, .. } = match Registrar::new().link()
+    {
         Ok(linked) => linked,
         Err(errs) => panic!("{errs:?}"),
     };
@@ -238,7 +239,7 @@ fn block_entities_are_namespaced_and_referenced() {
     let mut r = Registrar::new();
     r.register_entity("base", "greeter", Greeter).unwrap();
     r.add_data_dir("base", dir.path()).unwrap();
-    let (regs, entities) = r.link().unwrap();
+    let Regs { registries: regs, entities, .. } = r.link().unwrap();
 
     let greeter = entities.get_id("base:greeter");
     assert!(greeter.is_some());

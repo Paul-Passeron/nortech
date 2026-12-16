@@ -3,7 +3,10 @@ use std::{collections::HashSet, fs::read_to_string, path::Path};
 use ron::extensions::Extensions;
 
 use crate::{
-    entities::BlockEntityType,
+    entities::{
+        BlockEntityType, crafting_table::CraftingTable, furnace::Furnace,
+        greeter::Greeter,
+    },
     registrar::error::RegistrarError,
     registry::{
         Registries, Registry, RegistryObject,
@@ -13,6 +16,7 @@ use crate::{
         recipes::{RawRecipe, RawRecipeRegistry, Recipe, RecipeRegistry},
         tiers::{TierDef, TierRegistry},
         tool_kinds::{ToolKindDef, ToolKindRegistry},
+        world_gen::WorldGenRegistry,
     },
 };
 
@@ -28,9 +32,14 @@ pub struct Registrar {
     tool_kinds: ToolKindRegistry,
     tiers: TierRegistry,
     entities: BlockEntityTypeRegistry,
+    world_gens: WorldGenRegistry,
 }
 
-type Regs = (Registries, BlockEntityTypeRegistry);
+pub struct Regs {
+    pub registries: Registries,
+    pub entities: BlockEntityTypeRegistry,
+    pub world_gens: WorldGenRegistry,
+}
 
 fn read_ron<T: for<'de> serde::Deserialize<'de>>(
     path: impl AsRef<Path>,
@@ -158,6 +167,7 @@ impl Registrar {
             tool_kinds: Registry::new(),
             tiers: Registry::new(),
             entities: Registry::new(),
+            world_gens: Registry::new(),
         }
     }
 
@@ -435,16 +445,17 @@ impl Registrar {
             return Err(errs);
         }
 
-        Ok((
-            Registries {
+        Ok(Regs {
+            registries: Registries {
                 blocks: block_reg,
                 items: item_reg,
                 recipes: recipe_reg,
                 tool_kinds: self.tool_kinds,
                 tiers: self.tiers,
             },
-            self.entities,
-        ))
+            entities: self.entities,
+            world_gens: self.world_gens,
+        })
     }
 }
 
@@ -478,4 +489,17 @@ fn lookup_registry<T: RegistryObject>(
         return Err(RegistrarError::unknown::<T>(name));
     };
     Ok(Some(id))
+}
+
+pub fn get_linked_registries(
+    data_dir: impl AsRef<Path>,
+) -> Result<(Registries, BlockEntityTypeRegistry), Vec<RegistrarError>> {
+    let mut r = Registrar::new();
+    r.add_data_dir("nortech", data_dir)?;
+    r.register_entity("nortech", "greeter", Greeter).map_err(|x| vec![x])?;
+    r.register_entity("nortech", "furnace", Furnace).map_err(|x| vec![x])?;
+    r.register_entity("nortech", "crafting_table", CraftingTable)
+        .map_err(|x| vec![x])?;
+    let Regs { registries, entities, world_gens: _ } = r.link()?;
+    Ok((registries, entities))
 }

@@ -13,6 +13,7 @@ use nortech_core::{
     menu::MenuId,
     player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{ClientMsg, ServerMsg, transport::Connection},
+    registrar::get_linked_registries,
     registry::{Registries, entities::BlockEntityTypeRegistry},
     world_gen::{WorldGen, noise_gen::NoiseGen},
 };
@@ -20,7 +21,6 @@ use nortech_core::{
 use crate::{
     clients::{ClientId, ClientState, PlayerState},
     menus::OpenMenu,
-    registry::get_linked_registries,
     world::ServerWorld,
 };
 
@@ -31,7 +31,6 @@ mod handlers;
 mod inventory;
 mod menus;
 mod outbox;
-pub mod registry;
 mod streaming;
 mod world;
 mod world_cmd;
