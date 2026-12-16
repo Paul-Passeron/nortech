@@ -1,6 +1,11 @@
-use bevy::prelude::*;
+use bevy::{
+    input::{ButtonState, mouse::MouseButtonInput},
+    prelude::*,
+    window::{PrimaryWindow, WindowEvent},
+};
 
 use crate::{
+    menus::{InMenu, Menu},
     player::{
         Player,
         movement::{
@@ -27,6 +32,14 @@ const FORCE_PLACE_BUTTON: GamepadButton = GamepadButton::East;
 // Bevy calls the bumpers `Trigger` and the actual triggers `Trigger2`.
 const PREVIOUS_SLOT_BUTTON: GamepadButton = GamepadButton::LeftTrigger;
 const NEXT_SLOT_BUTTON: GamepadButton = GamepadButton::RightTrigger;
+const TOGGLE_INVENTORY_BUTTON: GamepadButton = GamepadButton::North;
+const CLOSE_MENU_BUTTON: GamepadButton = GamepadButton::East;
+
+/// Gamepad buttons acting as mouse buttons in menus.
+const CLICK_BUTTONS: [(GamepadButton, MouseButton); 2] = [
+    (GamepadButton::South, MouseButton::Left),
+    (GamepadButton::West, MouseButton::Right),
+];
 
 /// Stick tilt under which the stick is considered at rest, so that worn sticks
 /// don't make the player drift.
@@ -34,6 +47,10 @@ const STICK_DEADZONE: f32 = 0.15;
 
 /// Yaw and pitch speeds with the stick fully tilted, in radians per second.
 const LOOK_SPEED: Vec2 = Vec2::new(3.5, 2.5);
+
+/// Cursor speed in menus with the stick fully tilted, in logical pixels per
+/// second.
+const CURSOR_SPEED: f32 = 900.0;
 
 /// Applies a radial deadzone, rescaled so that the output starts from 0 at the
 /// edge of the deadzone and never gets longer than 1.
@@ -95,6 +112,16 @@ pub fn next_slot(gamepads: &Query<&Gamepad>) -> bool {
     gamepads.iter().any(|gamepad| gamepad.just_pressed(NEXT_SLOT_BUTTON))
 }
 
+/// Whether to open or close the inventory.
+pub fn toggle_inventory(gamepads: &Query<&Gamepad>) -> bool {
+    gamepads.iter().any(|gamepad| gamepad.just_pressed(TOGGLE_INVENTORY_BUTTON))
+}
+
+/// Whether to close the current menu.
+pub fn close_menu(gamepads: &Query<&Gamepad>) -> bool {
+    gamepads.iter().any(|gamepad| gamepad.just_pressed(CLOSE_MENU_BUTTON))
+}
+
 fn update_look(
     time: Res<Time>,
     gamepads: Query<&Gamepad>,
@@ -108,6 +135,89 @@ fn update_look(
     if stick != Vec2::ZERO {
         let delta = stick * LOOK_SPEED * time.delta_secs();
         rotate_look(&mut player, -delta.x, delta.y);
+    }
+}
+
+/// Where the cursor goes when moved by `stick`, staying inside a window of
+/// size `window_size`.
+fn moved_cursor(
+    cursor: Vec2,
+    stick: Vec2,
+    delta_secs: f32,
+    window_size: Vec2,
+) -> Vec2 {
+    // Up is positive on sticks but negative on screen.
+    let delta = Vec2::new(stick.x, -stick.y) * CURSOR_SPEED * delta_secs;
+    let max = (window_size - Vec2::ONE).max(Vec2::ZERO);
+    (cursor + delta).clamp(Vec2::ZERO, max)
+}
+
+/// Moves the mouse cursor with the left stick in menus.
+// TODO: Move from slot to slot instead.
+fn move_cursor(
+    time: Res<Time>,
+    gamepads: Query<&Gamepad>,
+    window: Single<(Entity, &mut Window), With<PrimaryWindow>>,
+    mut window_events: MessageWriter<WindowEvent>,
+) {
+    let (entity, mut window) = window.into_inner();
+    let stick: Vec2 = gamepads
+        .iter()
+        .map(|gamepad| apply_deadzone(gamepad.left_stick()))
+        .sum();
+    // This moves the system's cursor, so leave it alone when the player is in
+    // another window.
+    if stick == Vec2::ZERO || !window.focused {
+        return;
+    }
+
+    let size = window.size();
+    let cursor = window.cursor_position().unwrap_or(size / 2.0);
+    let position = moved_cursor(cursor, stick, time.delta_secs(), size);
+    window.set_cursor_position(Some(position));
+
+    // Not every OS reports cursor moves made by the program (macOS doesn't),
+    // and UI picking relies on these events to know what is hovered.
+    window_events.write(WindowEvent::CursorMoved(CursorMoved {
+        window: entity,
+        position,
+        delta: Some(position - cursor),
+    }));
+}
+
+/// Clicks in menus. Only UI picking reads `WindowEvent`s, so this never counts
+/// as a mouse click for gameplay.
+fn click(
+    gamepads: Query<&Gamepad>,
+    window: Single<(Entity, &Window), With<PrimaryWindow>>,
+    menu: Res<State<Menu>>,
+    mut window_events: MessageWriter<WindowEvent>,
+) {
+    let (window_entity, window) = *window;
+    let can_press = menu.is_some() && window.focused;
+
+    for (gamepad_button, button) in CLICK_BUTTONS {
+        if can_press && gamepads.iter().any(|g| g.just_pressed(gamepad_button))
+        {
+            window_events.write(WindowEvent::MouseButtonInput(
+                MouseButtonInput {
+                    button,
+                    state: ButtonState::Pressed,
+                    window: window_entity,
+                },
+            ));
+        }
+        // Sent even without a menu: it may have closed while the button was
+        // held, and picking would believe that it still is.
+        if gamepads.iter().any(|g| g.just_released(gamepad_button)) {
+            window_events.write(WindowEvent::MouseButtonInput(
+                MouseButtonInput {
+                    button,
+                    state: ButtonState::Released,
+                    window: window_entity,
+                },
+            ));
+        }
     }
 }
 
@@ -139,6 +249,12 @@ impl Plugin for GamepadPlugin {
                 .in_set(ClientSet::GameplayInput),
         )
         .add_systems(
+            Update,
+            (move_cursor.run_if(in_state(InMenu)), click)
+                .chain()
+                .in_set(ClientSet::Input),
+        )
+        .add_systems(
             RunFixedMainLoop,
             buffer_input.in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop),
         );
@@ -163,6 +279,24 @@ mod test {
         let facing = Quat::from_euler(EulerRot::YXZ, FRAC_PI_2, -1.0, 0.0);
         let mvt = stick_to_walk(Vec2::Y, facing);
         assert!(mvt.abs_diff_eq(Vec3::NEG_X * PLAYER_SPEED, 1e-4));
+    }
+
+    #[test]
+    fn stick_up_moves_cursor_up() {
+        let size = Vec2::new(800.0, 600.0);
+        let moved = moved_cursor(size / 2.0, Vec2::Y, 0.1, size);
+        let expected = Vec2::new(400.0, 0.1f32.mul_add(-CURSOR_SPEED, 300.0));
+        assert!(moved.abs_diff_eq(expected, 1e-3));
+    }
+
+    #[test]
+    fn cursor_stays_in_window() {
+        let size = Vec2::new(800.0, 600.0);
+        let down_right = Vec2::new(1.0, -1.0);
+        let moved = moved_cursor(size / 2.0, down_right, 10.0, size);
+        assert_eq!(moved, Vec2::new(799.0, 599.0));
+        let moved = moved_cursor(size / 2.0, -down_right, 10.0, size);
+        assert_eq!(moved, Vec2::ZERO);
     }
 
     #[test]

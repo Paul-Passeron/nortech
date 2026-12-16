@@ -215,10 +215,13 @@ impl InventoryComponent {
 
 pub fn toggle_inventory(
     keys: Res<ButtonInput<KeyCode>>,
+    gamepads: Query<&Gamepad>,
     mut conn: ResMut<ClientConnectionRes>,
     logger: Res<Logger>,
 ) {
-    if !keys.just_pressed(KeyCode::KeyE) {
+    if !keys.just_pressed(KeyCode::KeyE)
+        && !gamepad::toggle_inventory(&gamepads)
+    {
         return;
     }
     if let Err(err) = conn.send(ToggleInventoryMsg {}, &logger) {

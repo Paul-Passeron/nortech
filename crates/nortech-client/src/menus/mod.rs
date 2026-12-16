@@ -3,7 +3,7 @@ use bevy::{
     window::{CursorGrabMode, CursorOptions},
 };
 
-use crate::{menus::view::MenuViewPlugin, sets::ClientSet};
+use crate::{menus::view::MenuViewPlugin, player::gamepad, sets::ClientSet};
 
 pub mod view;
 
@@ -47,6 +47,7 @@ impl MenuPlugin {
 
     fn menu_keys(
         keys: Res<ButtonInput<KeyCode>>,
+        gamepads: Query<&Gamepad>,
         menu: Res<State<Menu>>,
         mut next: ResMut<NextState<Menu>>,
     ) {
@@ -55,6 +56,8 @@ impl MenuPlugin {
                 Menu::None => next.set(Menu::Pause),
                 _ => next.set(Menu::None),
             }
+        } else if menu.is_some() && gamepad::close_menu(&gamepads) {
+            next.set(Menu::None);
         }
     }
 }
