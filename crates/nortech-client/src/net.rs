@@ -16,8 +16,9 @@ use nortech_core::{
         transport::{Connection, ConnectionError},
     },
     registry::items::ItemRegistry,
+    world_gen::noise_gen::NoiseGen,
 };
-use nortech_server::{Server, run_server, world_gen::noise_gen::NoiseGen};
+use nortech_server::{Server, run_server};
 
 use crate::{
     Welcomed,

@@ -17,3 +17,4 @@ pub mod registrar;
 pub mod registry;
 pub mod streaming;
 pub mod textures;
+pub mod world_gen;
