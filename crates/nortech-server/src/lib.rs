@@ -7,6 +7,7 @@ use std::{
 };
 
 use glam::Vec3;
+use itertools::Itertools;
 use nortech_core::{
     BlockPos, ChunkPos, TICK_PER_SECOND,
     entities::{BlockCtx, WorldCmd},
@@ -98,24 +99,20 @@ pub struct Server {
 }
 
 impl Server {
-    /// Creates a server whose world comes from the generator registered as
-    /// `world_gen`.
-    ///
-    /// # Panics
-    ///
-    /// If the registries can't be loaded, or have no such generator.
-    pub fn new(world_gen: &str, seed: u32) -> Self {
-        let Regs { registries, entities, world_gens } =
-            get_linked_registries(PathBuf::from(concat!(
+    pub fn new(world_gen: &str, seed: u32) -> Result<Self, String> {
+        let Regs { registries, entities, world_gens } = get_linked_registries(
+            PathBuf::from(concat!(
                 env!("CARGO_MANIFEST_DIR"),
                 "/assets/registries"
-            )))
-            .unwrap();
-        let generator = world_gens
-            .build(world_gen, seed, &registries)
-            .unwrap_or_else(|| panic!("unknown world generator `{world_gen}`"));
+            )),
+        )
+        .map_err(|errs| errs.iter().map(|err| format!("{err:?}")).join("\n"))?;
+        let generator =
+            world_gens.build(world_gen, seed, &registries).ok_or_else(
+                || "unknown world generator `{world_gen}`".to_string(),
+            )?;
 
-        Self {
+        Ok(Self {
             world: ServerWorld::empty(),
             generator,
             wanted_chunks_changed: false,
@@ -141,7 +138,7 @@ impl Server {
             menus: HashMap::new(),
             next_menu_id: MenuId(0),
             cmds: Vec::new(),
-        }
+        })
     }
 
     pub fn spawn_position(&self) -> Vec3 {
@@ -196,7 +193,7 @@ impl Server {
 
 impl Default for Server {
     fn default() -> Self {
-        Self::new(DEFAULT_WORLD_GEN, 0xdead_beef)
+        Self::new(DEFAULT_WORLD_GEN, 0xdead_beef).unwrap()
     }
 }
 

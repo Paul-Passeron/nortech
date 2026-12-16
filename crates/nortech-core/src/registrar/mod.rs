@@ -23,8 +23,9 @@ use crate::{
         world_gen::{WorldGenEntry, WorldGenRegistry},
     },
     world_gen::{
-        WorldGen,
-        noise_gen::{Config as NoiseConfig, NoiseGen},
+        WorldGen, WorldGenConfig,
+        noise_gen::{self, NoiseGen},
+        superflat::{self, Superflat},
     },
 };
 
@@ -66,13 +67,15 @@ fn add_namespace(namespace: &str, name: &mut String) {
     }
 }
 
-/// Reads the config of a `NoiseGen`. Block names without a namespace get
+/// Reads the config of a world generator. Block names without a namespace get
 /// `namespace`.
-pub(crate) fn read_noise_config(
+pub(crate) fn read_world_gen_config<
+    C: WorldGenConfig + for<'de> serde::Deserialize<'de>,
+>(
     namespace: &str,
     path: impl AsRef<Path>,
-) -> Result<NoiseConfig, RegistrarError> {
-    let mut config: NoiseConfig = read_ron(path)?;
+) -> Result<C, RegistrarError> {
+    let mut config: C = read_ron(path)?;
     for name in config.block_names_mut() {
         add_namespace(namespace, name);
     }
@@ -80,8 +83,8 @@ pub(crate) fn read_noise_config(
 }
 
 /// Reports every block `config` names that isn't in `blocks`.
-fn check_noise_config(
-    config: &NoiseConfig,
+fn check_world_gen_config(
+    config: &impl WorldGenConfig,
     blocks: &BlockRegistry,
 ) -> Result<(), Vec<RegistrarError>> {
     let unknown: BTreeSet<_> = config
@@ -556,8 +559,8 @@ pub fn get_linked_registries(
     r.register_entity("nortech", "crafting_table", CraftingTable)
         .map_err(|x| vec![x])?;
 
-    let noise =
-        read_noise_config("nortech", data_dir.join("world_gen/noise.ron"))
+    let noise: noise_gen::Config =
+        read_world_gen_config("nortech", data_dir.join("world_gen/noise.ron"))
             .map_err(|x| vec![x])?;
     let noise_config = noise.clone();
     r.register_world_gen("nortech", "noise", move |seed, _| {
@@ -565,7 +568,19 @@ pub fn get_linked_registries(
     })
     .map_err(|x| vec![x])?;
 
+    let superflat: superflat::Config = read_world_gen_config(
+        "nortech",
+        data_dir.join("world_gen/superflat.ron"),
+    )
+    .map_err(|x| vec![x])?;
+    let superflat_config = superflat.clone();
+    r.register_world_gen("nortech", "superflat", move |_, _| {
+        Superflat::new(superflat_config.clone())
+    })
+    .map_err(|x| vec![x])?;
+
     let regs = r.link()?;
-    check_noise_config(&noise, &regs.registries.blocks)?;
+    check_world_gen_config(&noise, &regs.registries.blocks)?;
+    check_world_gen_config(&superflat, &regs.registries.blocks)?;
     Ok(regs)
 }

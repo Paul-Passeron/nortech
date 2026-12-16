@@ -17,7 +17,7 @@ use nortech_core::{
     },
     registry::items::ItemRegistry,
 };
-use nortech_server::{DEFAULT_WORLD_GEN, Server, run_server};
+use nortech_server::{Server, run_server};
 
 use crate::{
     Welcomed,
@@ -46,6 +46,7 @@ pub struct NetPlugin {
     pub player_name: String,
     pub server_addr: Option<String>,
     pub seed: u32,
+    pub world_gen: String,
 }
 
 #[derive(Resource)]
@@ -53,6 +54,9 @@ struct ServerAddr(Option<String>);
 
 #[derive(Resource)]
 struct ClientSeed(u32);
+
+#[derive(Resource)]
+struct ClientWorldGen(String);
 
 #[derive(Resource)]
 struct PlayerName(String);
@@ -84,6 +88,7 @@ impl NetPlugin {
         player_name: Res<PlayerName>,
         addr: Res<ServerAddr>,
         client_seed: Res<ClientSeed>,
+        client_world_gen: Res<ClientWorldGen>,
         logger: Res<Logger>,
     ) {
         let (mut conn, _): (BoxedConnection, _) = if let Some(addr) = &addr.0 {
@@ -93,8 +98,10 @@ impl NetPlugin {
             logger.info(format!("connected to {addr}"));
             (Box::new(NetworkConnection::new(stream)), None)
         } else {
-            let (for_client, handle) =
-                Self::start_integrated_server(client_seed.0);
+            let (for_client, handle) = Self::start_integrated_server(
+                client_seed.0,
+                client_world_gen.0.clone(),
+            );
             (Box::new(for_client), Some(handle))
         };
         conn.send(HelloMsg { name: player_name.0.clone() }.into())
@@ -104,6 +111,7 @@ impl NetPlugin {
 
     fn start_integrated_server(
         seed: u32,
+        world_gen: String,
     ) -> (impl Connection<ClientMsg, ServerMsg> + 'static, JoinHandle<Server>)
     {
         let (for_client, for_server) = channel_pair();
@@ -112,7 +120,7 @@ impl NetPlugin {
         >();
         clients_tx.send(Box::new(for_server)).unwrap();
         let handle = std::thread::spawn(move || {
-            run_server(Server::new(DEFAULT_WORLD_GEN, seed), clients_rx)
+            run_server(Server::new(&world_gen, seed).unwrap(), clients_rx)
         });
         drop(clients_tx);
         (for_client, handle)
@@ -415,6 +423,7 @@ impl Plugin for NetPlugin {
         app.insert_resource(ServerAddr(self.server_addr.clone()));
         app.insert_resource(PlayerName(self.player_name.clone()));
         app.insert_resource(ClientSeed(self.seed));
+        app.insert_resource(ClientWorldGen(self.world_gen.clone()));
         app.add_systems(Startup, Self::connect);
         app.add_systems(
             Update,

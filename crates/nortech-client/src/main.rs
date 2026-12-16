@@ -76,7 +76,12 @@ fn main() {
             DefaultPlugins,
             FpsOverlayPlugin::default(),
             ClientSetsPlugin,
-            NetPlugin { player_name, server_addr, seed: config.seed },
+            NetPlugin {
+                player_name,
+                server_addr,
+                seed: config.seed,
+                world_gen: config.world_gen,
+            },
             PlayerPlugin,
             ChunkRenderPlugin,
             CrosshairPlugin,
