@@ -425,8 +425,8 @@ fn every_block_comes_from_the_config() {
     let id = |name: &str| r.get_id(name).unwrap();
     let config = Config {
         filler: "nortech:plank".into(),
-        surface_main: "nortech:iron_ore".into(),
-        surface_detail: "nortech:coal_ore".into(),
+        surface_detail: "nortech:iron_ore".into(),
+        surface_main: "nortech:coal_ore".into(),
         tree_log: "nortech:stone".into(),
         tree_leaves: "nortech:dirt".into(),
         ores: vec![],

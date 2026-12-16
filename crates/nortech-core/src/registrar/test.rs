@@ -617,8 +617,8 @@ fn duplicate_world_gen_is_an_error() {
 }
 
 const NOISE: &str = r#"(
-    surface_main: "dirt",
-    surface_detail: "other:grass",
+    surface_main: "other:grass",
+    surface_detail: "dirt",
     filler: "stone",
     tree_log: "log",
     tree_leaves: "leaves",
@@ -637,8 +637,8 @@ fn noise_config_names_are_namespaced() {
     let config: NoiseConfig =
         read_world_gen_config("base", dir.path().join("noise.ron")).unwrap();
 
-    assert_eq!(config.surface_main, "base:dirt");
-    assert_eq!(config.surface_detail, "other:grass");
+    assert_eq!(config.surface_detail, "base:dirt");
+    assert_eq!(config.surface_main, "other:grass");
     assert_eq!(config.ores[0].block, "base:ore");
     assert_eq!(config.ores[0].replaces, "base:stone");
     assert_eq!(config.ores[0].y, -4..2);

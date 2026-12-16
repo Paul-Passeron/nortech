@@ -133,7 +133,7 @@ impl Server {
             outbox: Vec::new(),
             players: BTreeMap::new(),
             next_player_id: 0,
-            player_chunk_load_count: 1024,
+            player_chunk_load_count: 4096,
             chunks_per_tick: 256,
             // Slightly higher than in the client as the server
             // calculates from the center of the block.
@@ -206,6 +206,9 @@ impl Default for Server {
 
 pub const TICK: Duration = Duration::from_millis(1000 / TICK_PER_SECOND as u64);
 const MAX_BEHIND: Duration = Duration::from_millis(250);
+/// How many ticks the reported mean tick time is taken over (10 seconds' worth
+/// when the server keeps up).
+const TICKS_PER_REPORT: u32 = 10 * TICK_PER_SECOND;
 
 pub fn run_server(
     mut server: Server,
@@ -213,6 +216,7 @@ pub fn run_server(
 ) -> Server {
     let mut next_tick = Instant::now();
     let mut tick: u64 = 0;
+    let mut total_since_report = Duration::ZERO;
     loop {
         let start = Instant::now();
         while let Ok(conn) = new_clients.try_recv() {
@@ -226,6 +230,16 @@ pub fn run_server(
         let took = start.elapsed();
         if took > TICK {
             eprintln!("[server] tick {tick} took {took:?} (budget = {TICK:?})");
+        }
+
+        total_since_report += took;
+        if tick.is_multiple_of(u64::from(TICKS_PER_REPORT)) {
+            let mean = total_since_report / TICKS_PER_REPORT;
+            eprintln!(
+                "[server] mean tick time: {mean:?} over {TICKS_PER_REPORT} \
+                 ticks (budget = {TICK:?})"
+            );
+            total_since_report = Duration::ZERO;
         }
 
         next_tick += TICK;

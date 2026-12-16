@@ -43,8 +43,8 @@ pub struct OreConfig {
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Config {
-    pub surface_main: String,
     pub surface_detail: String,
+    pub surface_main: String,
     pub filler: String,
     pub tree_log: String,
     pub tree_leaves: String,
@@ -54,8 +54,8 @@ pub struct Config {
 impl WorldGenConfig for Config {
     fn block_names(&self) -> impl Iterator<Item = &str> {
         let Self {
-            surface_main,
-            surface_detail,
+            surface_detail: surface_main,
+            surface_main: surface_detail,
             filler,
             tree_log,
             tree_leaves,
@@ -69,8 +69,8 @@ impl WorldGenConfig for Config {
 
     fn block_names_mut(&mut self) -> impl Iterator<Item = &mut String> {
         let Self {
-            surface_main,
-            surface_detail,
+            surface_detail: surface_main,
+            surface_main: surface_detail,
             filler,
             tree_log,
             tree_leaves,
@@ -139,8 +139,8 @@ impl NoiseGen {
         let tree_seed = ores.wrapping_mul(31).wrapping_add(1);
         let Config {
             filler,
-            surface_main,
-            surface_detail,
+            surface_detail: surface_main,
+            surface_main: surface_detail,
             tree_log,
             tree_leaves,
             ores: ore_configs,
