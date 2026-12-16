@@ -1,0 +1,7 @@
+edition = "2026_pre"
+root = "./assets/shaders"
+
+[dependencies]
+bevy_pbr = { path = "../../.bevy-shaders/bevy_pbr" }
+bevy_core_pipeline = { path = "../../.bevy-shaders/bevy_core_pipeline" }
+constants = { path = "../../.bevy-shaders/constants" }
