@@ -32,7 +32,7 @@ fn same_seed_same_chunk() {
 
 #[test]
 fn columns_are_air_above_dirt_above_stone() {
-    let mut generator = NoiseGen::new(7, config());
+    let generator = NoiseGen::new(7, config());
     let r = registry();
     for chunk_y in -3..=3 {
         let pos = ChunkPos::new(1, chunk_y, 1);
@@ -68,7 +68,7 @@ fn columns_are_air_above_dirt_above_stone() {
 
 #[test]
 fn iron_ore_spawns_in_underground_chunks() {
-    let mut generator = NoiseGen::new(7, config());
+    let generator = NoiseGen::new(7, config());
     let r = registry();
     let iron_ore = r.get_id("nortech:iron_ore").unwrap();
     // y in -48..-32: below any surface, and overlapping the ore band.
@@ -116,7 +116,7 @@ fn everywhere(block: &str, replaces: &str, y: Range<i32>) -> OreConfig {
     }
 }
 
-fn deep_blocks(generator: &mut NoiseGen) -> Vec<(BlockPos, BlockId)> {
+fn deep_blocks(generator: &NoiseGen) -> Vec<(BlockPos, BlockId)> {
     let r = registry();
     (-4..0)
         .flat_map(|cy| {
@@ -137,9 +137,9 @@ fn ores_stay_in_their_y_range() {
         ores: vec![everywhere("nortech:iron_ore", "nortech:stone", -40..-30)],
         ..config()
     };
-    let mut generator = NoiseGen::new(7, config);
+    let generator = NoiseGen::new(7, config);
 
-    for (pos, block) in deep_blocks(&mut generator) {
+    for (pos, block) in deep_blocks(&generator) {
         let below_surface =
             pos.y() <= generator.surface_height(pos.x(), pos.z()) - DIRT_DEPTH;
         let expected = below_surface && (-40..-30).contains(&pos.y());
@@ -161,7 +161,7 @@ fn first_ore_in_the_list_wins() {
         ],
         ..config()
     };
-    let blocks = deep_blocks(&mut NoiseGen::new(7, config));
+    let blocks = deep_blocks(&NoiseGen::new(7, config));
 
     assert!(blocks.iter().any(|(_, b)| *b == coal));
     assert!(blocks.iter().all(|(_, b)| *b != iron));
@@ -175,7 +175,7 @@ fn ores_only_replace_their_block() {
         ores: vec![everywhere("nortech:iron_ore", "nortech:dirt", -64..64)],
         ..config()
     };
-    let blocks = deep_blocks(&mut NoiseGen::new(7, config));
+    let blocks = deep_blocks(&NoiseGen::new(7, config));
 
     assert!(blocks.iter().all(|(_, b)| *b != iron));
 }
@@ -184,7 +184,7 @@ fn ores_only_replace_their_block() {
 fn no_ores_is_all_stone_underground() {
     let r = registry();
     let stone = r.get_id("nortech:stone").unwrap();
-    let mut generator = NoiseGen::new(7, Config { ores: vec![], ..config() });
+    let generator = NoiseGen::new(7, Config { ores: vec![], ..config() });
     let chunk = generator.generate_chunk(ChunkPos::new(0, -3, 0), &r);
 
     assert!(LocalPos::all().all(|p| chunk.get(p) == stone));
@@ -342,7 +342,7 @@ fn shape_has_no_duplicates_and_trunk_first() {
 
 #[test]
 fn trees_are_identical_across_chunk_borders() {
-    let mut generator = NoiseGen::new(7, config());
+    let generator = NoiseGen::new(7, config());
     let r = registry();
     let log = r.get_id("nortech:log").unwrap();
     let leaves = r.get_id("nortech:leaves").unwrap();
@@ -370,7 +370,7 @@ fn trees_are_identical_across_chunk_borders() {
 
 #[test]
 fn trees_only_grow_on_grass() {
-    let mut generator = NoiseGen::new(7, config());
+    let generator = NoiseGen::new(7, config());
     let r = registry();
     let grass = r.get_id("nortech:grass").unwrap();
     for (pos, part) in tree_blocks(&generator, -3..3, -3..3) {
@@ -386,7 +386,7 @@ fn trees_only_grow_on_grass() {
 
 #[test]
 fn trees_never_replace_terrain() {
-    let mut generator = NoiseGen::new(7, config());
+    let generator = NoiseGen::new(7, config());
     let r = registry();
     for cx in -2..2 {
         for cz in -2..2 {
@@ -431,7 +431,7 @@ fn every_block_comes_from_the_config() {
         tree_leaves: "nortech:dirt".into(),
         ores: vec![],
     };
-    let mut generator = NoiseGen::new(7, config);
+    let generator = NoiseGen::new(7, config);
 
     let mut found = HashMap::new();
     for x in -2..2 {

@@ -296,11 +296,7 @@ impl WorldGen for NoiseGen {
         BASE_HEIGHT + height.round() as i32
     }
 
-    fn generate_chunk(
-        &mut self,
-        pos: ChunkPos,
-        registry: &BlockRegistry,
-    ) -> Chunk {
+    fn generate_chunk(&self, pos: ChunkPos, registry: &BlockRegistry) -> Chunk {
         let mut chunk = self.terrain_chunk(pos, registry);
         self.place_trees(pos, &mut chunk, registry);
         chunk

@@ -29,9 +29,11 @@ impl Server {
         for &player in &players {
             changed |= self.update_wanted_chunks(player);
         }
+        changed |= self.receive_generated_chunks();
         if changed {
             self.load_wanted_chunks();
         }
+        self.request_missing_chunks();
 
         for player in players {
             self.send_wanted_chunks(self.client_of_player(player));
@@ -57,8 +59,8 @@ impl Server {
         true
     }
 
-    /// Loads (generating it if needed) every chunk a player wants, and
-    /// unloads every other chunk.
+    /// Loads every already generated chunk a player wants, and unloads every
+    /// other chunk.
     fn load_wanted_chunks(&mut self) {
         let wanted: HashSet<ChunkPos> = self
             .playing_clients()
@@ -79,11 +81,42 @@ impl Server {
         }
 
         for pos in wanted {
-            if !self.world.load_chunk(pos) {
-                let chunk =
-                    self.generator.generate_chunk(pos, &self.registries.blocks);
-                self.add_chunk_unchecked(pos, chunk);
+            self.world.load_chunk(pos);
+        }
+    }
+
+    fn receive_generated_chunks(&mut self) -> bool {
+        let mut received = false;
+        while let Some((pos, chunk)) = self.chunk_generator.try_recv() {
+            self.add_chunk_unchecked(pos, chunk);
+            received = true;
+        }
+        received
+    }
+
+    fn request_missing_chunks(&mut self) {
+        if self.chunk_generator.is_full() {
+            return;
+        }
+        let mut missing: Vec<(usize, ChunkPos)> = self
+            .playing_clients()
+            .filter_map(|client| {
+                self.client_state(client).wanted_chunks.as_ref()
+            })
+            .filter(|wanted| !wanted.complete)
+            .flat_map(|wanted| wanted.chunks.iter().copied().enumerate())
+            .filter(|&(_, pos)| {
+                !self.world.store().contains(pos)
+                    && !self.chunk_generator.is_pending(pos)
+            })
+            .collect();
+        missing.sort_by_key(|&(rank, _)| rank);
+
+        for (_, pos) in missing {
+            if self.chunk_generator.is_full() {
+                break;
             }
+            self.chunk_generator.request(pos);
         }
     }
 

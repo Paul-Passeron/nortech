@@ -23,8 +23,7 @@ fn superflat(layers: &[(&str, u16)]) -> Superflat {
 
 #[test]
 fn layers_continue_in_the_chunk_above() {
-    let mut generator =
-        superflat(&[("nortech:stone", 15), ("nortech:dirt", 3)]);
+    let generator = superflat(&[("nortech:stone", 15), ("nortech:dirt", 3)]);
     assert_eq!(generator.surface_height(0, 0), 17);
 
     let registry = registry();
@@ -46,7 +45,7 @@ fn layers_continue_in_the_chunk_above() {
 
 #[test]
 fn no_layers_is_an_empty_world() {
-    let mut generator = superflat(&[]);
+    let generator = superflat(&[]);
     assert_eq!(generator.surface_height(0, 0), -1);
 
     let chunk = generator.generate_chunk(ChunkPos::new(0, 0, 0), &registry());
