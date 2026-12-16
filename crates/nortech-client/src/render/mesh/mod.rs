@@ -76,6 +76,7 @@ pub fn mesh_data_to_bevy(mesh_data: &MeshData) -> Mesh {
 }
 
 const SHADER_ASSET_PATH: &str = "shaders/chunk.wesl";
+const PREPASS_SHADER_ASSET_PATH: &str = "shaders/chunk_prepass.wesl";
 
 pub type ChunkMaterial = ExtendedMaterial<StandardMaterial, ChunkExtension>;
 
@@ -89,6 +90,10 @@ pub struct ChunkExtension {
 impl MaterialExtension for ChunkExtension {
     fn fragment_shader() -> ShaderRef {
         SHADER_ASSET_PATH.into()
+    }
+
+    fn prepass_fragment_shader() -> ShaderRef {
+        PREPASS_SHADER_ASSET_PATH.into()
     }
 }
 
