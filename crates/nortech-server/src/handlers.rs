@@ -71,8 +71,7 @@ impl Server {
         state.pitch = player_move.pitch;
         state.yaw = player_move.yaw;
 
-        let ceiled = state.pos.ceil().as_ivec3();
-        let player_chunk = BlockPos::new(ceiled.x, ceiled.y, ceiled.z).chunk();
+        let player_chunk = BlockPos::from(state.pos).chunk();
 
         self.send(
             Target::HasChunk(player_chunk),

@@ -192,8 +192,7 @@ impl DroppedItem {
     }
 
     pub fn block_pos(&self) -> BlockPos {
-        let floored = self.pos().floor().as_ivec3();
-        BlockPos::new(floored.x, floored.y, floored.z)
+        self.pos().into()
     }
 
     pub fn chunk_pos(&self) -> ChunkPos {

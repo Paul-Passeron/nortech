@@ -1,4 +1,4 @@
-use std::ops::{Add, Mul, Sub};
+use std::ops::{Add, Index, IndexMut, Mul, Sub};
 
 use glam::{IVec3, UVec3, Vec3, vec3};
 use serde::{Deserialize, Serialize};
@@ -347,5 +347,45 @@ impl Sub<Self> for BlockPos {
 impl From<ChunkPos> for BlockPos {
     fn from(value: ChunkPos) -> Self {
         value.origin()
+    }
+}
+
+impl From<IVec3> for BlockPos {
+    fn from(value: IVec3) -> Self {
+        Self(value)
+    }
+}
+
+impl From<Vec3> for BlockPos {
+    fn from(value: Vec3) -> Self {
+        value.floor().as_ivec3().into()
+    }
+}
+
+impl IndexMut<usize> for BlockPos {
+    fn index_mut(&mut self, index: usize) -> &mut Self::Output {
+        match index {
+            0 => &mut self.0.x,
+            1 => &mut self.0.y,
+            2 => &mut self.0.z,
+            _ => panic!(
+                "Index out of bounds in BlockPos: expected 0-2, but got {index}"
+            ),
+        }
+    }
+}
+
+impl Index<usize> for BlockPos {
+    type Output = i32;
+
+    fn index(&self, index: usize) -> &Self::Output {
+        match index {
+            0 => &self.0.x,
+            1 => &self.0.y,
+            2 => &self.0.z,
+            _ => panic!(
+                "Index out of bounds in BlockPos: expected 0-2, but got {index}"
+            ),
+        }
     }
 }

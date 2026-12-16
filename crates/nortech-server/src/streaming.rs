@@ -41,8 +41,7 @@ impl Server {
     /// Recomputes the chunks `player` wants if they moved to another block.
     /// Returns whether they did.
     fn update_wanted_chunks(&mut self, player: PlayerId) -> bool {
-        let pos = self.player_state(player).pos.floor().as_ivec3();
-        let pos = BlockPos::new(pos.x, pos.y, pos.z);
+        let pos = BlockPos::from(self.player_state(player).pos);
         let count = self.player_chunk_load_count as usize;
         let client = self.client_of_player(player);
         let state = self.clients.get_mut(&client).unwrap();

@@ -75,8 +75,7 @@ impl<'a> BlockCtx<'a> {
     }
 
     pub fn drop(&mut self, item: ItemStack, pos: Vec3, velocity: Vec3) -> bool {
-        let floored = pos.floor().as_ivec3();
-        let chunk = BlockPos::new(floored.x, floored.y, floored.z).chunk();
+        let chunk = BlockPos::from(pos).chunk();
         if !self.world.is_loaded(chunk) {
             return false;
         }
