@@ -36,7 +36,7 @@ impl SkyLight {
         );
         // Neighbouring lookups mostly hit the same chunk, so cache it.
         let mut cached = None;
-        let mut opaque_at = |x: i32, y: i32, z: i32| {
+        let opaque_at = |x: i32, y: i32, z: i32| {
             let pos =
                 BlockPos::new(origin.x() + x, origin.y() + y, origin.z() + z);
             let (chunk_pos, chunk) = *cached.get_or_insert_with(|| {
@@ -52,49 +52,11 @@ impl SkyLight {
             chunk.is_some_and(|chunk| is_opaque(chunk.get(pos.local())))
         };
 
-        let mut levels = vec![None; Self::SIZE.pow(3) as usize];
-        let mut queue = VecDeque::new();
-        for x in 0..Self::SIZE {
-            for z in 0..Self::SIZE {
-                let mut sky = (Self::SIZE..Self::SIZE + SKY_SCAN_HEIGHT)
-                    .all(|y| !opaque_at(x, y, z));
-                for y in (0..Self::SIZE).rev() {
-                    if opaque_at(x, y, z) {
-                        sky = false;
-                        continue;
-                    }
-                    let i = Self::index([x, y, z]).unwrap();
-                    if sky {
-                        levels[i] = Some(SKY_LIGHT_SPREAD);
-                        queue.push_back([x, y, z]);
-                    } else {
-                        levels[i] = Some(0);
-                    }
-                }
-            }
-        }
+        let (mut levels, mut queue) =
+            Self::get_original_level_and_queues(opaque_at);
 
-        while let Some(p @ [x, y, z]) = queue.pop_front() {
-            let level = levels[Self::index(p).unwrap()].unwrap_or(0);
-            if level <= 1 {
-                continue;
-            }
-            for n in [
-                [x + 1, y, z],
-                [x - 1, y, z],
-                [x, y + 1, z],
-                [x, y - 1, z],
-                [x, y, z + 1],
-                [x, y, z - 1],
-            ] {
-                if let Some(i) = Self::index(n)
-                    && let Some(l) = levels[i]
-                    && l < level - 1
-                {
-                    levels[i] = Some(level - 1);
-                    queue.push_back(n);
-                }
-            }
+        while let Some(p) = queue.pop_front() {
+            Self::do_stuff(&mut levels, &mut queue, p);
         }
 
         Self { levels }
@@ -127,6 +89,64 @@ impl SkyLight {
             }
         });
         Self::index(block).and_then(|i| self.levels[i])
+    }
+
+    fn offsets_for([x, y, z]: [i32; 3]) -> impl Iterator<Item = [i32; 3]> {
+        [
+            [x + 1, y, z],
+            [x - 1, y, z],
+            [x, y + 1, z],
+            [x, y - 1, z],
+            [x, y, z + 1],
+            [x, y, z - 1],
+        ]
+        .into_iter()
+    }
+
+    fn do_stuff(
+        levels: &mut [Option<u8>],
+        queue: &mut VecDeque<[i32; 3]>,
+        p: [i32; 3],
+    ) {
+        let level = levels[Self::index(p).unwrap()].unwrap_or(0);
+        if level <= 1 {
+            return;
+        }
+        for n in Self::offsets_for(p) {
+            let Some(i) = Self::index(n) else { continue };
+            let Some(l) = levels[i] else { continue };
+            if l < level - 1 {
+                levels[i] = Some(level - 1);
+                queue.push_back(n);
+            }
+        }
+    }
+
+    fn get_original_level_and_queues(
+        mut opaque_at: impl FnMut(i32, i32, i32) -> bool,
+    ) -> (Vec<Option<u8>>, VecDeque<[i32; 3]>) {
+        let mut levels = vec![None; Self::SIZE.pow(3) as usize];
+        let mut queue = VecDeque::new();
+        for x in 0..Self::SIZE {
+            for z in 0..Self::SIZE {
+                let mut sky = (Self::SIZE..Self::SIZE + SKY_SCAN_HEIGHT)
+                    .all(|y| !opaque_at(x, y, z));
+                for y in (0..Self::SIZE).rev() {
+                    if opaque_at(x, y, z) {
+                        sky = false;
+                        continue;
+                    }
+                    let i = Self::index([x, y, z]).unwrap();
+                    if sky {
+                        levels[i] = Some(SKY_LIGHT_SPREAD);
+                        queue.push_back([x, y, z]);
+                    } else {
+                        levels[i] = Some(0);
+                    }
+                }
+            }
+        }
+        (levels, queue)
     }
 }
 
