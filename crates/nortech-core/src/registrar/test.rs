@@ -5,7 +5,10 @@ use std::{
 };
 
 use super::*;
-use crate::{BlockId, entities::greeter::Greeter, registry::blocks::AIR_NAME};
+use crate::{
+    BlockId, entities::greeter::Greeter, registry::blocks::AIR_NAME,
+    world_gen::superflat::Superflat,
+};
 
 struct DataDir(PathBuf);
 
@@ -572,4 +575,28 @@ fn unreadable_registry_file_is_an_error() {
     let errs = Registrar::new().add_data_dir("base", dir.path()).unwrap_err();
 
     assert!(matches!(errs.as_slice(), [RegistrarError::Io(_)]), "{errs:?}");
+}
+
+#[test]
+fn registered_world_gen_is_built_by_name() {
+    let mut r = Registrar::new();
+    r.register_world_gen("base", "flat", |_, _| Superflat::default()).unwrap();
+    let Ok(Regs { registries, world_gens, .. }) = r.link() else {
+        panic!("expected the registrar to link");
+    };
+
+    let generator = world_gens.build("base:flat", 0, &registries).unwrap();
+    assert_eq!(generator.surface_height(0, 0), 7);
+    assert!(world_gens.build("base:missing", 0, &registries).is_none());
+}
+
+#[test]
+fn duplicate_world_gen_is_an_error() {
+    let mut r = Registrar::new();
+    r.register_world_gen("base", "flat", |_, _| Superflat::default()).unwrap();
+    let err = r
+        .register_world_gen("base", "flat", |_, _| Superflat::default())
+        .unwrap_err();
+
+    assert!(is_duplicate(&err, "base:flat"), "{err:?}");
 }
