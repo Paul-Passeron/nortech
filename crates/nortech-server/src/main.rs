@@ -1,13 +1,10 @@
 use std::{net::TcpListener, sync::mpsc, thread};
 
 use clap::Parser;
-use nortech_core::{
-    protocol::{
-        ClientMsg, ServerMsg, network::NetworkConnection, transport::Connection,
-    },
-    world_gen::noise_gen::NoiseGen,
+use nortech_core::protocol::{
+    ClientMsg, ServerMsg, network::NetworkConnection, transport::Connection,
 };
-use nortech_server::{Server, run_server};
+use nortech_server::{DEFAULT_WORLD_GEN, Server, run_server};
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
@@ -43,7 +40,8 @@ fn main() {
         }
     });
 
-    let server = run_server(Server::new(NoiseGen::new(args.seed)), new_clients);
+    let server =
+        run_server(Server::new(DEFAULT_WORLD_GEN, args.seed), new_clients);
     eprintln!("[server] stopped");
     drop(server);
 }

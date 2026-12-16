@@ -34,6 +34,20 @@ impl RegistryObject for WorldGenEntry {
 pub type WorldGenRegistry = Registry<WorldGenEntry>;
 
 impl WorldGenRegistry {
+    pub fn insert_world_gen<G: WorldGen + 'static>(
+        &mut self,
+        name: impl Into<String>,
+        builder: impl Fn(u32, &Registries) -> G + 'static,
+    ) -> Result<WorldGenId, WorldGenEntry> {
+        self.insert(WorldGenEntry {
+            name: name.into(),
+            builder: Box::new(move |seed, registries| {
+                Box::new(builder(seed, registries))
+            }),
+        })
+    }
+
+    /// Builds the generator registered as `name`, or `None` if there is none.
     pub fn build(
         &self,
         name: &str,

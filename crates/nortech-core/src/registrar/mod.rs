@@ -16,8 +16,9 @@ use crate::{
         recipes::{RawRecipe, RawRecipeRegistry, Recipe, RecipeRegistry},
         tiers::{TierDef, TierRegistry},
         tool_kinds::{ToolKindDef, ToolKindRegistry},
-        world_gen::WorldGenRegistry,
+        world_gen::{WorldGenEntry, WorldGenRegistry},
     },
+    world_gen::{WorldGen, noise_gen::NoiseGen},
 };
 
 pub mod error;
@@ -203,6 +204,19 @@ impl Registrar {
             .map_err(|entry| {
                 RegistrarError::duplicate::<BlockEntityTypeEntry>(entry.name)
             })?;
+        Ok(())
+    }
+
+    pub fn register_world_gen<G: WorldGen + 'static>(
+        &mut self,
+        namespace: impl Into<String>,
+        name: impl Into<String>,
+        builder: impl Fn(u32, &Registries) -> G + 'static,
+    ) -> Result<(), RegistrarError> {
+        let name = format!("{}:{}", namespace.into(), name.into());
+        self.world_gens.insert_world_gen(name, builder).map_err(|entry| {
+            RegistrarError::duplicate::<WorldGenEntry>(entry.name())
+        })?;
         Ok(())
     }
 
@@ -493,13 +507,14 @@ fn lookup_registry<T: RegistryObject>(
 
 pub fn get_linked_registries(
     data_dir: impl AsRef<Path>,
-) -> Result<(Registries, BlockEntityTypeRegistry), Vec<RegistrarError>> {
+) -> Result<Regs, Vec<RegistrarError>> {
     let mut r = Registrar::new();
     r.add_data_dir("nortech", data_dir)?;
     r.register_entity("nortech", "greeter", Greeter).map_err(|x| vec![x])?;
     r.register_entity("nortech", "furnace", Furnace).map_err(|x| vec![x])?;
     r.register_entity("nortech", "crafting_table", CraftingTable)
         .map_err(|x| vec![x])?;
-    let Regs { registries, entities, world_gens: _ } = r.link()?;
-    Ok((registries, entities))
+    r.register_world_gen("nortech", "noise", |seed, _| NoiseGen::new(seed))
+        .map_err(|x| vec![x])?;
+    r.link()
 }

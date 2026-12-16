@@ -12,7 +12,7 @@ fn registry_path() -> String {
 
 /// The registry the server actually uses.
 fn registry() -> BlockRegistry {
-    get_linked_registries(registry_path()).unwrap().0.blocks
+    get_linked_registries(registry_path()).unwrap().registries.blocks
 }
 
 #[test]
