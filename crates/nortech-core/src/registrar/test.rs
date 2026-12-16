@@ -600,3 +600,63 @@ fn duplicate_world_gen_is_an_error() {
 
     assert!(is_duplicate(&err, "base:flat"), "{err:?}");
 }
+
+const NOISE: &str = r#"(
+    surface_main: "dirt",
+    surface_detail: "other:grass",
+    filler: "stone",
+    tree_log: "log",
+    tree_leaves: "leaves",
+    ores: [(
+        block: "ore",
+        replaces: "stone",
+        y: (start: -4, end: 2),
+        scale: 0.5,
+        threshold: 0.1,
+    )],
+)"#;
+
+#[test]
+fn noise_config_names_are_namespaced() {
+    let dir = DataDir::new(&[("noise.ron", NOISE)]);
+    let config =
+        read_noise_config("base", dir.path().join("noise.ron")).unwrap();
+
+    assert_eq!(config.surface_main, "base:dirt");
+    assert_eq!(config.surface_detail, "other:grass");
+    assert_eq!(config.ores[0].block, "base:ore");
+    assert_eq!(config.ores[0].replaces, "base:stone");
+    assert_eq!(config.ores[0].y, -4..2);
+}
+
+#[test]
+fn every_unknown_block_of_the_noise_config_is_reported_once() {
+    let dir = DataDir::new(&[
+        ("blocks.ron", STONE_BLOCK),
+        ("items.ron", STONE_ITEM),
+        ("noise.ron", NOISE),
+    ]);
+    let mut r = Registrar::new();
+    r.add_data_dir("base", dir.path()).unwrap();
+    let regs = unwrap_regs(r.link());
+    let config =
+        read_noise_config("base", dir.path().join("noise.ron")).unwrap();
+
+    let errs = check_noise_config(&config, &regs.blocks).unwrap_err();
+    let expected =
+        ["base:dirt", "base:leaves", "base:log", "base:ore", "other:grass"];
+    assert_eq!(errs.len(), expected.len(), "{errs:?}");
+    for name in expected {
+        assert!(errs.iter().any(|e| is_unknown(e, name)), "{name}: {errs:?}");
+    }
+}
+
+#[test]
+fn missing_noise_config_is_an_error() {
+    let dir = DataDir::new(&[]);
+    let Err(errs) = get_linked_registries(dir.path()) else {
+        panic!("expected a missing noise config to fail");
+    };
+
+    assert!(matches!(errs.as_slice(), [RegistrarError::Io(_)]), "{errs:?}");
+}
