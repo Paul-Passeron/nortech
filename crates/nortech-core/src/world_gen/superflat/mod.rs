@@ -59,11 +59,7 @@ impl Superflat {
 }
 
 impl WorldGen for Superflat {
-    fn generate_chunk(
-        &mut self,
-        pos: ChunkPos,
-        registry: &BlockRegistry,
-    ) -> Chunk {
+    fn generate_chunk(&self, pos: ChunkPos, registry: &BlockRegistry) -> Chunk {
         let bottom = pos.origin().y();
         let slice: [BlockId; CHUNK_SIZE as usize] =
             std::array::from_fn(|y| self.block_at(bottom + y as i32, registry));

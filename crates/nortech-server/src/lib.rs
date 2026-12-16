@@ -1,7 +1,7 @@
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     path::PathBuf,
-    sync::mpsc::Receiver,
+    sync::{Arc, mpsc::Receiver},
     thread,
     time::{Duration, Instant},
 };
@@ -20,12 +20,14 @@ use nortech_core::{
 };
 
 use crate::{
+    chunk_generator::ChunkGenerator,
     clients::{ClientId, ClientState, PlayerState},
     menus::OpenMenu,
     world::ServerWorld,
 };
 
 mod breaking;
+mod chunk_generator;
 mod clients;
 mod dropped_items;
 mod handlers;
@@ -58,7 +60,8 @@ pub enum Target {
 pub struct Server {
     // World
     pub(crate) world: ServerWorld,
-    generator: Box<dyn WorldGen>,
+    generator: Arc<dyn WorldGen>,
+    chunk_generator: ChunkGenerator,
     /// Set when the chunks players want changed outside of streaming (a
     /// client left), so the loaded chunks must be recomputed.
     wanted_chunks_changed: bool,
@@ -107,14 +110,18 @@ impl Server {
             )),
         )
         .map_err(|errs| errs.iter().map(|err| format!("{err:?}")).join("\n"))?;
-        let generator =
-            world_gens.build(world_gen, seed, &registries).ok_or_else(
-                || "unknown world generator `{world_gen}`".to_owned(),
-            )?;
+        let generator = world_gens
+            .build(world_gen, seed, &registries)
+            .ok_or_else(|| format!("unknown world generator `{world_gen}`"))?;
+
+        let generator: Arc<dyn WorldGen> = Arc::from(generator);
+        let chunk_generator =
+            ChunkGenerator::new(generator.clone(), registries.blocks.clone());
 
         Ok(Self {
             world: ServerWorld::empty(),
             generator,
+            chunk_generator,
             wanted_chunks_changed: false,
 
             registries,
