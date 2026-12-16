@@ -1,7 +1,7 @@
 use std::{collections::HashMap, ops::Range};
 
 use super::*;
-use crate::registrar::{get_linked_registries, read_noise_config};
+use crate::registrar::{get_linked_registries, read_world_gen_config};
 
 fn registry_path() -> String {
     format!(
@@ -18,7 +18,7 @@ fn registry() -> BlockRegistry {
 /// The config the server actually uses.
 fn config() -> Config {
     let path = format!("{}/world_gen/noise.ron", registry_path());
-    read_noise_config("nortech", path).unwrap()
+    read_world_gen_config("nortech", path).unwrap()
 }
 
 #[test]

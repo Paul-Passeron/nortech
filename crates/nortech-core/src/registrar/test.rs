@@ -6,8 +6,13 @@ use std::{
 
 use super::*;
 use crate::{
-    BlockId, entities::greeter::Greeter, registry::blocks::AIR_NAME,
-    world_gen::superflat::Superflat,
+    BlockId,
+    entities::greeter::Greeter,
+    registry::blocks::AIR_NAME,
+    world_gen::{
+        noise_gen::Config as NoiseConfig,
+        superflat::{Config as SuperflatConfig, LayerConfig, Superflat},
+    },
 };
 
 struct DataDir(PathBuf);
@@ -580,7 +585,12 @@ fn unreadable_registry_file_is_an_error() {
 #[test]
 fn registered_world_gen_is_built_by_name() {
     let mut r = Registrar::new();
-    r.register_world_gen("base", "flat", |_, _| Superflat::default()).unwrap();
+    r.register_world_gen("base", "flat", |_, _| {
+        Superflat::new(SuperflatConfig {
+            layers: vec![LayerConfig { block: "base:stone".into(), count: 8 }],
+        })
+    })
+    .unwrap();
     let Ok(Regs { registries, world_gens, .. }) = r.link() else {
         panic!("expected the registrar to link");
     };
@@ -593,9 +603,14 @@ fn registered_world_gen_is_built_by_name() {
 #[test]
 fn duplicate_world_gen_is_an_error() {
     let mut r = Registrar::new();
-    r.register_world_gen("base", "flat", |_, _| Superflat::default()).unwrap();
+    r.register_world_gen("base", "flat", |_, _| {
+        Superflat::new(SuperflatConfig::default())
+    })
+    .unwrap();
     let err = r
-        .register_world_gen("base", "flat", |_, _| Superflat::default())
+        .register_world_gen("base", "flat", |_, _| {
+            Superflat::new(SuperflatConfig::default())
+        })
         .unwrap_err();
 
     assert!(is_duplicate(&err, "base:flat"), "{err:?}");
@@ -619,8 +634,8 @@ const NOISE: &str = r#"(
 #[test]
 fn noise_config_names_are_namespaced() {
     let dir = DataDir::new(&[("noise.ron", NOISE)]);
-    let config =
-        read_noise_config("base", dir.path().join("noise.ron")).unwrap();
+    let config: NoiseConfig =
+        read_world_gen_config("base", dir.path().join("noise.ron")).unwrap();
 
     assert_eq!(config.surface_main, "base:dirt");
     assert_eq!(config.surface_detail, "other:grass");
@@ -639,10 +654,10 @@ fn every_unknown_block_of_the_noise_config_is_reported_once() {
     let mut r = Registrar::new();
     r.add_data_dir("base", dir.path()).unwrap();
     let regs = unwrap_regs(r.link());
-    let config =
-        read_noise_config("base", dir.path().join("noise.ron")).unwrap();
+    let config: NoiseConfig =
+        read_world_gen_config("base", dir.path().join("noise.ron")).unwrap();
 
-    let errs = check_noise_config(&config, &regs.blocks).unwrap_err();
+    let errs = check_world_gen_config(&config, &regs.blocks).unwrap_err();
     let expected =
         ["base:dirt", "base:leaves", "base:log", "base:ore", "other:grass"];
     assert_eq!(errs.len(), expected.len(), "{errs:?}");
@@ -659,4 +674,32 @@ fn missing_noise_config_is_an_error() {
     };
 
     assert!(matches!(errs.as_slice(), [RegistrarError::Io(_)]), "{errs:?}");
+}
+
+#[test]
+fn superflat_config_names_are_namespaced_and_checked() {
+    let dir = DataDir::new(&[
+        ("blocks.ron", STONE_BLOCK),
+        ("items.ron", STONE_ITEM),
+        (
+            "superflat.ron",
+            r#"(layers: [
+                (block: "stone", count: 3),
+                (block: "dirt", count: 2),
+                (block: "other:grass", count: 1),
+            ])"#,
+        ),
+    ]);
+    let mut r = Registrar::new();
+    r.add_data_dir("base", dir.path()).unwrap();
+    let regs = unwrap_regs(r.link());
+    let config: SuperflatConfig =
+        read_world_gen_config("base", dir.path().join("superflat.ron"))
+            .unwrap();
+
+    assert_eq!(config.layers[0].block, "base:stone");
+    let errs = check_world_gen_config(&config, &regs.blocks).unwrap_err();
+    assert_eq!(errs.len(), 2, "{errs:?}");
+    assert!(is_unknown(&errs[0], "base:dirt"), "{errs:?}");
+    assert!(is_unknown(&errs[1], "other:grass"), "{errs:?}");
 }

@@ -7,7 +7,7 @@ use crate::{
     BlockId, BlockPos, CHUNK_SIZE, Chunk, ChunkPos, LocalPos,
     registry::blocks::BlockRegistry,
     world_gen::{
-        WorldGen,
+        WorldGen, WorldGenConfig,
         noise_gen::trees::{TreePart, cells_reaching},
     },
 };
@@ -51,9 +51,8 @@ pub struct Config {
     pub ores: Vec<OreConfig>,
 }
 
-impl Config {
-    /// Every block name in the config.
-    pub fn block_names(&self) -> impl Iterator<Item = &str> {
+impl WorldGenConfig for Config {
+    fn block_names(&self) -> impl Iterator<Item = &str> {
         let Self {
             surface_main,
             surface_detail,
@@ -68,9 +67,7 @@ impl Config {
             .map(String::as_str)
     }
 
-    pub(crate) fn block_names_mut(
-        &mut self,
-    ) -> impl Iterator<Item = &mut String> {
+    fn block_names_mut(&mut self) -> impl Iterator<Item = &mut String> {
         let Self {
             surface_main,
             surface_detail,

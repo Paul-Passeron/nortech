@@ -1,0 +1,7 @@
+(
+    // From bottom to top, starting at y = 0.
+    layers: [
+        (block: "dirt", count: 7),
+        (block: "grass", count: 1),
+    ],
+)
