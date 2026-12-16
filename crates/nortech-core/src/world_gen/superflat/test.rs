@@ -1,6 +1,5 @@
-use nortech_core::LocalPos;
-
 use super::*;
+use crate::LocalPos;
 
 #[test]
 fn default_is_dirt_under_grass() {

@@ -14,6 +14,7 @@ use nortech_core::{
     player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{ClientMsg, ServerMsg, transport::Connection},
     registry::{Registries, entities::BlockEntityTypeRegistry},
+    world_gen::{WorldGen, noise_gen::NoiseGen},
 };
 
 use crate::{
@@ -21,7 +22,6 @@ use crate::{
     menus::OpenMenu,
     registry::get_linked_registries,
     world::ServerWorld,
-    world_gen::{WorldGen, noise_gen::NoiseGen},
 };
 
 mod breaking;
@@ -35,7 +35,6 @@ pub mod registry;
 mod streaming;
 mod world;
 mod world_cmd;
-pub mod world_gen;
 
 #[cfg(test)]
 mod test;

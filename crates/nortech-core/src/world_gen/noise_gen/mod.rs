@@ -1,14 +1,14 @@
 use std::ops::Range;
 
 use noise::{NoiseFn, Perlin};
-use nortech_core::{
+
+use crate::{
     BlockId, BlockPos, CHUNK_SIZE, Chunk, ChunkPos, LocalPos,
     registry::blocks::BlockRegistry,
-};
-
-use crate::world_gen::{
-    WorldGen,
-    noise_gen::trees::{TreePart, cells_reaching},
+    world_gen::{
+        WorldGen,
+        noise_gen::trees::{TreePart, cells_reaching},
+    },
 };
 
 #[cfg(test)]
