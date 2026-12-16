@@ -1,13 +1,7 @@
-use std::{collections::HashMap, ops::Range, path::Path};
+use std::{collections::HashMap, ops::Range};
 
 use super::*;
-use crate::{
-    entities::{
-        crafting_table::CraftingTable, furnace::Furnace, greeter::Greeter,
-    },
-    registrar::{Registrar, error::RegistrarError},
-    registry::{Registries, entities::BlockEntityTypeRegistry},
-};
+use crate::registrar::{get_linked_registries, read_noise_config};
 
 fn registry_path() -> String {
     format!(
@@ -16,35 +10,29 @@ fn registry_path() -> String {
     )
 }
 
-fn get_linked_registries(
-    data_dir: impl AsRef<Path>,
-) -> Result<(Registries, BlockEntityTypeRegistry), Vec<RegistrarError>> {
-    let mut r = Registrar::new();
-    r.add_data_dir("nortech", data_dir)?;
-    r.register_entity("nortech", "greeter", Greeter).map_err(|x| vec![x])?;
-    r.register_entity("nortech", "furnace", Furnace).map_err(|x| vec![x])?;
-    r.register_entity("nortech", "crafting_table", CraftingTable)
-        .map_err(|x| vec![x])?;
-    r.link()
-}
-
 /// The registry the server actually uses.
 fn registry() -> BlockRegistry {
-    get_linked_registries(registry_path()).unwrap().0.blocks
+    get_linked_registries(registry_path()).unwrap().registries.blocks
+}
+
+/// The config the server actually uses.
+fn config() -> Config {
+    let path = format!("{}/world_gen/noise.ron", registry_path());
+    read_noise_config("nortech", path).unwrap()
 }
 
 #[test]
 fn same_seed_same_chunk() {
     let pos = ChunkPos::new(3, 0, -2);
     let r = registry();
-    let a = NoiseGen::new(42).generate_chunk(pos, &r);
-    let b = NoiseGen::new(42).generate_chunk(pos, &r);
+    let a = NoiseGen::new(42, config()).generate_chunk(pos, &r);
+    let b = NoiseGen::new(42, config()).generate_chunk(pos, &r);
     assert!(LocalPos::all().all(|p| a.get(p) == b.get(p)));
 }
 
 #[test]
 fn columns_are_air_above_dirt_above_stone() {
-    let mut generator = NoiseGen::new(7);
+    let mut generator = NoiseGen::new(7, config());
     let r = registry();
     for chunk_y in -3..=3 {
         let pos = ChunkPos::new(1, chunk_y, 1);
@@ -80,7 +68,7 @@ fn columns_are_air_above_dirt_above_stone() {
 
 #[test]
 fn iron_ore_spawns_in_underground_chunks() {
-    let mut generator = NoiseGen::new(7);
+    let mut generator = NoiseGen::new(7, config());
     let r = registry();
     let iron_ore = r.get_id("nortech:iron_ore").unwrap();
     // y in -48..-32: below any surface, and overlapping the ore band.
@@ -109,7 +97,7 @@ fn density(ore: &Ore) -> f64 {
 
 #[test]
 fn default_ores_are_rare_but_present() {
-    let generator = NoiseGen::new(7);
+    let generator = NoiseGen::new(7, config());
     for ore in &generator.ores {
         let d = density(ore);
         let name = &ore.config.block;
@@ -147,9 +135,9 @@ fn ores_stay_in_their_y_range() {
     let iron = r.get_id("nortech:iron_ore").unwrap();
     let config = Config {
         ores: vec![everywhere("nortech:iron_ore", "nortech:stone", -40..-30)],
-        ..Config::default()
+        ..config()
     };
-    let mut generator = NoiseGen::with_config(7, config);
+    let mut generator = NoiseGen::new(7, config);
 
     for (pos, block) in deep_blocks(&mut generator) {
         let below_surface =
@@ -171,9 +159,9 @@ fn first_ore_in_the_list_wins() {
             everywhere("nortech:coal_ore", "nortech:stone", -40..-30),
             everywhere("nortech:iron_ore", "nortech:stone", -40..-30),
         ],
-        ..Config::default()
+        ..config()
     };
-    let blocks = deep_blocks(&mut NoiseGen::with_config(7, config));
+    let blocks = deep_blocks(&mut NoiseGen::new(7, config));
 
     assert!(blocks.iter().any(|(_, b)| *b == coal));
     assert!(blocks.iter().all(|(_, b)| *b != iron));
@@ -185,9 +173,9 @@ fn ores_only_replace_their_block() {
     let iron = r.get_id("nortech:iron_ore").unwrap();
     let config = Config {
         ores: vec![everywhere("nortech:iron_ore", "nortech:dirt", -64..64)],
-        ..Config::default()
+        ..config()
     };
-    let blocks = deep_blocks(&mut NoiseGen::with_config(7, config));
+    let blocks = deep_blocks(&mut NoiseGen::new(7, config));
 
     assert!(blocks.iter().all(|(_, b)| *b != iron));
 }
@@ -196,8 +184,7 @@ fn ores_only_replace_their_block() {
 fn no_ores_is_all_stone_underground() {
     let r = registry();
     let stone = r.get_id("nortech:stone").unwrap();
-    let mut generator =
-        NoiseGen::with_config(7, Config { ores: vec![], ..Config::default() });
+    let mut generator = NoiseGen::new(7, Config { ores: vec![], ..config() });
     let chunk = generator.generate_chunk(ChunkPos::new(0, -3, 0), &r);
 
     assert!(LocalPos::all().all(|p| chunk.get(p) == stone));
@@ -212,11 +199,11 @@ fn ores_have_independent_noise() {
         scale: 1.0 / 5.0,
         threshold: 0.3,
     };
-    let generator = NoiseGen::with_config(
+    let generator = NoiseGen::new(
         7,
         Config {
             ores: vec![ore("nortech:iron_ore"), ore("nortech:coal_ore")],
-            ..Config::default()
+            ..config()
         },
     );
     let [a, b] = &generator.ores[..] else { unreachable!() };
@@ -242,16 +229,13 @@ fn adding_an_ore_does_not_move_the_others() {
         scale: 1.0 / 5.0,
         threshold: 0.6,
     };
-    let alone = NoiseGen::with_config(
-        7,
-        Config { ores: vec![iron()], ..Config::default() },
-    );
-    let mut config = Config::default();
+    let alone = NoiseGen::new(7, Config { ores: vec![iron()], ..config() });
+    let mut config = config();
     config
         .ores
         .insert(0, everywhere("nortech:coal_ore", "nortech:stone", 0..0));
     config.ores.push(iron());
-    let crowded = NoiseGen::with_config(7, config);
+    let crowded = NoiseGen::new(7, config);
     let (a, b) = (&alone.ores[0], crowded.ores.last().unwrap());
 
     assert!(area(-40..-10).all(|p| a.at(p) == b.at(p)));
@@ -265,7 +249,7 @@ fn name_hash_is_stable() {
 
 #[test]
 fn surface_is_continuous_across_chunk_borders() {
-    let generator = NoiseGen::new(1234);
+    let generator = NoiseGen::new(1234, config());
     // Neighbouring columns never differ by more than a couple of blocks,
     // including across chunk borders (x = 15 -> 16).
     for x in -64..64 {
@@ -278,7 +262,7 @@ fn surface_is_continuous_across_chunk_borders() {
 
 #[test]
 fn big_seeds_do_not_overflow() {
-    let _ = NoiseGen::new(u32::MAX);
+    let _ = NoiseGen::new(u32::MAX, config());
 }
 
 fn tree_blocks(
@@ -358,7 +342,7 @@ fn shape_has_no_duplicates_and_trunk_first() {
 
 #[test]
 fn trees_are_identical_across_chunk_borders() {
-    let mut generator = NoiseGen::new(7);
+    let mut generator = NoiseGen::new(7, config());
     let r = registry();
     let log = r.get_id("nortech:log").unwrap();
     let leaves = r.get_id("nortech:leaves").unwrap();
@@ -386,7 +370,7 @@ fn trees_are_identical_across_chunk_borders() {
 
 #[test]
 fn trees_only_grow_on_grass() {
-    let mut generator = NoiseGen::new(7);
+    let mut generator = NoiseGen::new(7, config());
     let r = registry();
     let grass = r.get_id("nortech:grass").unwrap();
     for (pos, part) in tree_blocks(&generator, -3..3, -3..3) {
@@ -402,7 +386,7 @@ fn trees_only_grow_on_grass() {
 
 #[test]
 fn trees_never_replace_terrain() {
-    let mut generator = NoiseGen::new(7);
+    let mut generator = NoiseGen::new(7, config());
     let r = registry();
     for cx in -2..2 {
         for cz in -2..2 {
@@ -424,7 +408,8 @@ fn trees_never_replace_terrain() {
 fn spawn_is_clear_of_trees() {
     let r = trees::SPAWN_CLEAR_RADIUS;
     for seed in 0..50 {
-        let generator = NoiseGen { tree_seed: seed, ..NoiseGen::new(7) };
+        let generator =
+            NoiseGen { tree_seed: seed, ..NoiseGen::new(7, config()) };
         for (pos, _) in tree_blocks(&generator, -1..1, -1..1) {
             assert!(
                 pos.x().abs() > r || pos.z().abs() > r,
@@ -446,7 +431,7 @@ fn every_block_comes_from_the_config() {
         tree_leaves: "nortech:dirt".into(),
         ores: vec![],
     };
-    let mut generator = NoiseGen::with_config(7, config);
+    let mut generator = NoiseGen::new(7, config);
 
     let mut found = HashMap::new();
     for x in -2..2 {

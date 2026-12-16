@@ -16,9 +16,8 @@ use nortech_core::{
         transport::{Connection, ConnectionError},
     },
     registry::items::ItemRegistry,
-    world_gen::noise_gen::NoiseGen,
 };
-use nortech_server::{Server, run_server};
+use nortech_server::{DEFAULT_WORLD_GEN, Server, run_server};
 
 use crate::{
     Welcomed,
@@ -113,7 +112,7 @@ impl NetPlugin {
         >();
         clients_tx.send(Box::new(for_server)).unwrap();
         let handle = std::thread::spawn(move || {
-            run_server(Server::new(NoiseGen::new(seed)), clients_rx)
+            run_server(Server::new(DEFAULT_WORLD_GEN, seed), clients_rx)
         });
         drop(clients_tx);
         (for_client, handle)

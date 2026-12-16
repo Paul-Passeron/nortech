@@ -13,6 +13,7 @@ pub mod items;
 pub mod recipes;
 pub mod tiers;
 pub mod tool_kinds;
+pub mod world_gen;
 
 /// Numeric id handed out by a `Registry`, in registration order starting at
 /// 0. Implemented by compact id types like `BlockId`.

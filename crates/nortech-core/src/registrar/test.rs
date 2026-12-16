@@ -5,7 +5,10 @@ use std::{
 };
 
 use super::*;
-use crate::{BlockId, entities::greeter::Greeter, registry::blocks::AIR_NAME};
+use crate::{
+    BlockId, entities::greeter::Greeter, registry::blocks::AIR_NAME,
+    world_gen::superflat::Superflat,
+};
 
 struct DataDir(PathBuf);
 
@@ -50,7 +53,7 @@ fn link_one(
 
 fn unwrap_regs(res: Result<Regs, Vec<RegistrarError>>) -> Registries {
     match res {
-        Ok((regs, _)) => regs,
+        Ok(Regs { registries, .. }) => registries,
         Err(errs) => panic!("expected the registrar to link, got {errs:?}"),
     }
 }
@@ -72,7 +75,8 @@ fn is_duplicate(err: &RegistrarError, name: &str) -> bool {
 
 #[test]
 fn empty_registrar_has_only_air() {
-    let (regs, entities) = match Registrar::new().link() {
+    let Regs { registries: regs, entities, .. } = match Registrar::new().link()
+    {
         Ok(linked) => linked,
         Err(errs) => panic!("{errs:?}"),
     };
@@ -238,7 +242,7 @@ fn block_entities_are_namespaced_and_referenced() {
     let mut r = Registrar::new();
     r.register_entity("base", "greeter", Greeter).unwrap();
     r.add_data_dir("base", dir.path()).unwrap();
-    let (regs, entities) = r.link().unwrap();
+    let Regs { registries: regs, entities, .. } = r.link().unwrap();
 
     let greeter = entities.get_id("base:greeter");
     assert!(greeter.is_some());
@@ -569,6 +573,90 @@ fn unreadable_registry_file_is_an_error() {
     let dir = DataDir::new(&[]);
     fs::create_dir(dir.path().join("items.ron")).unwrap();
     let errs = Registrar::new().add_data_dir("base", dir.path()).unwrap_err();
+
+    assert!(matches!(errs.as_slice(), [RegistrarError::Io(_)]), "{errs:?}");
+}
+
+#[test]
+fn registered_world_gen_is_built_by_name() {
+    let mut r = Registrar::new();
+    r.register_world_gen("base", "flat", |_, _| Superflat::default()).unwrap();
+    let Ok(Regs { registries, world_gens, .. }) = r.link() else {
+        panic!("expected the registrar to link");
+    };
+
+    let generator = world_gens.build("base:flat", 0, &registries).unwrap();
+    assert_eq!(generator.surface_height(0, 0), 7);
+    assert!(world_gens.build("base:missing", 0, &registries).is_none());
+}
+
+#[test]
+fn duplicate_world_gen_is_an_error() {
+    let mut r = Registrar::new();
+    r.register_world_gen("base", "flat", |_, _| Superflat::default()).unwrap();
+    let err = r
+        .register_world_gen("base", "flat", |_, _| Superflat::default())
+        .unwrap_err();
+
+    assert!(is_duplicate(&err, "base:flat"), "{err:?}");
+}
+
+const NOISE: &str = r#"(
+    surface_main: "dirt",
+    surface_detail: "other:grass",
+    filler: "stone",
+    tree_log: "log",
+    tree_leaves: "leaves",
+    ores: [(
+        block: "ore",
+        replaces: "stone",
+        y: (start: -4, end: 2),
+        scale: 0.5,
+        threshold: 0.1,
+    )],
+)"#;
+
+#[test]
+fn noise_config_names_are_namespaced() {
+    let dir = DataDir::new(&[("noise.ron", NOISE)]);
+    let config =
+        read_noise_config("base", dir.path().join("noise.ron")).unwrap();
+
+    assert_eq!(config.surface_main, "base:dirt");
+    assert_eq!(config.surface_detail, "other:grass");
+    assert_eq!(config.ores[0].block, "base:ore");
+    assert_eq!(config.ores[0].replaces, "base:stone");
+    assert_eq!(config.ores[0].y, -4..2);
+}
+
+#[test]
+fn every_unknown_block_of_the_noise_config_is_reported_once() {
+    let dir = DataDir::new(&[
+        ("blocks.ron", STONE_BLOCK),
+        ("items.ron", STONE_ITEM),
+        ("noise.ron", NOISE),
+    ]);
+    let mut r = Registrar::new();
+    r.add_data_dir("base", dir.path()).unwrap();
+    let regs = unwrap_regs(r.link());
+    let config =
+        read_noise_config("base", dir.path().join("noise.ron")).unwrap();
+
+    let errs = check_noise_config(&config, &regs.blocks).unwrap_err();
+    let expected =
+        ["base:dirt", "base:leaves", "base:log", "base:ore", "other:grass"];
+    assert_eq!(errs.len(), expected.len(), "{errs:?}");
+    for name in expected {
+        assert!(errs.iter().any(|e| is_unknown(e, name)), "{name}: {errs:?}");
+    }
+}
+
+#[test]
+fn missing_noise_config_is_an_error() {
+    let dir = DataDir::new(&[]);
+    let Err(errs) = get_linked_registries(dir.path()) else {
+        panic!("expected a missing noise config to fail");
+    };
 
     assert!(matches!(errs.as_slice(), [RegistrarError::Io(_)]), "{errs:?}");
 }
