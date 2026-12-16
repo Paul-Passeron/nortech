@@ -3,7 +3,7 @@ use bevy::{
     camera::{Exposure, Hdr, visibility::RenderLayers},
     core_pipeline::tonemapping::Tonemapping,
     light::{CascadeShadowConfigBuilder, DirectionalLightShadowMap},
-    pbr::{DistanceFog, FogFalloff, ScreenSpaceAmbientOcclusion},
+    pbr::{DistanceFog, FogFalloff},
     post_process::bloom::Bloom,
     prelude::*,
     render::view::{ColorGrading, ColorGradingGlobal},
@@ -90,7 +90,6 @@ impl LightingPlugin {
                 Self::color_grading(),
                 Smaa::default(),
                 Bloom { intensity: 0.08, ..Bloom::NATURAL },
-                ScreenSpaceAmbientOcclusion::default(),
                 DistanceFog {
                     color: Self::SKY.horizon.into(),
                     falloff: FogFalloff::Linear {
