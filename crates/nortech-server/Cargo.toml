@@ -15,3 +15,4 @@ nortech-core.workspace = true
 glam.workspace = true
 serde.workspace = true
 clap.workspace = true
+itertools = "0.16.0"
