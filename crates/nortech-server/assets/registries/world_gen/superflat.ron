@@ -1,6 +1,11 @@
 (
     // From bottom to top, starting at y = 0.
     layers: [
+        (block: "stone", count: 256),
+        (block: "coal_ore", count: 1),
+        (block: "stone", count: 1),
+        (block: "iron_ore", count: 1),
+        (block: "stone", count: 7),
         (block: "dirt", count: 7),
         (block: "grass", count: 1),
     ],
