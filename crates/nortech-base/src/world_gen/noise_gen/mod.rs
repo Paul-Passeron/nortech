@@ -1,16 +1,14 @@
 use std::ops::Range;
 
 use noise::{NoiseFn, Perlin};
-use serde::Deserialize;
-
-use crate::{
+use nortech_core::{
     BlockId, BlockPos, CHUNK_SIZE, Chunk, ChunkPos, LocalPos,
     registry::blocks::BlockRegistry,
-    world_gen::{
-        WorldGen, WorldGenConfig,
-        noise_gen::trees::{TreePart, cells_reaching},
-    },
+    world_gen::{WorldGen, WorldGenConfig},
 };
+use serde::Deserialize;
+
+use crate::world_gen::noise_gen::trees::{TreePart, cells_reaching};
 
 #[cfg(test)]
 mod test;

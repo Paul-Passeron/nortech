@@ -1,8 +1,5 @@
 use crate::{Chunk, ChunkPos, registry::blocks::BlockRegistry};
 
-pub mod noise_gen;
-pub mod superflat;
-
 /// Config of a generator, read from a data file.
 pub trait WorldGenConfig {
     /// Every block name in the config.

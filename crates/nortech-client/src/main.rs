@@ -78,7 +78,7 @@ fn main() {
         .register_asset_source(
             "nortech",
             AssetSourceBuilder::platform_default(
-                concat!(env!("CARGO_MANIFEST_DIR"), "/../../nortech/assets/"),
+                concat!(env!("CARGO_MANIFEST_DIR"), "/../nortech-base/assets/"),
                 None,
             ),
         )

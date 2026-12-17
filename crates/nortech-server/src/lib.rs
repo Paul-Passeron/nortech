@@ -1,6 +1,5 @@
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
-    path::PathBuf,
     sync::{Arc, mpsc::Receiver},
     thread,
     time::{Duration, Instant},
@@ -8,13 +7,15 @@ use std::{
 
 use glam::Vec3;
 use itertools::Itertools;
+use nortech_base::Nortech;
 use nortech_core::{
     BlockPos, ChunkPos, TICK_PER_SECOND,
     entities::{BlockCtx, WorldCmd},
     menu::MenuId,
+    mods::Mod,
     player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{ClientMsg, ServerMsg, transport::Connection},
-    registrar::{Regs, get_linked_registries},
+    registrar::{Registrar, Regs},
     registry::{Registries, entities::BlockEntityTypeRegistry},
     world_gen::WorldGen,
 };
@@ -102,14 +103,21 @@ pub struct Server {
 }
 
 impl Server {
-    pub fn new(world_gen: &str, seed: u32) -> Result<Self, String> {
-        let Regs { registries, entities, world_gens } = get_linked_registries(
-            PathBuf::from(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../nortech/assets/registries"
-            )),
-        )
-        .map_err(|errs| errs.iter().map(|err| format!("{err:?}")).join("\n"))?;
+    pub fn new(
+        mods: &[&dyn Mod],
+        world_gen: &str,
+        seed: u32,
+    ) -> Result<Self, String> {
+        let mut r = Registrar::new();
+
+        for &the_mod in mods {
+            the_mod.register(&mut r);
+        }
+
+        let Regs { registries, entities, world_gens } =
+            r.link().map_err(|errs| {
+                errs.iter().map(|err| format!("{err:?}")).join("\n")
+            })?;
         let generator = world_gens
             .build(world_gen, seed, &registries)
             .ok_or_else(|| format!("unknown world generator `{world_gen}`"))?;
@@ -200,7 +208,7 @@ impl Server {
 
 impl Default for Server {
     fn default() -> Self {
-        Self::new(DEFAULT_WORLD_GEN, 0xdead_beef).unwrap()
+        Self::new(&[&Nortech], DEFAULT_WORLD_GEN, 0xdead_beef).unwrap()
     }
 }
 

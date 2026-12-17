@@ -1,6 +1,7 @@
 use std::{net::TcpListener, sync::mpsc, thread};
 
 use clap::Parser;
+use nortech_base::Nortech;
 use nortech_core::protocol::{
     ClientMsg, ServerMsg, network::NetworkConnection, transport::Connection,
 };
@@ -43,7 +44,7 @@ fn main() {
         }
     });
 
-    let server = match Server::new(DEFAULT_WORLD_GEN, args.seed) {
+    let server = match Server::new(&[&Nortech], DEFAULT_WORLD_GEN, args.seed) {
         Ok(server) => server,
         Err(err) => {
             eprintln!("[server] [error] Error creating server:\n{err}");

@@ -1,21 +1,40 @@
 use std::{collections::HashMap, ops::Range};
 
+use nortech_core::registrar::read_world_gen_config;
+
 use super::*;
-use crate::registrar::{get_linked_registries, read_world_gen_config};
-
-fn registry_path() -> String {
-    format!("{}/../../nortech/assets/registries", env!("CARGO_MANIFEST_DIR"))
-}
-
-/// The registry the server actually uses.
-fn registry() -> BlockRegistry {
-    get_linked_registries(registry_path()).unwrap().registries.blocks
-}
+use crate::world_gen::test_util::registry;
 
 /// The config the server actually uses.
 fn config() -> Config {
-    let path = format!("{}/world_gen/noise.ron", registry_path());
+    let path = format!(
+        "{}/assets/registries/world_gen/noise.ron",
+        env!("CARGO_MANIFEST_DIR")
+    );
     read_world_gen_config("nortech", path).unwrap()
+}
+
+#[test]
+fn config_lists_every_block_name() {
+    let mut config = Config {
+        surface_detail: "detail".into(),
+        surface_main: "main".into(),
+        filler: "filler".into(),
+        tree_log: "log".into(),
+        tree_leaves: "leaves".into(),
+        ores: vec![everywhere("ore", "replaced", 0..1)],
+    };
+    let mut expected =
+        ["detail", "main", "filler", "log", "leaves", "ore", "replaced"];
+    expected.sort_unstable();
+
+    let mut names: Vec<_> = config.block_names().collect();
+    names.sort_unstable();
+    assert_eq!(names, expected);
+
+    let mut names: Vec<_> = config.block_names_mut().collect();
+    names.sort_unstable();
+    assert_eq!(names, expected);
 }
 
 #[test]
