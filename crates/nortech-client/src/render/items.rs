@@ -5,9 +5,11 @@ use bevy::{
     prelude::*,
 };
 use const_format::concatcp;
-use nortech_core::{registrar::asset_path, registry::items::ItemId};
+use nortech_core::registry::items::ItemId;
 
-use crate::{logging::Logger, registry::ItemRegistryRes};
+use crate::{
+    logging::Logger, registry::ItemRegistryRes, render::textures::asset_path,
+};
 
 type Img = Handle<Image>;
 

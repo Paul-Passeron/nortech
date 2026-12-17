@@ -590,10 +590,3 @@ pub fn get_linked_registries(
     check_world_gen_config(&superflat, &regs.registries.blocks)?;
     Ok(regs)
 }
-
-pub fn asset_path(texture: &str) -> String {
-    texture.rsplit_once(':').map_or_else(
-        || texture.to_owned(),
-        |(namespace, path)| format!("{namespace}://{path}"),
-    )
-}

@@ -21,7 +21,7 @@ use crate::{
     world::WorldRes,
 };
 
-const MISSING_TEXTURE_PATH: &str = "nortech://textures/blocks/missing.png";
+const MISSING_TEXTURE_PATH: &str = "nortech:textures/blocks/missing.png";
 
 // The missing texture is loaded first, and `BlockTextures` numbers the other
 // layers from 1.
@@ -47,7 +47,7 @@ fn rebuild_block_textures(
     let textures = BlockTextures::from_registry(&registry);
     let handles = std::iter::once(MISSING_TEXTURE_PATH)
         .chain(textures.layer_paths().iter().map(String::as_str))
-        .map(|path| asset_server.load(path.to_owned()))
+        .map(|path| asset_server.load(asset_path(path)))
         .collect();
 
     commands.insert_resource(BlockTexturesRes(textures));
@@ -160,4 +160,11 @@ impl Plugin for BlockTexturesPlugin {
                 .chain(),
         );
     }
+}
+
+pub fn asset_path(texture: &str) -> String {
+    texture.split_once(':').map_or_else(
+        || texture.to_owned(),
+        |(namespace, path)| format!("{namespace}://{path}"),
+    )
 }
