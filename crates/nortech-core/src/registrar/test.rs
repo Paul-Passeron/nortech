@@ -324,8 +324,8 @@ fn same_name_in_two_namespaces_is_two_entries() {
     r.add_data_dir("extra", extra.path()).unwrap();
     let regs = unwrap_regs(r.link());
 
-    assert_eq!(regs.items.get("base:copper").unwrap().texture, "a.png");
-    assert_eq!(regs.items.get("extra:copper").unwrap().texture, "b.png");
+    assert_eq!(regs.items.get("base:copper").unwrap().texture, "base:a.png");
+    assert_eq!(regs.items.get("extra:copper").unwrap().texture, "extra:b.png");
 }
 
 #[test]

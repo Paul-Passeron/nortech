@@ -106,7 +106,7 @@ impl Server {
         let Regs { registries, entities, world_gens } = get_linked_registries(
             PathBuf::from(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/assets/registries"
+                "/../../nortech/assets/registries"
             )),
         )
         .map_err(|errs| errs.iter().map(|err| format!("{err:?}")).join("\n"))?;

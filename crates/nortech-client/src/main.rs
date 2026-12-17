@@ -1,4 +1,4 @@
-use bevy::prelude::*;
+use bevy::{asset::io::AssetSourceBuilder, prelude::*};
 use clap::Parser;
 use nortech_core::{
     inventory::Inventory, player::PlayerId, registry::Registries,
@@ -74,6 +74,14 @@ fn main() {
         .insert_resource(WorldRes::default())
         .init_resource::<PendingEdits>()
         .init_resource::<PendingMovements>()
+        // TODO: move that into mod handling when ready
+        .register_asset_source(
+            "nortech",
+            AssetSourceBuilder::platform_default(
+                concat!(env!("CARGO_MANIFEST_DIR"), "/../../nortech/assets/"),
+                None,
+            ),
+        )
         .add_plugins((
             DefaultPlugins,
             FpsOverlayPlugin::default(),

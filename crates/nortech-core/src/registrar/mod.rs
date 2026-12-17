@@ -115,6 +115,7 @@ impl Namespaceable for RawBlockDef {
     fn mut_refs(&mut self) -> Vec<&mut String> {
         [
             self.item.as_mut(),
+            self.texture.as_mut(),
             self.entity.as_mut(),
             self.tool.as_mut(),
             self.tier.as_mut(),
@@ -135,10 +136,15 @@ impl Namespaceable for RawItemDef {
     }
 
     fn mut_refs(&mut self) -> Vec<&mut String> {
-        [self.block.as_mut(), self.tool_kind.as_mut(), self.tier.as_mut()]
-            .into_iter()
-            .flatten()
-            .collect()
+        [
+            self.block.as_mut(),
+            Some(&mut self.texture),
+            self.tool_kind.as_mut(),
+            self.tier.as_mut(),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 
     fn in_registrar(registrar: &Registrar, name: &str) -> bool {
