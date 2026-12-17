@@ -16,6 +16,7 @@ nortech-base.workspace = true
 nortech-server.workspace = true
 glam.workspace = true
 clap.workspace = true
+const_format.workspace = true
 
 bevy = { version = "0.20.1", features = [
     "bevy_dev_tools",
@@ -24,7 +25,6 @@ bevy = { version = "0.20.1", features = [
 ] }
 bevy_time = "0.20.1"
 bevy_diagnostic = "0.20.1"
-const_format = "0.2"
 
 [features]
 dev = ["bevy/dynamic_linking"]

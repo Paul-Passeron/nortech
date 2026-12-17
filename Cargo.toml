@@ -18,6 +18,8 @@ serde = { version = "1.0.229", features = ["derive", "rc"] }
 bincode = "=1.0.0"
 clap = { version = "4.6.10", features = ["derive"] }
 ron = "0.12.3"
+const_format = "0.2"
+
 
 [profile.dev]
 opt-level = 1

@@ -1,11 +1,11 @@
 use std::{net::TcpListener, sync::mpsc, thread};
 
 use clap::Parser;
-use nortech_base::Nortech;
+use nortech_base::{DEFAULT_WORLD_GEN, Nortech};
 use nortech_core::protocol::{
     ClientMsg, ServerMsg, network::NetworkConnection, transport::Connection,
 };
-use nortech_server::{DEFAULT_WORLD_GEN, Server, run_server};
+use nortech_server::{Server, run_server};
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]

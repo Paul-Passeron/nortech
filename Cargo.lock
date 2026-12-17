@@ -3928,6 +3928,7 @@ name = "nortech-base"
 version = "0.1.0"
 dependencies = [
  "bincode",
+ "const_format",
  "noise",
  "nortech-core",
  "serde",

@@ -7,7 +7,7 @@ use std::{
 
 use glam::Vec3;
 use itertools::Itertools;
-use nortech_base::Nortech;
+use nortech_base::{DEFAULT_WORLD_GEN, Nortech};
 use nortech_core::{
     BlockPos, ChunkPos, TICK_PER_SECOND,
     entities::{BlockCtx, WorldCmd},
@@ -41,9 +41,6 @@ mod world_cmd;
 
 #[cfg(test)]
 mod test;
-
-/// Registry name of the world generator used when none is chosen.
-pub const DEFAULT_WORLD_GEN: &str = "nortech:noise";
 
 pub const MAX_WORLD_CMD_PER_TICK: u32 = 4096;
 

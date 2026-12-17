@@ -1,4 +1,4 @@
-use nortech_server::DEFAULT_WORLD_GEN;
+use nortech_base::DEFAULT_WORLD_GEN;
 
 #[derive(clap::Parser)]
 pub struct CliArgs {
