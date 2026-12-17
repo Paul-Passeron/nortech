@@ -3924,6 +3924,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "610a5acd306ec67f907abe5567859a3c693fb9886eb1f012ab8f2a47bef3db51"
 
 [[package]]
+name = "nortech-base"
+version = "0.1.0"
+dependencies = [
+ "nortech-core",
+]
+
+[[package]]
 name = "nortech-client"
 version = "0.1.0"
 dependencies = [
@@ -3933,6 +3940,7 @@ dependencies = [
  "clap",
  "const_format",
  "glam",
+ "nortech-base",
  "nortech-core",
  "nortech-server",
 ]
@@ -3955,6 +3963,7 @@ dependencies = [
  "clap",
  "glam",
  "itertools 0.16.0",
+ "nortech-base",
  "nortech-core",
  "serde",
 ]

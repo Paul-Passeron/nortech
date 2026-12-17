@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 nortech-core.workspace = true
+nortech-base.workspace = true
 nortech-server.workspace = true
 glam.workspace = true
 clap.workspace = true

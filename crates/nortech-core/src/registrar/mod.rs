@@ -69,7 +69,7 @@ fn add_namespace(namespace: &str, name: &mut String) {
 
 /// Reads the config of a world generator. Block names without a namespace get
 /// `namespace`.
-pub(crate) fn read_world_gen_config<
+pub fn read_world_gen_config<
     C: WorldGenConfig + for<'de> serde::Deserialize<'de>,
 >(
     namespace: &str,
@@ -83,7 +83,7 @@ pub(crate) fn read_world_gen_config<
 }
 
 /// Reports every block `config` names that isn't in `blocks`.
-fn check_world_gen_config(
+pub fn check_world_gen_config(
     config: &impl WorldGenConfig,
     blocks: &BlockRegistry,
 ) -> Result<(), Vec<RegistrarError>> {
