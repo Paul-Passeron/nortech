@@ -6,18 +6,16 @@ use nortech_core::{
 };
 
 use crate::{
-    crafting_table::CraftingTable,
-    furnace::Furnace,
-    greeter::Greeter,
+    entities::{
+        crafting_table::CraftingTable, furnace::Furnace, greeter::Greeter,
+    },
     world_gen::{
         noise_gen::{self, NoiseGen},
         superflat::{self, Superflat},
     },
 };
 
-pub mod crafting_table;
-pub mod furnace;
-pub mod greeter;
+pub mod entities;
 pub mod world_gen;
 
 #[cfg(test)]
