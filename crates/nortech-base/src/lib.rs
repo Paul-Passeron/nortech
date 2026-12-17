@@ -49,8 +49,8 @@ impl Mod for Nortech {
             data_dir.join("world_gen/noise.ron"),
         )
         .unwrap();
-        r.register_world_gen(NAMESPACE, "noise", move |seed, _| {
-            NoiseGen::new(seed, noise.clone())
+        r.register_world_gen(NAMESPACE, "noise", noise, |seed, config, _| {
+            NoiseGen::new(seed, config.clone())
         })
         .unwrap();
 
@@ -59,9 +59,12 @@ impl Mod for Nortech {
             data_dir.join("world_gen/superflat.ron"),
         )
         .unwrap();
-        r.register_world_gen(NAMESPACE, "superflat", move |_, _| {
-            Superflat::new(superflat.clone())
-        })
+        r.register_world_gen(
+            NAMESPACE,
+            "superflat",
+            superflat,
+            |_, config, _| Superflat::new(config.clone()),
+        )
         .unwrap();
     }
 }

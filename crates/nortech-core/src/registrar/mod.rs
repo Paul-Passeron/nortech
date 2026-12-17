@@ -35,6 +35,7 @@ pub struct Registrar {
     tiers: TierRegistry,
     entities: BlockEntityTypeRegistry,
     world_gens: WorldGenRegistry,
+    world_gen_blocks: BTreeSet<String>,
 }
 
 pub struct Regs {
@@ -73,21 +74,6 @@ pub fn read_world_gen_config<
         add_namespace(namespace, name);
     }
     Ok(config)
-}
-
-/// Reports every block `config` names that isn't in `blocks`.
-pub fn check_world_gen_config(
-    config: &impl WorldGenConfig,
-    blocks: &BlockRegistry,
-) -> Result<(), Vec<RegistrarError>> {
-    let unknown: BTreeSet<_> = config
-        .block_names()
-        .filter(|name| blocks.get_id(name).is_none())
-        .collect();
-    if unknown.is_empty() {
-        return Ok(());
-    }
-    Err(unknown.into_iter().map(RegistrarError::unknown::<BlockDef>).collect())
 }
 
 trait Namespaceable {
@@ -213,6 +199,7 @@ impl Registrar {
             tiers: Registry::new(),
             entities: Registry::new(),
             world_gens: Registry::new(),
+            world_gen_blocks: BTreeSet::new(),
         }
     }
 
@@ -251,16 +238,27 @@ impl Registrar {
         Ok(())
     }
 
-    pub fn register_world_gen<G: WorldGen + 'static>(
+    pub fn register_world_gen<C, G>(
         &mut self,
         namespace: impl Into<String>,
         name: impl Into<String>,
-        builder: impl Fn(u32, &Registries) -> G + 'static,
-    ) -> Result<(), RegistrarError> {
+        config: C,
+        builder: impl Fn(u32, &C, &Registries) -> G + 'static,
+    ) -> Result<(), RegistrarError>
+    where
+        C: WorldGenConfig + 'static,
+        G: WorldGen + 'static,
+    {
         let name = format!("{}:{}", namespace.into(), name.into());
-        self.world_gens.insert_world_gen(name, builder).map_err(|entry| {
-            RegistrarError::duplicate::<WorldGenEntry>(entry.name())
-        })?;
+        let blocks: Vec<_> = config.block_names().map(str::to_owned).collect();
+        self.world_gens
+            .insert_world_gen(name, move |seed, registries| {
+                builder(seed, &config, registries)
+            })
+            .map_err(|entry| {
+                RegistrarError::duplicate::<WorldGenEntry>(entry.name())
+            })?;
+        self.world_gen_blocks.extend(blocks);
         Ok(())
     }
 
@@ -490,12 +488,22 @@ impl Registrar {
         Some(recipe)
     }
 
+    fn check_world_gen_blocks(&self, errs: &mut Vec<RegistrarError>) {
+        let unknown = self
+            .world_gen_blocks
+            .iter()
+            .filter(|name| self.blocks.get_id(name).is_none())
+            .map(RegistrarError::unknown::<BlockDef>);
+        errs.extend(unknown);
+    }
+
     pub fn link(self) -> Result<Regs, Vec<RegistrarError>> {
         let mut errs = vec![];
 
         let block_reg = self.get_block_reg(&mut errs);
         let item_reg = self.get_item_reg(&mut errs);
         let recipe_reg = self.get_recipe_reg(&mut errs);
+        self.check_world_gen_blocks(&mut errs);
 
         if !errs.is_empty() {
             return Err(errs);

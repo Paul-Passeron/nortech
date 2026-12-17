@@ -64,6 +64,10 @@ impl WorldGenConfig for GenConfig {
     }
 }
 
+const fn no_blocks() -> GenConfig {
+    GenConfig { blocks: vec![] }
+}
+
 struct DataDir(PathBuf);
 
 impl DataDir {
@@ -634,7 +638,8 @@ fn unreadable_registry_file_is_an_error() {
 #[test]
 fn registered_world_gen_is_built_by_name() {
     let mut r = Registrar::new();
-    r.register_world_gen("base", "flat", |_, _| EmptyGen).unwrap();
+    r.register_world_gen("base", "flat", no_blocks(), |_, _, _| EmptyGen)
+        .unwrap();
     let Ok(Regs { registries, world_gens, .. }) = r.link() else {
         panic!("expected the registrar to link");
     };
@@ -647,9 +652,11 @@ fn registered_world_gen_is_built_by_name() {
 #[test]
 fn duplicate_world_gen_is_an_error() {
     let mut r = Registrar::new();
-    r.register_world_gen("base", "flat", |_, _| EmptyGen).unwrap();
-    let err =
-        r.register_world_gen("base", "flat", |_, _| EmptyGen).unwrap_err();
+    r.register_world_gen("base", "flat", no_blocks(), |_, _, _| EmptyGen)
+        .unwrap();
+    let err = r
+        .register_world_gen("base", "flat", no_blocks(), |_, _, _| EmptyGen)
+        .unwrap_err();
 
     assert!(is_duplicate(&err, "base:flat"), "{err:?}");
 }
@@ -670,19 +677,22 @@ fn world_gen_config_names_are_namespaced() {
 }
 
 #[test]
-fn every_unknown_block_of_a_world_gen_config_is_reported_once() {
+fn unknown_blocks_of_world_gen_configs_fail_the_link_once_each() {
     let dir = DataDir::new(&[
         ("blocks.ron", STONE_BLOCK),
         ("items.ron", STONE_ITEM),
         ("gen.ron", GEN_CONFIG),
     ]);
     let mut r = Registrar::new();
+    // Registered before the blocks: names are only checked by `link`.
+    for name in ["a", "b"] {
+        let config: GenConfig =
+            read_world_gen_config("base", dir.path().join("gen.ron")).unwrap();
+        r.register_world_gen("base", name, config, |_, _, _| EmptyGen).unwrap();
+    }
     r.add_data_dir("base", dir.path()).unwrap();
-    let regs = unwrap_regs(r.link());
-    let config: GenConfig =
-        read_world_gen_config("base", dir.path().join("gen.ron")).unwrap();
 
-    let errs = check_world_gen_config(&config, &regs.blocks).unwrap_err();
+    let errs = unwrap_errs(r.link());
     assert_eq!(errs.len(), 2, "{errs:?}");
     assert!(is_unknown(&errs[0], "base:dirt"), "{errs:?}");
     assert!(is_unknown(&errs[1], "other:grass"), "{errs:?}");
