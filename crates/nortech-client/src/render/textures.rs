@@ -21,7 +21,7 @@ use crate::{
     world::WorldRes,
 };
 
-const MISSING_TEXTURE_PATH: &str = "textures/blocks/missing.png";
+const MISSING_TEXTURE_PATH: &str = "nortech://textures/blocks/missing.png";
 
 // The missing texture is loaded first, and `BlockTextures` numbers the other
 // layers from 1.

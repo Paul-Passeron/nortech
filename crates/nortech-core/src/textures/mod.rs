@@ -24,7 +24,11 @@ impl BlockTextures {
 
             // Only bump index if there is a texture
             let texture = info.texture.as_ref().map(|path| {
-                paths.push(path.clone());
+                if let Some((namespace, path)) = path.rsplit_once(":") {
+                    paths.push(format!("{namespace}://{path}"));
+                } else {
+                    paths.push(path.clone());
+                }
                 MISSING_TEXTURE_LAYER + paths.len() as u32
             });
             textures.insert(block, texture);

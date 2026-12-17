@@ -2,10 +2,7 @@ use super::*;
 use crate::{LocalPos, registrar::get_linked_registries};
 
 fn registry_path() -> String {
-    format!(
-        "{}/../nortech-server/assets/registries",
-        env!("CARGO_MANIFEST_DIR")
-    )
+    format!("{}/../../nortech/assets/registries", env!("CARGO_MANIFEST_DIR"))
 }
 
 /// The registry the server actually uses.
