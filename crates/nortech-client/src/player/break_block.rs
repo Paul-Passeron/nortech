@@ -89,10 +89,10 @@ impl BreakOverlayMaterials {
         mut materials: ResMut<Assets<StandardMaterial>>,
     ) {
         const N: usize = BreakOverlay::MATERIAL_COUNT;
-        let textures =
-            std::array::from_fn::<Handle<StandardMaterial>, N, _>(|i| {
+        let textures = std::array::from_fn::<Handle<StandardMaterial>, N, _>(
+            |i| {
                 let path = format!(
-                    "textures/blocks/destroy_stage/destroy_stage_{i}.png"
+                    "nortech://textures/blocks/destroy_stage/destroy_stage_{i}.png"
                 );
                 let image: Handle<Image> = asset_server
                     .load_builder()
@@ -106,7 +106,8 @@ impl BreakOverlayMaterials {
                     alpha_mode: AlphaMode::Multiply,
                     ..default()
                 })
-            });
+            },
+        );
         commands.insert_resource(Self { textures });
     }
 }

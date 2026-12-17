@@ -5,7 +5,7 @@ use bevy::{
     prelude::*,
 };
 use const_format::concatcp;
-use nortech_core::registry::items::ItemId;
+use nortech_core::{registrar::asset_path, registry::items::ItemId};
 
 use crate::{logging::Logger, registry::ItemRegistryRes};
 
@@ -36,7 +36,7 @@ pub struct ItemTexturesPlugin;
 impl ItemTexturesPlugin {
     const TEXTURES_DIR: &str = "textures/items";
     const MISSING_TEXTURE: &str =
-        concatcp!(ItemTexturesPlugin::TEXTURES_DIR, "/missing.png");
+        concatcp!("nortech:", ItemTexturesPlugin::TEXTURES_DIR, "/missing.png");
 
     fn load(assets: &AssetServer, path: &str) -> Img {
         assets
@@ -44,7 +44,7 @@ impl ItemTexturesPlugin {
             .with_settings(|settings: &mut ImageLoaderSettings| {
                 settings.sampler = ImageSampler::nearest();
             })
-            .load(path.to_owned())
+            .load(asset_path(path))
     }
 
     fn get_empty_textures(assets: &AssetServer) -> ItemTextures {

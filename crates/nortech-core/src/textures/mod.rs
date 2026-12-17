@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::{BlockId, registry::blocks::BlockRegistry};
+use crate::{BlockId, registrar::asset_path, registry::blocks::BlockRegistry};
 
 /// Texture layer used for blocks unknown to the registry, and for textures
 /// that failed to load.
@@ -24,11 +24,7 @@ impl BlockTextures {
 
             // Only bump index if there is a texture
             let texture = info.texture.as_ref().map(|path| {
-                if let Some((namespace, path)) = path.rsplit_once(":") {
-                    paths.push(format!("{namespace}://{path}"));
-                } else {
-                    paths.push(path.clone());
-                }
+                paths.push(asset_path(path));
                 MISSING_TEXTURE_LAYER + paths.len() as u32
             });
             textures.insert(block, texture);
