@@ -12,6 +12,8 @@ workspace = true
 
 [dependencies]
 nortech-core.workspace = true
+serde.workspace = true
+bincode.workspace = true
 
 [features]
 dev = []

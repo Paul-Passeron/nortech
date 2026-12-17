@@ -1,4 +1,5 @@
 use std::{
+    error::Error,
     fs,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU32, Ordering},
@@ -7,13 +8,37 @@ use std::{
 use super::*;
 use crate::{
     BlockId,
-    entities::greeter::Greeter,
+    entities::{BlockCtx, BlockEntity, BlockEntityType},
     registry::blocks::AIR_NAME,
     world_gen::{
         noise_gen::Config as NoiseConfig,
         superflat::{Config as SuperflatConfig, LayerConfig, Superflat},
     },
 };
+
+/// Block entity that does nothing.
+struct Dummy;
+
+impl BlockEntity for Dummy {
+    fn tick(&mut self, _ctx: &mut BlockCtx<'_>) {}
+
+    fn save(&self) -> Vec<u8> {
+        vec![]
+    }
+}
+
+impl BlockEntityType for Dummy {
+    fn create(&self) -> Box<dyn BlockEntity> {
+        Box::new(Self)
+    }
+
+    fn load(
+        &self,
+        _bytes: &[u8],
+    ) -> Result<Box<dyn BlockEntity>, Box<dyn Error>> {
+        Ok(self.create())
+    }
+}
 
 struct DataDir(PathBuf);
 
@@ -245,7 +270,7 @@ fn block_entities_are_namespaced_and_referenced() {
         r#"[(name: "greeter", entity: "greeter")]"#,
     )]);
     let mut r = Registrar::new();
-    r.register_entity("base", "greeter", Greeter).unwrap();
+    r.register_entity("base", "greeter", Dummy).unwrap();
     r.add_data_dir("base", dir.path()).unwrap();
     let Regs { registries: regs, entities, .. } = r.link().unwrap();
 
@@ -257,8 +282,8 @@ fn block_entities_are_namespaced_and_referenced() {
 #[test]
 fn registering_an_entity_twice_is_a_duplicate() {
     let mut r = Registrar::new();
-    r.register_entity("base", "greeter", Greeter).unwrap();
-    let err = r.register_entity("base", "greeter", Greeter).unwrap_err();
+    r.register_entity("base", "greeter", Dummy).unwrap();
+    let err = r.register_entity("base", "greeter", Dummy).unwrap_err();
 
     assert!(is_duplicate(&err, "base:greeter"));
 }
@@ -667,13 +692,15 @@ fn every_unknown_block_of_the_noise_config_is_reported_once() {
 }
 
 #[test]
-fn missing_noise_config_is_an_error() {
+fn missing_world_gen_config_is_an_error() {
     let dir = DataDir::new(&[]);
-    let Err(errs) = get_linked_registries(dir.path()) else {
-        panic!("expected a missing noise config to fail");
-    };
+    let err = read_world_gen_config::<NoiseConfig>(
+        "base",
+        dir.path().join("noise.ron"),
+    )
+    .unwrap_err();
 
-    assert!(matches!(errs.as_slice(), [RegistrarError::Io(_)]), "{errs:?}");
+    assert!(matches!(err, RegistrarError::Io(_)), "{err:?}");
 }
 
 #[test]

@@ -11,10 +11,7 @@ use crate::{
     registry::Registries,
 };
 
-pub mod crafting_table;
 pub mod extension;
-pub mod furnace;
-pub mod greeter;
 
 pub struct BlockCtx<'a> {
     pub pos: BlockPos,

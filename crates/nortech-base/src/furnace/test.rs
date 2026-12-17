@@ -1,7 +1,6 @@
 use std::num::NonZeroU32;
 
-use super::*;
-use crate::{
+use nortech_core::{
     BlockPos, World,
     registry::{
         Registry,
@@ -11,6 +10,8 @@ use crate::{
         tiers::TierRegistry,
     },
 };
+
+use super::*;
 
 const ORE_TIME: u16 = 5;
 const FURNACE_TIME: u16 = 20;

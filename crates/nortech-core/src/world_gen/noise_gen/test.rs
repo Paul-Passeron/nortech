@@ -1,20 +1,14 @@
 use std::{collections::HashMap, ops::Range};
 
 use super::*;
-use crate::registrar::{get_linked_registries, read_world_gen_config};
-
-fn registry_path() -> String {
-    format!("{}/../../nortech/assets/registries", env!("CARGO_MANIFEST_DIR"))
-}
-
-/// The registry the server actually uses.
-fn registry() -> BlockRegistry {
-    get_linked_registries(registry_path()).unwrap().registries.blocks
-}
+use crate::{registrar::read_world_gen_config, world_gen::test_util::registry};
 
 /// The config the server actually uses.
 fn config() -> Config {
-    let path = format!("{}/world_gen/noise.ron", registry_path());
+    let path = format!(
+        "{}/../nortech-base/assets/registries/world_gen/noise.ron",
+        env!("CARGO_MANIFEST_DIR")
+    );
     read_world_gen_config("nortech", path).unwrap()
 }
 
