@@ -28,6 +28,10 @@ opt-level = 3
 [profile.dev.package.nortech-core]
 opt-level = 3
 
+# Generates the chunks.
+[profile.dev.package.nortech-base]
+opt-level = 3
+
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
 nursery = { level = "warn", priority = -1 }

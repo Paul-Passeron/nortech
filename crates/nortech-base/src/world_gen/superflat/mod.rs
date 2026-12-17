@@ -1,12 +1,11 @@
 use std::iter::repeat_n;
 
-use serde::Deserialize;
-
-use crate::{
+use nortech_core::{
     BlockId, CHUNK_SIZE, Chunk, ChunkPos,
     registry::blocks::BlockRegistry,
     world_gen::{WorldGen, WorldGenConfig},
 };
+use serde::Deserialize;
 
 #[cfg(test)]
 mod test;

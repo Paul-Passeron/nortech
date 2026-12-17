@@ -7,13 +7,9 @@ use std::{
 
 use super::*;
 use crate::{
-    BlockId,
+    BlockId, Chunk, ChunkPos,
     entities::{BlockCtx, BlockEntity, BlockEntityType},
     registry::blocks::AIR_NAME,
-    world_gen::{
-        noise_gen::Config as NoiseConfig,
-        superflat::{Config as SuperflatConfig, LayerConfig, Superflat},
-    },
 };
 
 /// Block entity that does nothing.
@@ -37,6 +33,34 @@ impl BlockEntityType for Dummy {
         _bytes: &[u8],
     ) -> Result<Box<dyn BlockEntity>, Box<dyn Error>> {
         Ok(self.create())
+    }
+}
+
+/// World with nothing in it.
+struct EmptyGen;
+
+impl WorldGen for EmptyGen {
+    fn generate_chunk(&self, _: ChunkPos, _: &BlockRegistry) -> Chunk {
+        Chunk::empty()
+    }
+
+    fn surface_height(&self, _x: i32, _z: i32) -> i32 {
+        7
+    }
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct GenConfig {
+    blocks: Vec<String>,
+}
+
+impl WorldGenConfig for GenConfig {
+    fn block_names(&self) -> impl Iterator<Item = &str> {
+        self.blocks.iter().map(String::as_str)
+    }
+
+    fn block_names_mut(&mut self) -> impl Iterator<Item = &mut String> {
+        self.blocks.iter_mut()
     }
 }
 
@@ -610,12 +634,7 @@ fn unreadable_registry_file_is_an_error() {
 #[test]
 fn registered_world_gen_is_built_by_name() {
     let mut r = Registrar::new();
-    r.register_world_gen("base", "flat", |_, _| {
-        Superflat::new(SuperflatConfig {
-            layers: vec![LayerConfig { block: "base:stone".into(), count: 8 }],
-        })
-    })
-    .unwrap();
+    r.register_world_gen("base", "flat", |_, _| EmptyGen).unwrap();
     let Ok(Regs { registries, world_gens, .. }) = r.link() else {
         panic!("expected the registrar to link");
     };
@@ -628,105 +647,53 @@ fn registered_world_gen_is_built_by_name() {
 #[test]
 fn duplicate_world_gen_is_an_error() {
     let mut r = Registrar::new();
-    r.register_world_gen("base", "flat", |_, _| {
-        Superflat::new(SuperflatConfig::default())
-    })
-    .unwrap();
-    let err = r
-        .register_world_gen("base", "flat", |_, _| {
-            Superflat::new(SuperflatConfig::default())
-        })
-        .unwrap_err();
+    r.register_world_gen("base", "flat", |_, _| EmptyGen).unwrap();
+    let err =
+        r.register_world_gen("base", "flat", |_, _| EmptyGen).unwrap_err();
 
     assert!(is_duplicate(&err, "base:flat"), "{err:?}");
 }
 
-const NOISE: &str = r#"(
-    surface_main: "other:grass",
-    surface_detail: "dirt",
-    filler: "stone",
-    tree_log: "log",
-    tree_leaves: "leaves",
-    ores: [(
-        block: "ore",
-        replaces: "stone",
-        y: (start: -4, end: 2),
-        scale: 0.5,
-        threshold: 0.1,
-    )],
-)"#;
+const GEN_CONFIG: &str =
+    r#"(blocks: ["stone", "dirt", "other:grass", "dirt"])"#;
 
 #[test]
-fn noise_config_names_are_namespaced() {
-    let dir = DataDir::new(&[("noise.ron", NOISE)]);
-    let config: NoiseConfig =
-        read_world_gen_config("base", dir.path().join("noise.ron")).unwrap();
+fn world_gen_config_names_are_namespaced() {
+    let dir = DataDir::new(&[("gen.ron", GEN_CONFIG)]);
+    let config: GenConfig =
+        read_world_gen_config("base", dir.path().join("gen.ron")).unwrap();
 
-    assert_eq!(config.surface_detail, "base:dirt");
-    assert_eq!(config.surface_main, "other:grass");
-    assert_eq!(config.ores[0].block, "base:ore");
-    assert_eq!(config.ores[0].replaces, "base:stone");
-    assert_eq!(config.ores[0].y, -4..2);
+    assert_eq!(
+        config.blocks,
+        ["base:stone", "base:dirt", "other:grass", "base:dirt"]
+    );
 }
 
 #[test]
-fn every_unknown_block_of_the_noise_config_is_reported_once() {
+fn every_unknown_block_of_a_world_gen_config_is_reported_once() {
     let dir = DataDir::new(&[
         ("blocks.ron", STONE_BLOCK),
         ("items.ron", STONE_ITEM),
-        ("noise.ron", NOISE),
+        ("gen.ron", GEN_CONFIG),
     ]);
     let mut r = Registrar::new();
     r.add_data_dir("base", dir.path()).unwrap();
     let regs = unwrap_regs(r.link());
-    let config: NoiseConfig =
-        read_world_gen_config("base", dir.path().join("noise.ron")).unwrap();
+    let config: GenConfig =
+        read_world_gen_config("base", dir.path().join("gen.ron")).unwrap();
 
     let errs = check_world_gen_config(&config, &regs.blocks).unwrap_err();
-    let expected =
-        ["base:dirt", "base:leaves", "base:log", "base:ore", "other:grass"];
-    assert_eq!(errs.len(), expected.len(), "{errs:?}");
-    for name in expected {
-        assert!(errs.iter().any(|e| is_unknown(e, name)), "{name}: {errs:?}");
-    }
+    assert_eq!(errs.len(), 2, "{errs:?}");
+    assert!(is_unknown(&errs[0], "base:dirt"), "{errs:?}");
+    assert!(is_unknown(&errs[1], "other:grass"), "{errs:?}");
 }
 
 #[test]
 fn missing_world_gen_config_is_an_error() {
     let dir = DataDir::new(&[]);
-    let err = read_world_gen_config::<NoiseConfig>(
-        "base",
-        dir.path().join("noise.ron"),
-    )
-    .unwrap_err();
+    let err =
+        read_world_gen_config::<GenConfig>("base", dir.path().join("gen.ron"))
+            .unwrap_err();
 
     assert!(matches!(err, RegistrarError::Io(_)), "{err:?}");
-}
-
-#[test]
-fn superflat_config_names_are_namespaced_and_checked() {
-    let dir = DataDir::new(&[
-        ("blocks.ron", STONE_BLOCK),
-        ("items.ron", STONE_ITEM),
-        (
-            "superflat.ron",
-            r#"(layers: [
-                (block: "stone", count: 3),
-                (block: "dirt", count: 2),
-                (block: "other:grass", count: 1),
-            ])"#,
-        ),
-    ]);
-    let mut r = Registrar::new();
-    r.add_data_dir("base", dir.path()).unwrap();
-    let regs = unwrap_regs(r.link());
-    let config: SuperflatConfig =
-        read_world_gen_config("base", dir.path().join("superflat.ron"))
-            .unwrap();
-
-    assert_eq!(config.layers[0].block, "base:stone");
-    let errs = check_world_gen_config(&config, &regs.blocks).unwrap_err();
-    assert_eq!(errs.len(), 2, "{errs:?}");
-    assert!(is_unknown(&errs[0], "base:dirt"), "{errs:?}");
-    assert!(is_unknown(&errs[1], "other:grass"), "{errs:?}");
 }

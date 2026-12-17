@@ -3928,6 +3928,7 @@ name = "nortech-base"
 version = "0.1.0"
 dependencies = [
  "bincode",
+ "noise",
  "nortech-core",
  "serde",
 ]
@@ -3953,7 +3954,6 @@ version = "0.1.0"
 dependencies = [
  "bincode",
  "glam",
- "noise",
  "ron",
  "serde",
 ]

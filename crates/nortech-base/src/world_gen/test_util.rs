@@ -1,4 +1,4 @@
-use crate::registry::blocks::{BlockDef, BlockRegistry};
+use nortech_core::registry::blocks::{BlockDef, BlockRegistry};
 
 /// Air and the blocks the generator tests place.
 pub fn registry() -> BlockRegistry {

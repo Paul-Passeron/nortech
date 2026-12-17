@@ -1,15 +1,40 @@
 use std::{collections::HashMap, ops::Range};
 
+use nortech_core::registrar::read_world_gen_config;
+
 use super::*;
-use crate::{registrar::read_world_gen_config, world_gen::test_util::registry};
+use crate::world_gen::test_util::registry;
 
 /// The config the server actually uses.
 fn config() -> Config {
     let path = format!(
-        "{}/../nortech-base/assets/registries/world_gen/noise.ron",
+        "{}/assets/registries/world_gen/noise.ron",
         env!("CARGO_MANIFEST_DIR")
     );
     read_world_gen_config("nortech", path).unwrap()
+}
+
+#[test]
+fn config_lists_every_block_name() {
+    let mut config = Config {
+        surface_detail: "detail".into(),
+        surface_main: "main".into(),
+        filler: "filler".into(),
+        tree_log: "log".into(),
+        tree_leaves: "leaves".into(),
+        ores: vec![everywhere("ore", "replaced", 0..1)],
+    };
+    let mut expected =
+        ["detail", "main", "filler", "log", "leaves", "ore", "replaced"];
+    expected.sort_unstable();
+
+    let mut names: Vec<_> = config.block_names().collect();
+    names.sort_unstable();
+    assert_eq!(names, expected);
+
+    let mut names: Vec<_> = config.block_names_mut().collect();
+    names.sort_unstable();
+    assert_eq!(names, expected);
 }
 
 #[test]

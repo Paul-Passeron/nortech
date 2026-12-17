@@ -3,19 +3,22 @@ use std::path::PathBuf;
 use nortech_core::{
     mods::Mod,
     registrar::{Registrar, read_world_gen_config},
+};
+
+use crate::{
+    crafting_table::CraftingTable,
+    furnace::Furnace,
+    greeter::Greeter,
     world_gen::{
         noise_gen::{self, NoiseGen},
         superflat::{self, Superflat},
     },
 };
 
-use crate::{
-    crafting_table::CraftingTable, furnace::Furnace, greeter::Greeter,
-};
-
 pub mod crafting_table;
 pub mod furnace;
 pub mod greeter;
+pub mod world_gen;
 
 #[cfg(test)]
 mod test;

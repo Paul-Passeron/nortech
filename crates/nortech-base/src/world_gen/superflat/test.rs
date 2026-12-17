@@ -1,5 +1,7 @@
+use nortech_core::LocalPos;
+
 use super::*;
-use crate::{LocalPos, world_gen::test_util::registry};
+use crate::world_gen::test_util::registry;
 
 fn superflat(layers: &[(&str, u16)]) -> Superflat {
     let layers = layers
