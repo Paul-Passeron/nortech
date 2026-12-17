@@ -1,4 +1,4 @@
-use bevy::{dev_tools::fps_overlay::FpsOverlayPlugin, prelude::*};
+use bevy::prelude::*;
 use clap::Parser;
 use nortech_core::{
     inventory::Inventory, player::PlayerId, registry::Registries,
@@ -7,6 +7,7 @@ use nortech_core::{
 use crate::{
     cli::CliArgs,
     dropped_items::DroppedItemsPlugin,
+    fps_overlay::FpsOverlayPlugin,
     logging::{LoggingLevel, LoggingPlugin},
     menus::MenuPlugin,
     net::NetPlugin,
@@ -31,6 +32,7 @@ use crate::{
 
 mod cli;
 mod dropped_items;
+mod fps_overlay;
 mod logging;
 mod menus;
 mod net;

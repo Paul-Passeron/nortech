@@ -21,6 +21,8 @@ bevy = { version = "0.20.1", features = [
     "render_dev_tools",
     "debug",
 ] }
+bevy_time = "0.20.1"
+bevy_diagnostic = "0.20.1"
 const_format = "0.2"
 
 [features]

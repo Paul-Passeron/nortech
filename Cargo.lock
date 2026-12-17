@@ -3928,6 +3928,8 @@ name = "nortech-client"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "bevy_diagnostic",
+ "bevy_time",
  "clap",
  "const_format",
  "glam",
