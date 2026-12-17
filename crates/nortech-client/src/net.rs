@@ -122,7 +122,7 @@ impl NetPlugin {
         clients_tx.send(Box::new(for_server)).unwrap();
         let handle = std::thread::spawn(move || {
             run_server(
-                Server::new(&[&Nortech], &world_gen, seed).unwrap(),
+                Server::new(vec![Box::new(Nortech)], &world_gen, seed).unwrap(),
                 clients_rx,
             )
         });

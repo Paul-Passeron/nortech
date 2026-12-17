@@ -67,4 +67,15 @@ impl Mod for Nortech {
         )
         .unwrap();
     }
+
+    fn on_player_connected(
+        &mut self,
+        _player: nortech_core::player::PlayerId,
+        name: String,
+        _position: nortech_core::player::PlayerPosition,
+        _ctx: &mut nortech_core::mods::HookCtx,
+    ) {
+        // TODO: Give starting inventory to player when dev feature is enabled
+        println!("Nortech says hello to {name}")
+    }
 }

@@ -44,7 +44,11 @@ fn main() {
         }
     });
 
-    let server = match Server::new(&[&Nortech], DEFAULT_WORLD_GEN, args.seed) {
+    let server = match Server::new(
+        vec![Box::new(Nortech)],
+        DEFAULT_WORLD_GEN,
+        args.seed,
+    ) {
         Ok(server) => server,
         Err(err) => {
             eprintln!("[server] [error] Error creating server:\n{err}");
