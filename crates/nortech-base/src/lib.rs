@@ -2,8 +2,11 @@ use std::path::PathBuf;
 
 use const_format::concatcp;
 use nortech_core::{
-    mods::Mod,
+    items::{ItemMetadata, ItemStack, ItemType},
+    mods::{HookCtx, Mod},
+    player::{PlayerId, PlayerPosition},
     registrar::{Registrar, read_world_gen_config},
+    registry::items::ItemRegistry,
 };
 
 use crate::{
@@ -30,6 +33,16 @@ pub const NAMESPACE: &str = "nortech";
 const DIR: &str = env!("CARGO_MANIFEST_DIR");
 
 pub struct Nortech;
+
+pub fn starting_inv(registry: &ItemRegistry) -> Vec<ItemStack> {
+    vec![ItemStack {
+        item: ItemType {
+            id: registry.get_id("nortech:furnace").unwrap(),
+            metadata: ItemMetadata::default(),
+        },
+        count: 1.try_into().unwrap(),
+    }]
+}
 
 impl Mod for Nortech {
     fn namespace(&self) -> &'static str {
@@ -70,12 +83,11 @@ impl Mod for Nortech {
 
     fn on_player_connected(
         &mut self,
-        _player: nortech_core::player::PlayerId,
-        name: String,
-        _position: nortech_core::player::PlayerPosition,
-        _ctx: &mut nortech_core::mods::HookCtx,
+        player: PlayerId,
+        _name: String,
+        _position: PlayerPosition,
+        ctx: &mut HookCtx,
     ) {
-        // TODO: Give starting inventory to player when dev feature is enabled
-        println!("Nortech says hello to {name}")
+        ctx.give(player, starting_inv(&ctx.registries.items));
     }
 }
