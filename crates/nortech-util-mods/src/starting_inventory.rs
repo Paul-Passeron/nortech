@@ -28,7 +28,7 @@ pub fn starting_inv(registry: &ItemRegistry) -> Vec<ItemStack> {
 
 impl Mod for StartingInventory {
     fn namespace(&self) -> &'static str {
-        "starting-inventory"
+        "utils"
     }
 
     fn register(&self, _r: &mut Registrar) {}

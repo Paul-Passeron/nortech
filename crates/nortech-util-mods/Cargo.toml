@@ -1,5 +1,5 @@
 [package]
-name = "nortech-dev-starting-inventory"
+name = "nortech-util-mods"
 description = "Mod adding a base inventory to player, used during dev"
 version.workspace = true
 edition.workspace = true

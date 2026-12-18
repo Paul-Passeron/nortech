@@ -12,7 +12,7 @@ use nortech_core::{
     BlockPos, ChunkPos, TICK_PER_SECOND,
     entities::{BlockCtx, WorldCmd},
     menu::MenuId,
-    mods::Mod,
+    mods::{HookCtx, Mod},
     player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{ClientMsg, ServerMsg, transport::Connection},
     registrar::{Registrar, Regs},
@@ -20,7 +20,8 @@ use nortech_core::{
     world_gen::WorldGen,
 };
 #[cfg(feature = "dev")]
-use nortech_dev_starting_inventory::StartingInventory;
+use nortech_util_mods::StartingInventory;
+use nortech_util_mods::TickPerf;
 
 use crate::{
     chunk_generator::ChunkGenerator,
@@ -201,13 +202,31 @@ impl Server {
         }
     }
 
+    fn on_tick_begin_mods(&mut self) {
+        let mut ctx =
+            HookCtx::new(self.world.world(), &self.registries, &mut self.cmds);
+        for the_mod in &mut self.mods {
+            the_mod.on_tick_begin(&mut ctx);
+        }
+    }
+
+    fn on_tick_end_mods(&mut self) {
+        let mut ctx =
+            HookCtx::new(self.world.world(), &self.registries, &mut self.cmds);
+        for the_mod in &mut self.mods {
+            the_mod.on_tick_end(&mut ctx);
+        }
+    }
+
     pub fn tick(&mut self) {
+        self.on_tick_begin_mods();
         self.handle_messages();
         self.load_and_unload_chunks_around_players();
         self.tick_entities();
         self.tick_dropped_items();
         self.drain_world_commands();
         self.reset_breakings_on_tool_change();
+        self.on_tick_end_mods();
         self.drain_outbox();
     }
 }
@@ -220,9 +239,6 @@ impl Default for Server {
 
 pub const TICK: Duration = Duration::from_millis(1000 / TICK_PER_SECOND as u64);
 const MAX_BEHIND: Duration = Duration::from_millis(250);
-/// How many ticks the reported mean tick time is taken over (10 seconds' worth
-/// when the server keeps up).
-const TICKS_PER_REPORT: u32 = 10 * TICK_PER_SECOND;
 
 pub fn run_server(
     mut server: Server,
@@ -230,7 +246,6 @@ pub fn run_server(
 ) -> Server {
     let mut next_tick = Instant::now();
     let mut tick: u64 = 0;
-    let mut total_since_report = Duration::ZERO;
     loop {
         let start = Instant::now();
         while let Ok(conn) = new_clients.try_recv() {
@@ -246,16 +261,6 @@ pub fn run_server(
             eprintln!("[server] tick {tick} took {took:?} (budget = {TICK:?})");
         }
 
-        total_since_report += took;
-        if tick.is_multiple_of(u64::from(TICKS_PER_REPORT)) {
-            let mean = total_since_report / TICKS_PER_REPORT;
-            eprintln!(
-                "[server] mean tick time: {mean:?} over {TICKS_PER_REPORT} \
-                 ticks (budget = {TICK:?})"
-            );
-            total_since_report = Duration::ZERO;
-        }
-
         next_tick += TICK;
         let now = Instant::now();
         if now > next_tick + MAX_BEHIND {
@@ -269,6 +274,7 @@ pub fn run_server(
 pub fn mod_list() -> Vec<Box<dyn Mod>> {
     vec![
         Box::new(Nortech),
+        Box::new(TickPerf::default()),
         #[cfg(feature = "dev")]
         {
             Box::new(StartingInventory)

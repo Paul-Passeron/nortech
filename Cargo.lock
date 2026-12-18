@@ -3960,13 +3960,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "nortech-dev-starting-inventory"
-version = "0.1.0"
-dependencies = [
- "nortech-core",
-]
-
-[[package]]
 name = "nortech-server"
 version = "0.1.0"
 dependencies = [
@@ -3975,8 +3968,15 @@ dependencies = [
  "itertools 0.16.0",
  "nortech-base",
  "nortech-core",
- "nortech-dev-starting-inventory",
+ "nortech-util-mods",
  "serde",
+]
+
+[[package]]
+name = "nortech-util-mods"
+version = "0.1.0"
+dependencies = [
+ "nortech-core",
 ]
 
 [[package]]
