@@ -34,14 +34,22 @@ const DIR: &str = env!("CARGO_MANIFEST_DIR");
 
 pub struct Nortech;
 
-pub fn starting_inv(registry: &ItemRegistry) -> Vec<ItemStack> {
-    vec![ItemStack {
+fn item(name: &str, count: u32, registry: &ItemRegistry) -> ItemStack {
+    ItemStack {
         item: ItemType {
-            id: registry.get_id("nortech:furnace").unwrap(),
+            id: registry.get_id(name).unwrap(),
             metadata: ItemMetadata::default(),
         },
-        count: 1.try_into().unwrap(),
-    }]
+        count: count.try_into().unwrap(),
+    }
+}
+
+pub fn starting_inv(registry: &ItemRegistry) -> Vec<ItemStack> {
+    vec![
+        item("nortech:wood_pickaxe", 1, registry),
+        item("nortech:iron_pickaxe", 1, registry),
+        item("nortech:stone", 123, registry),
+    ]
 }
 
 impl Mod for Nortech {
