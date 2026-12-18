@@ -13,6 +13,7 @@ license = "GPL-3.0-or-later"
 nortech-core = { path = "crates/nortech-core" }
 nortech-server = { path = "crates/nortech-server" }
 nortech-base = { path = "crates/nortech-base" }
+nortech-dev-starting-inventory = { path = "crates/nortech-dev-starting-inventory" }
 glam = { version = "0.33", features = ["serde"] }
 serde = { version = "1.0.229", features = ["derive", "rc"] }
 bincode = "=1.0.0"

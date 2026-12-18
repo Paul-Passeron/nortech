@@ -1,7 +1,6 @@
 use std::{net::TcpStream, thread::JoinHandle};
 
 use bevy::{ecs::system::SystemParam, platform::cell::SyncCell, prelude::*};
-use nortech_base::Nortech;
 use nortech_core::{
     inventory::{ExtractResponse, InsertResponse, Inventory},
     player::PlayerPosition,
@@ -129,7 +128,8 @@ impl NetPlugin {
         clients_tx.send(Box::new(for_server)).unwrap();
         let handle = std::thread::spawn(move || {
             run_server(
-                Server::new(vec![Box::new(Nortech)], &world_gen, seed).unwrap(),
+                Server::new(nortech_server::mod_list(), &world_gen, seed)
+                    .unwrap(),
                 clients_rx,
             )
         });

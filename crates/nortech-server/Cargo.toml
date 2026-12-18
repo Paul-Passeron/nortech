@@ -13,7 +13,11 @@ workspace = true
 [dependencies]
 nortech-core.workspace = true
 nortech-base.workspace = true
+nortech-dev-starting-inventory.workspace = true
 glam.workspace = true
 serde.workspace = true
 clap.workspace = true
 itertools = "0.16.0"
+
+[features]
+dev = []

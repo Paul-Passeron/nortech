@@ -46,37 +46,6 @@ pub struct PlayerPosition {
     pub pitch: f32,
 }
 
-#[cfg(not(feature = "dev"))]
 pub fn default_player_inventory(_registry: &ItemRegistry) -> Inventory {
     Inventory::new(INVENTORY_CAPACITY as usize)
-}
-
-#[cfg(feature = "dev")]
-pub fn default_player_inventory(registry: &ItemRegistry) -> Inventory {
-    use crate::items::{ItemMetadata, ItemStack, ItemType};
-
-    let mut inv = Inventory::new(INVENTORY_CAPACITY as usize);
-    let _ = inv.insert(
-        registry,
-        0,
-        ItemStack {
-            item: ItemType {
-                id: registry.get_id("nortech:iron_pickaxe").unwrap(),
-                metadata: ItemMetadata::default(),
-            },
-            count: 1.try_into().unwrap(),
-        },
-    );
-    let _ = inv.insert(
-        registry,
-        1,
-        ItemStack {
-            item: ItemType {
-                id: registry.get_id("nortech:wood_pickaxe").unwrap(),
-                metadata: ItemMetadata::default(),
-            },
-            count: 1.try_into().unwrap(),
-        },
-    );
-    inv
 }

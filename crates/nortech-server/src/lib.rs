@@ -19,6 +19,8 @@ use nortech_core::{
     registry::{Registries, entities::BlockEntityTypeRegistry},
     world_gen::WorldGen,
 };
+#[cfg(feature = "dev")]
+use nortech_dev_starting_inventory::StartingInventory;
 
 use crate::{
     chunk_generator::ChunkGenerator,
@@ -212,8 +214,7 @@ impl Server {
 
 impl Default for Server {
     fn default() -> Self {
-        Self::new(vec![Box::new(Nortech)], DEFAULT_WORLD_GEN, 0xdead_beef)
-            .unwrap()
+        Self::new(mod_list(), DEFAULT_WORLD_GEN, 0xdead_beef).unwrap()
     }
 }
 
@@ -263,4 +264,14 @@ pub fn run_server(
             thread::sleep(next_tick - now);
         }
     }
+}
+
+pub fn mod_list() -> Vec<Box<dyn Mod>> {
+    vec![
+        Box::new(Nortech),
+        #[cfg(feature = "dev")]
+        {
+            Box::new(StartingInventory)
+        },
+    ]
 }
