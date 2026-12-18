@@ -1,6 +1,6 @@
 use std::{net::TcpStream, thread::JoinHandle};
 
-use bevy::{platform::cell::SyncCell, prelude::*};
+use bevy::{ecs::system::SystemParam, platform::cell::SyncCell, prelude::*};
 use nortech_base::Nortech;
 use nortech_core::{
     inventory::{ExtractResponse, InsertResponse, Inventory},
@@ -21,7 +21,6 @@ use nortech_core::{
 use nortech_server::{Server, run_server};
 
 use crate::{
-    Welcomed,
     dropped_items::{
         DroppedItemAppeared, DroppedItemMoved, DroppedItemRemoved,
         DroppedItemsMerged,
@@ -34,7 +33,7 @@ use crate::{
         inventory::InventoryComponent,
         movement::{PhysicalTranslation, PreviousPhysicalTranslation},
     },
-    registry::ItemRegistryRes,
+    registry::{BlockRegistryRes, ItemRegistryRes, TierRegistryRes},
     sets::ClientSet,
     ui::held::HeldStack,
     world::{
@@ -63,6 +62,14 @@ struct ClientWorldGen(String);
 struct PlayerName(String);
 
 type BoxedConnection = Box<dyn Connection<ClientMsg, ServerMsg>>;
+
+/// The registries the server sends in its welcome.
+#[derive(SystemParam)]
+pub struct ServerRegistries<'w> {
+    blocks: ResMut<'w, BlockRegistryRes>,
+    items: ResMut<'w, ItemRegistryRes>,
+    tiers: ResMut<'w, TierRegistryRes>,
+}
 
 #[derive(Resource)]
 pub struct ClientConnectionRes(SyncCell<BoxedConnection>);
@@ -137,7 +144,7 @@ impl NetPlugin {
         mut world: ResMut<WorldRes>,
         mut edits: ResMut<PendingEdits>,
         mut inventory: Single<&mut InventoryComponent, With<Player>>,
-        registry: Res<ItemRegistryRes>,
+        mut registries: ServerRegistries,
         logger: Res<Logger>,
         mut server_menu: Option<ResMut<ServerMenu>>,
         mut movements: ResMut<PendingMovements>,
@@ -145,7 +152,8 @@ impl NetPlugin {
             (
                 &mut PhysicalTranslation,
                 &mut PreviousPhysicalTranslation,
-                &PlayerIdComponent,
+                &mut PlayerIdComponent,
+                &mut Transform,
             ),
             With<Player>,
         >,
@@ -160,7 +168,7 @@ impl NetPlugin {
                         &mut world,
                         &mut edits,
                         &mut inventory,
-                        &registry,
+                        &mut registries,
                         &logger,
                         &mut server_menu,
                         &mut new_menu,
@@ -212,7 +220,7 @@ fn handle_server_message(
     world: &mut ResMut<WorldRes>,
     edits: &mut ResMut<PendingEdits>,
     inventory: &mut Single<&mut InventoryComponent, With<Player>>,
-    registry: &Res<ItemRegistryRes>,
+    registries: &mut ServerRegistries,
     logger: &Res<Logger>,
     server_menu: &mut Option<ResMut<ServerMenu>>,
     new_menu: &mut Option<Option<ServerMenu>>,
@@ -221,7 +229,8 @@ fn handle_server_message(
         (
             &mut PhysicalTranslation,
             &mut PreviousPhysicalTranslation,
-            &PlayerIdComponent,
+            &mut PlayerIdComponent,
+            &mut Transform,
         ),
         With<Player>,
     >,
@@ -230,7 +239,9 @@ fn handle_server_message(
     logger.info(format!("received message from server: {msg:?}"));
     match msg {
         ServerMsg::Welcome(welcome) => {
-            handle_welcome(commands, welcome);
+            handle_welcome(
+                commands, inventory, registries, player, logger, welcome,
+            );
         }
         ServerMsg::ChunkData(chunk_data) => {
             handle_chunk_data(commands, world, &*edits, chunk_data);
@@ -245,7 +256,12 @@ fn handle_server_message(
             handle_edit_result(world, edits, edit_result, logger);
         }
         ServerMsg::InventoryUpdate(update) => {
-            handle_inventory_update(inventory, registry, update, logger);
+            handle_inventory_update(
+                inventory,
+                &registries.items,
+                update,
+                logger,
+            );
         }
         ServerMsg::InventorySync(sync) => {
             handle_inventory_sync(inventory, sync, logger);
@@ -410,16 +426,53 @@ fn handle_chunk_data(
     }
 }
 
-fn handle_welcome(commands: &mut Commands, welcome: WelcomeMsg) {
-    for info in welcome.players {
+/// Applied right away, not deferred: the messages that follow in the same
+/// frame (an inventory sync, for one) need the registries and the inventory.
+fn handle_welcome(
+    commands: &mut Commands,
+    inventory: &mut InventoryComponent,
+    registries: &mut ServerRegistries,
+    player: &mut Single<
+        (
+            &mut PhysicalTranslation,
+            &mut PreviousPhysicalTranslation,
+            &mut PlayerIdComponent,
+            &mut Transform,
+        ),
+        With<Player>,
+    >,
+    logger: &Logger,
+    welcome: WelcomeMsg,
+) {
+    let WelcomeMsg {
+        player_id,
+        spawn,
+        registries: new,
+        inventory: inv,
+        players,
+    } = welcome;
+    for info in players {
         commands.write_message(PlayerAppeared::from(info));
     }
-    commands.trigger(Welcomed {
-        player_id: welcome.player_id,
-        spawn: welcome.spawn,
-        registries: welcome.registries,
-        inventory: welcome.inventory,
-    });
+
+    // Block textures are rebuilt by `BlockTexturesPlugin` when the registry
+    // changes.
+    registries.blocks.0 = new.blocks;
+    registries.items.0 = new.items;
+    registries.tiers.0 = new.tiers;
+    logger.info(format!(
+        "Loaded registries: {} blocks, {} items, {} tiers.",
+        registries.blocks.len(),
+        registries.items.len(),
+        registries.tiers.len()
+    ));
+
+    let (translation, previous, id, transform) = &mut **player;
+    transform.translation = spawn;
+    translation.0 = spawn;
+    previous.0 = spawn;
+    id.0 = Some(player_id);
+    **inventory = inv;
 }
 
 impl Plugin for NetPlugin {
@@ -486,7 +539,8 @@ fn handle_player_moved(
         (
             &mut PhysicalTranslation,
             &mut PreviousPhysicalTranslation,
-            &PlayerIdComponent,
+            &mut PlayerIdComponent,
+            &mut Transform,
         ),
         With<Player>,
     >,

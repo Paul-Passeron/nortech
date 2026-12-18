@@ -6,8 +6,6 @@ use nortech_core::{
 };
 
 use crate::{
-    Welcomed,
-    logging::Logger,
     player::{
         break_block::BreakOverlayPlugin,
         gamepad::GamepadPlugin,
@@ -24,7 +22,6 @@ use crate::{
         place_blocks::PlaceBreakBlocksPlugin,
         targetted_block::TargetedBlockPlugin,
     },
-    registry::{BlockRegistryRes, ItemRegistryRes, TierRegistryRes},
     sets::ClientSet,
 };
 
@@ -72,50 +69,6 @@ impl PlayerPlugin {
             FlyCamera,
         ));
     }
-
-    fn get_welcomed(
-        mut welcome: On<Welcomed>,
-        mut player: Single<
-            (
-                &mut Transform,
-                &mut PhysicalTranslation,
-                &mut PreviousPhysicalTranslation,
-                &mut InventoryComponent,
-                &mut PlayerIdComponent,
-            ),
-            With<Player>,
-        >,
-        mut block_r: ResMut<BlockRegistryRes>,
-        mut item_r: ResMut<ItemRegistryRes>,
-        mut tier_r: ResMut<TierRegistryRes>,
-        logger: Res<Logger>,
-    ) {
-        // Block textures are rebuilt by `BlockTexturesPlugin` when the
-        // registry changes.
-        std::mem::swap(&mut block_r.0, &mut welcome.registries.blocks);
-        logger.info(format!(
-            "Loaded block registry with {} entries.",
-            block_r.0.len()
-        ));
-
-        std::mem::swap(&mut item_r.0, &mut welcome.registries.items);
-        logger.info(format!(
-            "Loaded item registry with {} entries.",
-            item_r.0.len()
-        ));
-
-        std::mem::swap(&mut tier_r.0, &mut welcome.registries.tiers);
-        logger.info(format!(
-            "Loaded tier registry with {} entries.",
-            tier_r.0.len()
-        ));
-
-        player.0.translation = welcome.spawn;
-        player.1.0 = welcome.spawn;
-        player.2.0 = welcome.spawn;
-        *player.3.as_deref_mut() = welcome.inventory.clone();
-        player.4.0 = Some(welcome.player_id);
-    }
 }
 
 impl Plugin for PlayerPlugin {
@@ -142,7 +95,6 @@ impl Plugin for PlayerPlugin {
                     .in_set(RunFixedMainLoopSystems::AfterFixedMainLoop),
             ),
         )
-        .add_systems(FixedUpdate, (update_position, send_player_move).chain())
-        .add_observer(Self::get_welcomed);
+        .add_systems(FixedUpdate, (update_position, send_player_move).chain());
     }
 }
