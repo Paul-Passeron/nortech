@@ -69,7 +69,7 @@ impl Server {
 
 /// Puts `stack` in `inventory`: first in slots holding the same item, then in
 /// empty ones. Returns what doesn't fit.
-fn give(
+pub fn give(
     inventory: &mut Inventory,
     registry: &ItemRegistry,
     stack: ItemStack,

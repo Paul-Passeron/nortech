@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, num::NonZeroU32};
 
 use glam::Vec3;
 use nortech_core::{
@@ -202,6 +202,15 @@ impl ServerWorld {
 
     pub fn get_dropped_item(&self, id: DroppedItemId) -> Option<&DroppedItem> {
         self.dropped_items.get(&id)
+    }
+
+    pub fn set_dropped_item_count(
+        &mut self,
+        id: DroppedItemId,
+        count: NonZeroU32,
+    ) {
+        let Some(dropped) = self.dropped_items.get_mut(&id) else { return };
+        dropped.set_count(count);
     }
 
     pub fn remove_dropped_item(&mut self, dropped_id: DroppedItemId) {

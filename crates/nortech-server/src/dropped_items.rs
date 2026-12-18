@@ -10,7 +10,7 @@ use nortech_core::{
     },
 };
 
-use crate::{Server, Target, clients::ClientId};
+use crate::{Server, Target, clients::ClientId, inventory::give};
 
 impl Server {
     fn tick_dropped_items_physics(&mut self) -> BTreeSet<DroppedItemId> {
@@ -58,24 +58,18 @@ impl Server {
         let Some(pick_up) = self.world.get_dropped_item(pick_up_id) else {
             return false;
         };
-        let Some(slot) = self
-            .get_first_free_slot_in_client_inventory_accepting(
-                pick_up.stack(),
-                player,
-            )
-        else {
-            return false;
-        };
 
-        let _ = self.players.get_mut(&player).unwrap().inventory.insert(
-            &self.registries.items,
-            slot,
-            pick_up.stack().clone(),
-        );
+        let inv = &mut self.players.get_mut(&player).unwrap().inventory;
+        let leftover =
+            give(inv, &self.registries.items, pick_up.stack().clone());
+
+        if let Some(leftover) = &leftover {
+            self.world.set_dropped_item_count(pick_up_id, leftover.count());
+        }
 
         self.sync_player_inventory(player);
 
-        true
+        leftover.is_none()
     }
 
     fn sync_player_inventory(&mut self, player: PlayerId) {
