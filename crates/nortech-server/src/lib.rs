@@ -97,17 +97,19 @@ pub struct Server {
     player_chunk_load_count: u32,
     chunks_per_tick: u32,
     allow_collision_placing: bool,
+
+    mods: Vec<Box<dyn Mod>>,
 }
 
 impl Server {
     pub fn new(
-        mods: &[&dyn Mod],
+        mods: Vec<Box<dyn Mod>>,
         world_gen: &str,
         seed: u32,
     ) -> Result<Self, String> {
         let mut r = Registrar::new();
 
-        for &the_mod in mods {
+        for the_mod in &mods {
             the_mod.register(&mut r);
         }
 
@@ -150,6 +152,8 @@ impl Server {
             menus: HashMap::new(),
             next_menu_id: MenuId(0),
             cmds: Vec::new(),
+
+            mods,
         })
     }
 
@@ -189,6 +193,9 @@ impl Server {
             WorldCmd::Drop { item, pos, velocity } => {
                 self.apply_drop_block_cmd(item, pos, velocity);
             }
+            WorldCmd::Give { player, items } => {
+                self.apply_give_cmd(player, items)
+            }
         }
     }
 
@@ -205,7 +212,8 @@ impl Server {
 
 impl Default for Server {
     fn default() -> Self {
-        Self::new(&[&Nortech], DEFAULT_WORLD_GEN, 0xdead_beef).unwrap()
+        Self::new(vec![Box::new(Nortech)], DEFAULT_WORLD_GEN, 0xdead_beef)
+            .unwrap()
     }
 }
 

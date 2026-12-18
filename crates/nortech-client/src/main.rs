@@ -1,8 +1,5 @@
 use bevy::{asset::io::AssetSourceBuilder, prelude::*};
 use clap::Parser;
-use nortech_core::{
-    inventory::Inventory, player::PlayerId, registry::Registries,
-};
 
 use crate::{
     cli::CliArgs,
@@ -43,14 +40,6 @@ mod render;
 mod sets;
 mod ui;
 mod world;
-
-#[derive(Event)]
-pub struct Welcomed {
-    pub player_id: PlayerId,
-    pub spawn: Vec3,
-    pub registries: Box<Registries>,
-    pub inventory: Inventory,
-}
 
 fn main() {
     let config = CliArgs::parse();

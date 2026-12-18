@@ -30,6 +30,9 @@ pub enum WorldCmd {
 
     /// Drop `item` on the ground at the given position and velocity
     Drop { item: ItemStack, pos: Vec3, velocity: Vec3 },
+
+    /// Give items to `player`, and drop the overflowing items to the ground
+    Give { player: PlayerId, items: Vec<ItemStack> },
 }
 
 impl<'a> BlockCtx<'a> {
@@ -78,6 +81,13 @@ impl<'a> BlockCtx<'a> {
         }
         self.cmds.push(WorldCmd::Drop { item, pos, velocity });
         true
+    }
+
+    pub fn give(&mut self, player: PlayerId, items: Vec<ItemStack>) {
+        if items.is_empty() {
+            return;
+        }
+        self.cmds.push(WorldCmd::Give { player, items });
     }
 }
 

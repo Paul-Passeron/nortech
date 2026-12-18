@@ -2,6 +2,7 @@ use glam::Vec3;
 use nortech_core::{
     BlockId, BlockPos,
     items::{ItemStack, dropped::DroppedItem},
+    player::PlayerId,
     protocol::BlockChangedMsg,
 };
 
@@ -41,5 +42,13 @@ impl Server {
         let id =
             self.world.add_dropped_item(DroppedItem::new(item, pos, velocity));
         self.announce_dropped_item(id);
+    }
+
+    pub fn apply_give_cmd(
+        &mut self,
+        player_id: PlayerId,
+        items: Vec<ItemStack>,
+    ) {
+        self.give_to_player_and_drop_remaining(player_id, items);
     }
 }

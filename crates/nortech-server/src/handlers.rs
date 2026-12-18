@@ -5,6 +5,7 @@ use nortech_core::{
     inventory::{ExtractResponse, Inventory},
     items::{ItemStack, dropped::DroppedItem},
     menu::{ClickButton, SlotRef},
+    mods::HookCtx,
     player::{HOTBAR_COUNT, PlayerId, player_aabb_from_eye_position},
     protocol::{
         AbortBreakingMsg, BreakBlockMsg, ClientMsg, CloseMenuMsg, DropItemMsg,
@@ -32,6 +33,7 @@ impl Server {
         cs.phase = ClientPhase::Playing(player_id);
         let player_state = self.player_state(player_id);
         let spawn = player_state.pos;
+
         self.send(
             Target::Client(client),
             WelcomeMsg {
@@ -42,18 +44,29 @@ impl Server {
                 players: self.player_infos_for(player_id),
             },
         );
+        let position = nortech_core::player::PlayerPosition {
+            position: spawn,
+            yaw: 0.0,
+            pitch: 0.0,
+        };
         self.send(
             Target::AllExcept(client),
             PlayerConnectedMsg {
                 player: player_id,
-                name: hello.name,
-                position: nortech_core::player::PlayerPosition {
-                    position: spawn,
-                    yaw: 0.0,
-                    pitch: 0.0,
-                },
+                name: hello.name.clone(),
+                position,
             },
         );
+        let mut ctx =
+            HookCtx::new(&self.world.world(), &self.registries, &mut self.cmds);
+        for the_mod in &mut self.mods {
+            the_mod.on_player_connected(
+                player_id,
+                hello.name.clone(),
+                position,
+                &mut ctx,
+            );
+        }
     }
 
     fn handle_player_move(

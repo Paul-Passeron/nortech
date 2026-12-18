@@ -207,12 +207,13 @@ fn two_players() -> (Server, ClientId, ClientId, BlockPos) {
     let b = s.register_client(DummyConnection);
     s.handle(a, HelloMsg { name: "A".into() }.into());
     s.handle(b, HelloMsg { name: "B".into() }.into());
+
+    // Also applies the starting items mods give, emptied right after.
+    tick_until(&mut s, all_chunks_sent);
     s.player_state_mut(s.player_of_client(a).unwrap()).inventory =
         Inventory::new(INVENTORY_CAPACITY as usize);
     s.player_state_mut(s.player_of_client(b).unwrap()).inventory =
         Inventory::new(INVENTORY_CAPACITY as usize);
-
-    tick_until(&mut s, all_chunks_sent);
     let pos = s.player_state(s.player_of_client(a).unwrap()).pos;
     let feet = (pos - Vec3::Y * PLAYER_EYE_HEIGHT).floor().as_ivec3();
     let ground = BlockPos::new(feet.x, feet.y - 1, feet.z);
@@ -851,4 +852,71 @@ fn shipped_tiers_are_ordered_wood_then_iron() {
     let s = Server::default();
     let level = |name| s.registries.tiers.get(name).unwrap().level;
     assert!(level("nortech:wood") < level("nortech:iron"));
+}
+
+fn named_stack(s: &Server, name: &str, count: u32) -> ItemStack {
+    ItemStack {
+        item: ItemType {
+            id: s.registries.items.get_id(name).unwrap(),
+            metadata: ItemMetadata::default(),
+        },
+        count: count.try_into().unwrap(),
+    }
+}
+
+fn counts(s: &Server, player: PlayerId) -> Vec<Option<(String, u32)>> {
+    let inventory = &s.player_state(player).inventory;
+    (0..inventory.slot_count())
+        .map(|slot| {
+            let stack = inventory.get(slot)?;
+            let name = s.registries.items.name(stack.id()).to_owned();
+            Some((name, stack.count().get()))
+        })
+        .collect()
+}
+
+#[test]
+fn given_items_fill_matching_stacks_then_empty_slots() {
+    let (mut s, a, _, _) = two_players();
+    let player = s.player_of_client(a).unwrap();
+    let stone = |n| Some(("nortech:stone".to_owned(), n));
+    give(&mut s, a, 1, "nortech:stone", 10);
+    s.outbox.clear();
+
+    let items = vec![
+        named_stack(&s, "nortech:wood_pickaxe", 1),
+        named_stack(&s, "nortech:stone", 123),
+        named_stack(&s, "nortech:iron_pickaxe", 1),
+    ];
+    s.give_to_player_and_drop_remaining(player, items);
+
+    let got = counts(&s, player);
+    assert_eq!(got[0], Some(("nortech:wood_pickaxe".to_owned(), 1)));
+    assert_eq!(got[1], stone(64));
+    assert_eq!(got[2], stone(64));
+    assert_eq!(got[3], stone(5));
+    assert_eq!(got[4], Some(("nortech:iron_pickaxe".to_owned(), 1)));
+    assert!(got[5..].iter().all(Option::is_none));
+    assert_eq!(s.world.dropped_items().count(), 0);
+    assert!(sent_to(&s, a, |m| matches!(m, ServerMsg::InventorySync(_))));
+}
+
+#[test]
+fn given_items_that_do_not_fit_are_dropped() {
+    let (mut s, a, _, _) = two_players();
+    let player = s.player_of_client(a).unwrap();
+    for slot in 1..INVENTORY_CAPACITY as usize {
+        give(&mut s, a, slot, "nortech:dirt", 1);
+    }
+
+    let items = vec![named_stack(&s, "nortech:stone", 100)];
+    s.give_to_player_and_drop_remaining(player, items);
+
+    assert_eq!(counts(&s, player)[0], Some(("nortech:stone".to_owned(), 64)));
+    let dropped: Vec<_> = s
+        .world
+        .dropped_items()
+        .map(|id| s.world.get_dropped_item(id).unwrap().stack().count().get())
+        .collect();
+    assert_eq!(dropped, [36]);
 }
