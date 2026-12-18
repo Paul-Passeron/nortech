@@ -1,6 +1,6 @@
 use std::{net::TcpStream, thread::JoinHandle};
 
-use bevy::{platform::cell::SyncCell, prelude::*};
+use bevy::{ecs::system::SystemParam, platform::cell::SyncCell, prelude::*};
 use nortech_core::{
     inventory::{ExtractResponse, InsertResponse, Inventory},
     player::PlayerPosition,
@@ -17,10 +17,9 @@ use nortech_core::{
     },
     registry::items::ItemRegistry,
 };
-use nortech_server::{DEFAULT_WORLD_GEN, Server, run_server};
+use nortech_server::{Server, run_server};
 
 use crate::{
-    Welcomed,
     dropped_items::{
         DroppedItemAppeared, DroppedItemMoved, DroppedItemRemoved,
         DroppedItemsMerged,
@@ -33,7 +32,7 @@ use crate::{
         inventory::InventoryComponent,
         movement::{PhysicalTranslation, PreviousPhysicalTranslation},
     },
-    registry::ItemRegistryRes,
+    registry::{BlockRegistryRes, ItemRegistryRes, TierRegistryRes},
     sets::ClientSet,
     ui::held::HeldStack,
     world::{
@@ -46,6 +45,7 @@ pub struct NetPlugin {
     pub player_name: String,
     pub server_addr: Option<String>,
     pub seed: u32,
+    pub world_gen: String,
 }
 
 #[derive(Resource)]
@@ -55,9 +55,20 @@ struct ServerAddr(Option<String>);
 struct ClientSeed(u32);
 
 #[derive(Resource)]
+struct ClientWorldGen(String);
+
+#[derive(Resource)]
 struct PlayerName(String);
 
 type BoxedConnection = Box<dyn Connection<ClientMsg, ServerMsg>>;
+
+/// The registries the server sends in its welcome.
+#[derive(SystemParam)]
+pub struct ServerRegistries<'w> {
+    blocks: ResMut<'w, BlockRegistryRes>,
+    items: ResMut<'w, ItemRegistryRes>,
+    tiers: ResMut<'w, TierRegistryRes>,
+}
 
 #[derive(Resource)]
 pub struct ClientConnectionRes(SyncCell<BoxedConnection>);
@@ -84,6 +95,7 @@ impl NetPlugin {
         player_name: Res<PlayerName>,
         addr: Res<ServerAddr>,
         client_seed: Res<ClientSeed>,
+        client_world_gen: Res<ClientWorldGen>,
         logger: Res<Logger>,
     ) {
         let (mut conn, _): (BoxedConnection, _) = if let Some(addr) = &addr.0 {
@@ -93,8 +105,10 @@ impl NetPlugin {
             logger.info(format!("connected to {addr}"));
             (Box::new(NetworkConnection::new(stream)), None)
         } else {
-            let (for_client, handle) =
-                Self::start_integrated_server(client_seed.0);
+            let (for_client, handle) = Self::start_integrated_server(
+                client_seed.0,
+                client_world_gen.0.clone(),
+            );
             (Box::new(for_client), Some(handle))
         };
         conn.send(HelloMsg { name: player_name.0.clone() }.into())
@@ -104,6 +118,7 @@ impl NetPlugin {
 
     fn start_integrated_server(
         seed: u32,
+        world_gen: String,
     ) -> (impl Connection<ClientMsg, ServerMsg> + 'static, JoinHandle<Server>)
     {
         let (for_client, for_server) = channel_pair();
@@ -112,7 +127,11 @@ impl NetPlugin {
         >();
         clients_tx.send(Box::new(for_server)).unwrap();
         let handle = std::thread::spawn(move || {
-            run_server(Server::new(DEFAULT_WORLD_GEN, seed), clients_rx)
+            run_server(
+                Server::new(nortech_server::mod_list(), &world_gen, seed)
+                    .unwrap(),
+                clients_rx,
+            )
         });
         drop(clients_tx);
         (for_client, handle)
@@ -125,7 +144,7 @@ impl NetPlugin {
         mut world: ResMut<WorldRes>,
         mut edits: ResMut<PendingEdits>,
         mut inventory: Single<&mut InventoryComponent, With<Player>>,
-        registry: Res<ItemRegistryRes>,
+        mut registries: ServerRegistries,
         logger: Res<Logger>,
         mut server_menu: Option<ResMut<ServerMenu>>,
         mut movements: ResMut<PendingMovements>,
@@ -133,7 +152,8 @@ impl NetPlugin {
             (
                 &mut PhysicalTranslation,
                 &mut PreviousPhysicalTranslation,
-                &PlayerIdComponent,
+                &mut PlayerIdComponent,
+                &mut Transform,
             ),
             With<Player>,
         >,
@@ -148,7 +168,7 @@ impl NetPlugin {
                         &mut world,
                         &mut edits,
                         &mut inventory,
-                        &registry,
+                        &mut registries,
                         &logger,
                         &mut server_menu,
                         &mut new_menu,
@@ -178,6 +198,10 @@ fn handle_error(logger: &Res<'_, Logger>, error: ConnectionError) -> bool {
             logger.info("Server disconnected !".to_owned());
             return false;
         }
+        ConnectionError::MessageTooLarge { .. } => {
+            logger.error(format!("Can't read from server anymore: {error}"));
+            return false;
+        }
         ConnectionError::Io(error) => logger
             .error(format!("Io error while receiving from server {error}")),
         ConnectionError::Serialize(error_kind)
@@ -196,7 +220,7 @@ fn handle_server_message(
     world: &mut ResMut<WorldRes>,
     edits: &mut ResMut<PendingEdits>,
     inventory: &mut Single<&mut InventoryComponent, With<Player>>,
-    registry: &Res<ItemRegistryRes>,
+    registries: &mut ServerRegistries,
     logger: &Res<Logger>,
     server_menu: &mut Option<ResMut<ServerMenu>>,
     new_menu: &mut Option<Option<ServerMenu>>,
@@ -205,7 +229,8 @@ fn handle_server_message(
         (
             &mut PhysicalTranslation,
             &mut PreviousPhysicalTranslation,
-            &PlayerIdComponent,
+            &mut PlayerIdComponent,
+            &mut Transform,
         ),
         With<Player>,
     >,
@@ -214,7 +239,9 @@ fn handle_server_message(
     logger.info(format!("received message from server: {msg:?}"));
     match msg {
         ServerMsg::Welcome(welcome) => {
-            handle_welcome(commands, welcome);
+            handle_welcome(
+                commands, inventory, registries, player, logger, welcome,
+            );
         }
         ServerMsg::ChunkData(chunk_data) => {
             handle_chunk_data(commands, world, &*edits, chunk_data);
@@ -229,7 +256,12 @@ fn handle_server_message(
             handle_edit_result(world, edits, edit_result, logger);
         }
         ServerMsg::InventoryUpdate(update) => {
-            handle_inventory_update(inventory, registry, update, logger);
+            handle_inventory_update(
+                inventory,
+                &registries.items,
+                update,
+                logger,
+            );
         }
         ServerMsg::InventorySync(sync) => {
             handle_inventory_sync(inventory, sync, logger);
@@ -394,16 +426,53 @@ fn handle_chunk_data(
     }
 }
 
-fn handle_welcome(commands: &mut Commands, welcome: WelcomeMsg) {
-    for info in welcome.players {
+/// Applied right away, not deferred: the messages that follow in the same
+/// frame (an inventory sync, for one) need the registries and the inventory.
+fn handle_welcome(
+    commands: &mut Commands,
+    inventory: &mut InventoryComponent,
+    registries: &mut ServerRegistries,
+    player: &mut Single<
+        (
+            &mut PhysicalTranslation,
+            &mut PreviousPhysicalTranslation,
+            &mut PlayerIdComponent,
+            &mut Transform,
+        ),
+        With<Player>,
+    >,
+    logger: &Logger,
+    welcome: WelcomeMsg,
+) {
+    let WelcomeMsg {
+        player_id,
+        spawn,
+        registries: new,
+        inventory: inv,
+        players,
+    } = welcome;
+    for info in players {
         commands.write_message(PlayerAppeared::from(info));
     }
-    commands.trigger(Welcomed {
-        player_id: welcome.player_id,
-        spawn: welcome.spawn,
-        registries: welcome.registries,
-        inventory: welcome.inventory,
-    });
+
+    // Block textures are rebuilt by `BlockTexturesPlugin` when the registry
+    // changes.
+    registries.blocks.0 = new.blocks;
+    registries.items.0 = new.items;
+    registries.tiers.0 = new.tiers;
+    logger.info(format!(
+        "Loaded registries: {} blocks, {} items, {} tiers.",
+        registries.blocks.len(),
+        registries.items.len(),
+        registries.tiers.len()
+    ));
+
+    let (translation, previous, id, transform) = &mut **player;
+    transform.translation = spawn;
+    translation.0 = spawn;
+    previous.0 = spawn;
+    id.0 = Some(player_id);
+    **inventory = inv;
 }
 
 impl Plugin for NetPlugin {
@@ -411,6 +480,7 @@ impl Plugin for NetPlugin {
         app.insert_resource(ServerAddr(self.server_addr.clone()));
         app.insert_resource(PlayerName(self.player_name.clone()));
         app.insert_resource(ClientSeed(self.seed));
+        app.insert_resource(ClientWorldGen(self.world_gen.clone()));
         app.add_systems(Startup, Self::connect);
         app.add_systems(
             Update,
@@ -469,7 +539,8 @@ fn handle_player_moved(
         (
             &mut PhysicalTranslation,
             &mut PreviousPhysicalTranslation,
-            &PlayerIdComponent,
+            &mut PlayerIdComponent,
+            &mut Transform,
         ),
         With<Player>,
     >,

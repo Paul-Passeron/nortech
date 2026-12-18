@@ -7,7 +7,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::protocol::{
-    network::NetworkConnection,
+    network::{MAX_MESSAGE_SIZE, NetworkConnection},
     transport::{Connection, ConnectionError},
 };
 
@@ -66,4 +66,34 @@ fn loopback_test() {
     bob.send(MsgB::You).unwrap();
     assert_eq!(recv_timeout(&mut alice).unwrap(), Some(MsgB::You));
     assert_eq!(alice.try_recv().unwrap(), None);
+}
+
+#[test]
+fn message_over_the_limit_is_refused_from_its_header() {
+    let (mut alice, mut bob) = alice_bob::<MsgA, MsgB>();
+    let size = MAX_MESSAGE_SIZE + 1;
+    alice.send_bytes(&(size as u32).to_le_bytes()).unwrap();
+    assert!(matches!(
+        recv_timeout(&mut bob),
+        Err(ConnectionError::MessageTooLarge { size: s, .. }) if s == size
+    ));
+}
+
+#[test]
+fn message_at_the_limit_is_waited_for() {
+    let (_alice, mut bob) = alice_bob::<MsgA, MsgB>();
+    bob.incoming_buffer
+        .extend_from_slice(&(MAX_MESSAGE_SIZE as u32).to_le_bytes());
+    assert!(matches!(bob.split_message(), Ok(None)));
+}
+
+#[test]
+fn sending_a_message_over_the_limit_keeps_the_connection_usable() {
+    let (mut alice, mut bob) = alice_bob::<String, MsgB>();
+    assert!(matches!(
+        alice.send("a".repeat(MAX_MESSAGE_SIZE)),
+        Err(ConnectionError::MessageTooLarge { .. })
+    ));
+    alice.send("hello".to_owned()).unwrap();
+    assert_eq!(recv_timeout(&mut bob).unwrap().as_deref(), Some("hello"));
 }

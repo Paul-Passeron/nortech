@@ -69,7 +69,7 @@ impl SkyLight {
     pub fn vertex_light(&self, corner: [u32; 3], normal: [i32; 3]) -> f32 {
         let m = Self::MARGIN;
         let corner = corner.map(|c| c as i32 + m);
-        average(Self::OFFSETS.iter().flat_map(|&offset| {
+        average(Self::OFFSETS.iter().filter_map(|&offset| {
             self.get_level(normal, corner, offset).map(f32::from)
         })) / f32::from(SKY_LIGHT_SPREAD)
     }

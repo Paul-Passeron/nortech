@@ -1,30 +1,37 @@
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
-    path::PathBuf,
-    sync::mpsc::Receiver,
+    sync::{Arc, mpsc::Receiver},
     thread,
     time::{Duration, Instant},
 };
 
 use glam::Vec3;
+use itertools::Itertools;
+use nortech_base::{DEFAULT_WORLD_GEN, Nortech};
 use nortech_core::{
     BlockPos, ChunkPos, TICK_PER_SECOND,
     entities::{BlockCtx, WorldCmd},
     menu::MenuId,
+    mods::{HookCtx, Mod},
     player::{PLAYER_EYE_HEIGHT, PlayerId},
     protocol::{ClientMsg, ServerMsg, transport::Connection},
-    registrar::{Regs, get_linked_registries},
+    registrar::{Registrar, Regs},
     registry::{Registries, entities::BlockEntityTypeRegistry},
     world_gen::WorldGen,
 };
+#[cfg(feature = "dev")]
+use nortech_util_mods::StartingInventory;
+use nortech_util_mods::TickPerf;
 
 use crate::{
+    chunk_generator::ChunkGenerator,
     clients::{ClientId, ClientState, PlayerState},
     menus::OpenMenu,
     world::ServerWorld,
 };
 
 mod breaking;
+mod chunk_generator;
 mod clients;
 mod dropped_items;
 mod handlers;
@@ -37,9 +44,6 @@ mod world_cmd;
 
 #[cfg(test)]
 mod test;
-
-/// Registry name of the world generator used when none is chosen.
-pub const DEFAULT_WORLD_GEN: &str = "nortech:noise";
 
 pub const MAX_WORLD_CMD_PER_TICK: u32 = 4096;
 
@@ -57,7 +61,8 @@ pub enum Target {
 pub struct Server {
     // World
     pub(crate) world: ServerWorld,
-    generator: Box<dyn WorldGen>,
+    generator: Arc<dyn WorldGen>,
+    chunk_generator: ChunkGenerator,
     /// Set when the chunks players want changed outside of streaming (a
     /// client left), so the loaded chunks must be recomputed.
     wanted_chunks_changed: bool,
@@ -95,29 +100,38 @@ pub struct Server {
     player_chunk_load_count: u32,
     chunks_per_tick: u32,
     allow_collision_placing: bool,
+
+    mods: Vec<Box<dyn Mod>>,
 }
 
 impl Server {
-    /// Creates a server whose world comes from the generator registered as
-    /// `world_gen`.
-    ///
-    /// # Panics
-    ///
-    /// If the registries can't be loaded, or have no such generator.
-    pub fn new(world_gen: &str, seed: u32) -> Self {
+    pub fn new(
+        mods: Vec<Box<dyn Mod>>,
+        world_gen: &str,
+        seed: u32,
+    ) -> Result<Self, String> {
+        let mut r = Registrar::new();
+
+        for the_mod in &mods {
+            the_mod.register(&mut r);
+        }
+
         let Regs { registries, entities, world_gens } =
-            get_linked_registries(PathBuf::from(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/assets/registries"
-            )))
-            .unwrap();
+            r.link().map_err(|errs| {
+                errs.iter().map(|err| format!("{err:?}")).join("\n")
+            })?;
         let generator = world_gens
             .build(world_gen, seed, &registries)
-            .unwrap_or_else(|| panic!("unknown world generator `{world_gen}`"));
+            .ok_or_else(|| format!("unknown world generator `{world_gen}`"))?;
 
-        Self {
+        let generator: Arc<dyn WorldGen> = Arc::from(generator);
+        let chunk_generator =
+            ChunkGenerator::new(generator.clone(), registries.blocks.clone());
+
+        Ok(Self {
             world: ServerWorld::empty(),
             generator,
+            chunk_generator,
             wanted_chunks_changed: false,
 
             registries,
@@ -129,7 +143,7 @@ impl Server {
             outbox: Vec::new(),
             players: BTreeMap::new(),
             next_player_id: 0,
-            player_chunk_load_count: 1024,
+            player_chunk_load_count: 4096,
             chunks_per_tick: 256,
             // Slightly higher than in the client as the server
             // calculates from the center of the block.
@@ -141,7 +155,9 @@ impl Server {
             menus: HashMap::new(),
             next_menu_id: MenuId(0),
             cmds: Vec::new(),
-        }
+
+            mods,
+        })
     }
 
     pub fn spawn_position(&self) -> Vec3 {
@@ -180,23 +196,44 @@ impl Server {
             WorldCmd::Drop { item, pos, velocity } => {
                 self.apply_drop_block_cmd(item, pos, velocity);
             }
+            WorldCmd::Give { player, items } => {
+                self.apply_give_cmd(player, items)
+            }
+        }
+    }
+
+    fn on_tick_begin_mods(&mut self) {
+        let mut ctx =
+            HookCtx::new(self.world.world(), &self.registries, &mut self.cmds);
+        for the_mod in &mut self.mods {
+            the_mod.on_tick_begin(&mut ctx);
+        }
+    }
+
+    fn on_tick_end_mods(&mut self) {
+        let mut ctx =
+            HookCtx::new(self.world.world(), &self.registries, &mut self.cmds);
+        for the_mod in &mut self.mods {
+            the_mod.on_tick_end(&mut ctx);
         }
     }
 
     pub fn tick(&mut self) {
+        self.on_tick_begin_mods();
         self.handle_messages();
         self.load_and_unload_chunks_around_players();
         self.tick_entities();
         self.tick_dropped_items();
         self.drain_world_commands();
         self.reset_breakings_on_tool_change();
+        self.on_tick_end_mods();
         self.drain_outbox();
     }
 }
 
 impl Default for Server {
     fn default() -> Self {
-        Self::new(DEFAULT_WORLD_GEN, 0xdead_beef)
+        Self::new(mod_list(), DEFAULT_WORLD_GEN, 0xdead_beef).unwrap()
     }
 }
 
@@ -232,4 +269,15 @@ pub fn run_server(
             thread::sleep(next_tick - now);
         }
     }
+}
+
+pub fn mod_list() -> Vec<Box<dyn Mod>> {
+    vec![
+        Box::new(Nortech),
+        Box::new(TickPerf::default()),
+        #[cfg(feature = "dev")]
+        {
+            Box::new(StartingInventory)
+        },
+    ]
 }

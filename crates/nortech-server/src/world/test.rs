@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
+use nortech_base::entities::greeter::Greeter;
 use nortech_core::{
     BlockId, BlockPos, Chunk, ChunkPos,
-    entities::greeter::Greeter,
     registry::{
         Registries,
         blocks::{BlockDef, BlockRegistry},

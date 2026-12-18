@@ -19,7 +19,8 @@ use crate::{
 };
 
 pub const PLAYER_SPEED: f32 = 6.0;
-pub const PLAYER_FLY_SPEED: f32 = 6.0;
+pub const PLAYER_FLY_UP_SPEED: f32 = 10.0;
+pub const PLAYER_FLY_SPEED: f32 = 100.0;
 pub const PITCH_LIMIT: f32 = FRAC_PI_2 - 0.01;
 
 #[derive(Component)]
@@ -139,7 +140,7 @@ pub fn wasd(keys: &Res<ButtonInput<KeyCode>>, facing_rotation: Quat) -> Vec3 {
     }
     let t = Transform::from_rotation(facing_rotation);
     let actual_dir = t.transform_point(dir).with_y(0.0).normalize();
-    actual_dir * PLAYER_SPEED
+    actual_dir
 }
 
 pub fn fly(keys: &ButtonInput<KeyCode>) -> Vec3 {
@@ -150,7 +151,7 @@ pub fn fly(keys: &ButtonInput<KeyCode>) -> Vec3 {
     if keys.pressed(KeyCode::ShiftLeft) {
         dir -= Vec3::Y;
     }
-    dir * PLAYER_FLY_SPEED
+    dir
 }
 
 /// Runs every frame, before the fixed main loop.
@@ -210,10 +211,16 @@ pub fn update_position(
         // Clamped so that using both devices at once isn't faster.
         let horizontal = (wasd(&keys, transform.rotation)
             + gamepad::walk(&gamepads, transform.rotation))
-        .clamp_length_max(PLAYER_SPEED);
+        .clamp_length_max(1.0)
+            * match mode {
+                MovementMode::Fly => PLAYER_FLY_SPEED,
+                MovementMode::Walk => PLAYER_SPEED,
+            };
         let vertical = match mode {
-            MovementMode::Fly => (fly(&keys) + gamepad::fly(&gamepads))
-                .clamp_length_max(PLAYER_FLY_SPEED),
+            MovementMode::Fly => {
+                (fly(&keys) + gamepad::fly(&gamepads)).clamp_length_max(1.0)
+                    * PLAYER_FLY_UP_SPEED
+            }
             MovementMode::Walk => Vec3::ZERO,
         };
         horizontal + vertical

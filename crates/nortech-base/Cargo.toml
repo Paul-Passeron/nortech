@@ -1,0 +1,21 @@
+[package]
+name = "nortech-base"
+description = "Base mod for nortech"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nortech-core.workspace = true
+serde.workspace = true
+bincode.workspace = true
+const_format.workspace = true
+noise = "0.9.0"
+
+[features]
+dev = []

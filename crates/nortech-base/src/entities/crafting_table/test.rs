@@ -1,7 +1,6 @@
 use std::{collections::HashMap, num::NonZeroU32};
 
-use super::*;
-use crate::{
+use nortech_core::{
     BlockPos, World,
     items::{ItemMetadata, ItemType},
     registry::{
@@ -12,6 +11,8 @@ use crate::{
         tiers::TierRegistry,
     },
 };
+
+use super::*;
 
 fn n(count: u32) -> NonZeroU32 {
     NonZeroU32::new(count).unwrap()

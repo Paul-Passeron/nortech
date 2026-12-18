@@ -1,7 +1,12 @@
-use std::{assert_matches, collections::HashSet, time::Duration};
+use std::{
+    assert_matches,
+    collections::HashSet,
+    sync::{Mutex, mpsc::Sender},
+    time::Duration,
+};
 
 use nortech_core::{
-    BlockId, BlockPos,
+    BlockId, BlockPos, Chunk,
     entities::{BlockEntity, BlockEntityType},
     inventory::Inventory,
     items::{ItemMetadata, ItemStack, ItemType},
@@ -13,7 +18,7 @@ use nortech_core::{
         MoveId, PlaceBlockMsg, PlayerMoveMsg, SelectSlotMsg, StartBreakingMsg,
         UseBlockMsg, transport::ConnectionError,
     },
-    registry::blocks::BlockDef,
+    registry::blocks::{BlockDef, BlockRegistry},
 };
 
 use super::*;
@@ -27,6 +32,91 @@ impl Connection<ServerMsg, ClientMsg> for DummyConnection {
 
     fn try_recv(&mut self) -> Result<Option<ClientMsg>, ConnectionError> {
         Ok(None)
+    }
+}
+
+fn all_chunks_sent(s: &Server) -> bool {
+    s.playing_clients().all(|client| {
+        s.client_state(client)
+            .wanted_chunks
+            .as_ref()
+            .is_some_and(|wanted| wanted.complete)
+    })
+}
+
+fn tick_until(s: &mut Server, done: impl Fn(&Server) -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !done(s) {
+        assert!(Instant::now() < deadline, "timed out");
+        s.tick();
+        thread::sleep(Duration::from_millis(1));
+    }
+}
+
+struct GatedGen(Mutex<Receiver<()>>);
+
+impl WorldGen for GatedGen {
+    fn generate_chunk(&self, _: ChunkPos, _: &BlockRegistry) -> Chunk {
+        let _ = self.0.lock().unwrap().recv();
+        Chunk::empty()
+    }
+
+    fn surface_height(&self, _x: i32, _z: i32) -> i32 {
+        0
+    }
+}
+
+fn gated_server(player_chunk_load_count: u32) -> (Server, Sender<()>) {
+    let (gate, gate_rx) = std::sync::mpsc::channel();
+    let s = Server::default();
+    let chunk_generator = ChunkGenerator::new(
+        Arc::new(GatedGen(Mutex::new(gate_rx))),
+        s.registries.blocks.clone(),
+    );
+    (Server { chunk_generator, player_chunk_load_count, ..s }, gate)
+}
+
+#[test]
+fn ticks_do_not_wait_for_world_gen() {
+    let (mut s, gate) = gated_server(8);
+    let c = s.register_client(DummyConnection);
+    s.handle(c, HelloMsg { name: "A".into() }.into());
+
+    for _ in 0..3 {
+        s.tick();
+    }
+    assert!(s.client_state(c).sent_chunks.is_empty());
+
+    gate.send(()).unwrap();
+    tick_until(&mut s, |s| s.client_state(c).sent_chunks.len() == 1);
+
+    drop(gate);
+    tick_until(&mut s, all_chunks_sent);
+    assert_eq!(s.client_state(c).sent_chunks.len(), 8);
+}
+
+#[test]
+fn chunks_generated_after_the_player_left_stay_unloaded() {
+    let (mut s, gate) = gated_server(8);
+    let c = s.register_client(DummyConnection);
+    s.handle(c, HelloMsg { name: "A".into() }.into());
+    s.tick();
+    let first = s.client_state(c).wanted_chunks.clone().unwrap().chunks;
+
+    let far = PlayerMoveMsg {
+        id: MoveId::default(),
+        pos: Vec3::new(10_000.0, 0.0, 0.0),
+        yaw: 0.0,
+        pitch: 0.0,
+    };
+    s.handle(c, far.into());
+    drop(gate);
+    tick_until(&mut s, all_chunks_sent);
+
+    for pos in first {
+        assert!(s.world.store().contains(pos));
+        assert!(!s.world.is_loaded(pos));
+        assert!(!s.client_state(c).sent_chunks.contains(&pos));
     }
 }
 
@@ -44,7 +134,7 @@ fn moving_away_unloads_sent_chunks() {
     let mut s = Server::default();
     let c = s.register_client(DummyConnection);
     s.handle(c, HelloMsg { name: "A".into() }.into());
-    s.tick();
+    tick_until(&mut s, all_chunks_sent);
     let first: HashSet<ChunkPos> = s.client_state(c).sent_chunks.clone();
     assert!(!first.is_empty());
 
@@ -81,10 +171,7 @@ fn idle_player_gets_nothing_once_streamed() {
     let c = s.register_client(DummyConnection);
     s.handle(c, HelloMsg { name: "A".into() }.into());
 
-    // 64 chunks at 16 per tick.
-    for _ in 0..4 {
-        s.tick();
-    }
+    tick_until(&mut s, all_chunks_sent);
     assert_eq!(s.client_state(c).sent_chunks.len(), 64);
     assert!(s.client_state(c).wanted_chunks.as_ref().unwrap().complete);
 
@@ -97,7 +184,7 @@ fn player_spawns_on_top_of_terrain() {
     let mut s = Server::default();
     let c = s.register_client(DummyConnection);
     s.handle(c, HelloMsg { name: "A".into() }.into());
-    s.tick();
+    tick_until(&mut s, all_chunks_sent);
     let pos = s.player_state(s.player_of_client(c).unwrap()).pos;
 
     let feet = (pos - Vec3::Y * PLAYER_EYE_HEIGHT).floor().as_ivec3();
@@ -120,12 +207,13 @@ fn two_players() -> (Server, ClientId, ClientId, BlockPos) {
     let b = s.register_client(DummyConnection);
     s.handle(a, HelloMsg { name: "A".into() }.into());
     s.handle(b, HelloMsg { name: "B".into() }.into());
+
+    // Also applies the starting items mods give, emptied right after.
+    tick_until(&mut s, all_chunks_sent);
     s.player_state_mut(s.player_of_client(a).unwrap()).inventory =
         Inventory::new(INVENTORY_CAPACITY as usize);
     s.player_state_mut(s.player_of_client(b).unwrap()).inventory =
         Inventory::new(INVENTORY_CAPACITY as usize);
-
-    s.tick();
     let pos = s.player_state(s.player_of_client(a).unwrap()).pos;
     let feet = (pos - Vec3::Y * PLAYER_EYE_HEIGHT).floor().as_ivec3();
     let ground = BlockPos::new(feet.x, feet.y - 1, feet.z);
@@ -764,4 +852,71 @@ fn shipped_tiers_are_ordered_wood_then_iron() {
     let s = Server::default();
     let level = |name| s.registries.tiers.get(name).unwrap().level;
     assert!(level("nortech:wood") < level("nortech:iron"));
+}
+
+fn named_stack(s: &Server, name: &str, count: u32) -> ItemStack {
+    ItemStack {
+        item: ItemType {
+            id: s.registries.items.get_id(name).unwrap(),
+            metadata: ItemMetadata::default(),
+        },
+        count: count.try_into().unwrap(),
+    }
+}
+
+fn counts(s: &Server, player: PlayerId) -> Vec<Option<(String, u32)>> {
+    let inventory = &s.player_state(player).inventory;
+    (0..inventory.slot_count())
+        .map(|slot| {
+            let stack = inventory.get(slot)?;
+            let name = s.registries.items.name(stack.id()).to_owned();
+            Some((name, stack.count().get()))
+        })
+        .collect()
+}
+
+#[test]
+fn given_items_fill_matching_stacks_then_empty_slots() {
+    let (mut s, a, _, _) = two_players();
+    let player = s.player_of_client(a).unwrap();
+    let stone = |n| Some(("nortech:stone".to_owned(), n));
+    give(&mut s, a, 1, "nortech:stone", 10);
+    s.outbox.clear();
+
+    let items = vec![
+        named_stack(&s, "nortech:wood_pickaxe", 1),
+        named_stack(&s, "nortech:stone", 123),
+        named_stack(&s, "nortech:iron_pickaxe", 1),
+    ];
+    s.give_to_player_and_drop_remaining(player, items);
+
+    let got = counts(&s, player);
+    assert_eq!(got[0], Some(("nortech:wood_pickaxe".to_owned(), 1)));
+    assert_eq!(got[1], stone(64));
+    assert_eq!(got[2], stone(64));
+    assert_eq!(got[3], stone(5));
+    assert_eq!(got[4], Some(("nortech:iron_pickaxe".to_owned(), 1)));
+    assert!(got[5..].iter().all(Option::is_none));
+    assert_eq!(s.world.dropped_items().count(), 0);
+    assert!(sent_to(&s, a, |m| matches!(m, ServerMsg::InventorySync(_))));
+}
+
+#[test]
+fn given_items_that_do_not_fit_are_dropped() {
+    let (mut s, a, _, _) = two_players();
+    let player = s.player_of_client(a).unwrap();
+    for slot in 1..INVENTORY_CAPACITY as usize {
+        give(&mut s, a, slot, "nortech:dirt", 1);
+    }
+
+    let items = vec![named_stack(&s, "nortech:stone", 100)];
+    s.give_to_player_and_drop_remaining(player, items);
+
+    assert_eq!(counts(&s, player)[0], Some(("nortech:stone".to_owned(), 64)));
+    let dropped: Vec<_> = s
+        .world
+        .dropped_items()
+        .map(|id| s.world.get_dropped_item(id).unwrap().stack().count().get())
+        .collect();
+    assert_eq!(dropped, [36]);
 }

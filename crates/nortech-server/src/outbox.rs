@@ -135,6 +135,9 @@ impl Server {
                 ConnectionError::Disconnected => {
                     self.disconnect_client(client_id);
                 }
+                ConnectionError::MessageTooLarge { .. } => {
+                    eprintln!("Message to {client_id:?} not sent: {err}");
+                }
                 ConnectionError::Io(error) => {
                     eprintln!("Io error while sending message: {error:?}");
                 }

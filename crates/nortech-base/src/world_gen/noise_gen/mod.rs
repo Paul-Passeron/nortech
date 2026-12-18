@@ -1,16 +1,14 @@
 use std::ops::Range;
 
 use noise::{NoiseFn, Perlin};
-use serde::Deserialize;
-
-use crate::{
+use nortech_core::{
     BlockId, BlockPos, CHUNK_SIZE, Chunk, ChunkPos, LocalPos,
     registry::blocks::BlockRegistry,
-    world_gen::{
-        WorldGen,
-        noise_gen::trees::{TreePart, cells_reaching},
-    },
+    world_gen::{WorldGen, WorldGenConfig},
 };
+use serde::Deserialize;
+
+use crate::world_gen::noise_gen::trees::{TreePart, cells_reaching};
 
 #[cfg(test)]
 mod test;
@@ -43,20 +41,19 @@ pub struct OreConfig {
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Config {
-    pub surface_main: String,
     pub surface_detail: String,
+    pub surface_main: String,
     pub filler: String,
     pub tree_log: String,
     pub tree_leaves: String,
     pub ores: Vec<OreConfig>,
 }
 
-impl Config {
-    /// Every block name in the config.
-    pub fn block_names(&self) -> impl Iterator<Item = &str> {
+impl WorldGenConfig for Config {
+    fn block_names(&self) -> impl Iterator<Item = &str> {
         let Self {
-            surface_main,
-            surface_detail,
+            surface_detail: surface_main,
+            surface_main: surface_detail,
             filler,
             tree_log,
             tree_leaves,
@@ -68,12 +65,10 @@ impl Config {
             .map(String::as_str)
     }
 
-    pub(crate) fn block_names_mut(
-        &mut self,
-    ) -> impl Iterator<Item = &mut String> {
+    fn block_names_mut(&mut self) -> impl Iterator<Item = &mut String> {
         let Self {
-            surface_main,
-            surface_detail,
+            surface_detail: surface_main,
+            surface_main: surface_detail,
             filler,
             tree_log,
             tree_leaves,
@@ -142,8 +137,8 @@ impl NoiseGen {
         let tree_seed = ores.wrapping_mul(31).wrapping_add(1);
         let Config {
             filler,
-            surface_main,
-            surface_detail,
+            surface_detail: surface_main,
+            surface_main: surface_detail,
             tree_log,
             tree_leaves,
             ores: ore_configs,
@@ -299,11 +294,7 @@ impl WorldGen for NoiseGen {
         BASE_HEIGHT + height.round() as i32
     }
 
-    fn generate_chunk(
-        &mut self,
-        pos: ChunkPos,
-        registry: &BlockRegistry,
-    ) -> Chunk {
+    fn generate_chunk(&self, pos: ChunkPos, registry: &BlockRegistry) -> Chunk {
         let mut chunk = self.terrain_chunk(pos, registry);
         self.place_trees(pos, &mut chunk, registry);
         chunk

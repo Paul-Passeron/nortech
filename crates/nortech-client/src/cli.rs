@@ -1,3 +1,5 @@
+use nortech_base::DEFAULT_WORLD_GEN;
+
 #[derive(clap::Parser)]
 pub struct CliArgs {
     #[arg(short, long)]
@@ -11,4 +13,7 @@ pub struct CliArgs {
 
     #[arg(short, long, default_value_t = 0xdead_beed)]
     pub seed: u32,
+
+    #[arg(short, long, default_value_t = DEFAULT_WORLD_GEN.into())]
+    pub world_gen: String,
 }

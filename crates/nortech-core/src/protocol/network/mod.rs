@@ -20,6 +20,16 @@ pub struct NetworkConnection<Out, In> {
     _phantom: PhantomData<(Out, In)>,
 }
 
+const fn check_message_size(size: usize) -> Result<(), ConnectionError> {
+    if size > MAX_MESSAGE_SIZE {
+        return Err(ConnectionError::MessageTooLarge {
+            size,
+            max: MAX_MESSAGE_SIZE,
+        });
+    }
+    Ok(())
+}
+
 impl<Out: Send + Sync, In: Send + Sync> NetworkConnection<Out, In> {
     pub fn new(stream: TcpStream) -> Self {
         stream.set_nonblocking(true).unwrap();
@@ -67,20 +77,23 @@ impl<Out: Send + Sync, In: Send + Sync> NetworkConnection<Out, In> {
         Ok(())
     }
 
-    pub fn split_message(&mut self) -> Option<Vec<u8>> {
+    pub fn split_message(
+        &mut self,
+    ) -> Result<Option<Vec<u8>>, ConnectionError> {
         if self.incoming_buffer.len() < 4 {
-            return None;
+            return Ok(None);
         }
 
         let message_length =
             u32::from_le_bytes(self.incoming_buffer[..4].try_into().unwrap())
                 as usize;
+        check_message_size(message_length)?;
         if self.incoming_buffer.len() < message_length + 4 {
-            return None;
+            return Ok(None);
         }
         let bytes = self.incoming_buffer[4..message_length + 4].to_vec();
         self.incoming_buffer.drain(0..message_length + 4);
-        Some(bytes)
+        Ok(Some(bytes))
     }
 
     pub fn try_receive_bytes(
@@ -88,6 +101,11 @@ impl<Out: Send + Sync, In: Send + Sync> NetworkConnection<Out, In> {
     ) -> Result<Option<Vec<u8>>, ConnectionError> {
         const CHUNK_SIZE: usize = 1024;
         const MAX_CHUNK_READ: usize = 1024;
+
+        if let Some(bytes) = self.split_message()? {
+            return Ok(Some(bytes));
+        }
+
         let mut buffer: [u8; CHUNK_SIZE] = [0; _];
         for _ in 0..MAX_CHUNK_READ {
             let bytes_read = match self.stream.read(&mut buffer) {
@@ -106,7 +124,7 @@ impl<Out: Send + Sync, In: Send + Sync> NetworkConnection<Out, In> {
                 break;
             }
         }
-        Ok(self.split_message())
+        self.split_message()
     }
 }
 
@@ -120,8 +138,9 @@ impl<Out: Send + Sync + Serialize, In: Send + Sync + for<'de> Deserialize<'de>>
             .map_err(ConnectionError::Serialize)?;
 
         // Header
-        let length = bytes.len() as u32 - 4;
-        let length_bytes = length.to_le_bytes();
+        let length = bytes.len() - 4;
+        check_message_size(length)?;
+        let length_bytes = (length as u32).to_le_bytes();
         bytes[0..4].copy_from_slice(&length_bytes);
 
         self.send_bytes(&bytes)?;

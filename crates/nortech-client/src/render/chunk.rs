@@ -140,8 +140,7 @@ impl ChunkRenderPlugin {
         }
         let started = Instant::now();
 
-        let p = player.translation.floor().as_ivec3();
-        let center = BlockPos::new(p.x, p.y, p.z).chunk();
+        let center = BlockPos::from(player.translation).chunk();
         let mut order: Vec<ChunkPos> = pending.iter().copied().collect();
         order.sort_unstable_by_key(|c| {
             let (dx, dy, dz) =

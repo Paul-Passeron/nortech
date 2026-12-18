@@ -1,6 +1,4 @@
-use serde::{Deserialize, Serialize};
-
-use crate::{
+use nortech_core::{
     crafting,
     entities::{
         BlockCtx, BlockEntity, BlockEntityType, extension::BlockEntityExtension,
@@ -11,6 +9,7 @@ use crate::{
     player::PlayerId,
     registry::{Registries, recipes::RecipeRegistry},
 };
+use serde::{Deserialize, Serialize};
 
 #[cfg(test)]
 mod test;

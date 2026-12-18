@@ -1,4 +1,5 @@
 use std::{
+    error::Error,
     fs,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU32, Ordering},
@@ -6,9 +7,66 @@ use std::{
 
 use super::*;
 use crate::{
-    BlockId, entities::greeter::Greeter, registry::blocks::AIR_NAME,
-    world_gen::superflat::Superflat,
+    BlockId, Chunk, ChunkPos,
+    entities::{BlockCtx, BlockEntity, BlockEntityType},
+    registry::blocks::AIR_NAME,
 };
+
+/// Block entity that does nothing.
+struct Dummy;
+
+impl BlockEntity for Dummy {
+    fn tick(&mut self, _ctx: &mut BlockCtx<'_>) {}
+
+    fn save(&self) -> Vec<u8> {
+        vec![]
+    }
+}
+
+impl BlockEntityType for Dummy {
+    fn create(&self) -> Box<dyn BlockEntity> {
+        Box::new(Self)
+    }
+
+    fn load(
+        &self,
+        _bytes: &[u8],
+    ) -> Result<Box<dyn BlockEntity>, Box<dyn Error>> {
+        Ok(self.create())
+    }
+}
+
+/// World with nothing in it.
+struct EmptyGen;
+
+impl WorldGen for EmptyGen {
+    fn generate_chunk(&self, _: ChunkPos, _: &BlockRegistry) -> Chunk {
+        Chunk::empty()
+    }
+
+    fn surface_height(&self, _x: i32, _z: i32) -> i32 {
+        7
+    }
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct GenConfig {
+    blocks: Vec<String>,
+}
+
+impl WorldGenConfig for GenConfig {
+    fn block_names(&self) -> impl Iterator<Item = &str> {
+        self.blocks.iter().map(String::as_str)
+    }
+
+    fn block_names_mut(&mut self) -> impl Iterator<Item = &mut String> {
+        self.blocks.iter_mut()
+    }
+}
+
+const fn no_blocks() -> GenConfig {
+    GenConfig { blocks: vec![] }
+}
 
 struct DataDir(PathBuf);
 
@@ -240,7 +298,7 @@ fn block_entities_are_namespaced_and_referenced() {
         r#"[(name: "greeter", entity: "greeter")]"#,
     )]);
     let mut r = Registrar::new();
-    r.register_entity("base", "greeter", Greeter).unwrap();
+    r.register_entity("base", "greeter", Dummy).unwrap();
     r.add_data_dir("base", dir.path()).unwrap();
     let Regs { registries: regs, entities, .. } = r.link().unwrap();
 
@@ -252,8 +310,8 @@ fn block_entities_are_namespaced_and_referenced() {
 #[test]
 fn registering_an_entity_twice_is_a_duplicate() {
     let mut r = Registrar::new();
-    r.register_entity("base", "greeter", Greeter).unwrap();
-    let err = r.register_entity("base", "greeter", Greeter).unwrap_err();
+    r.register_entity("base", "greeter", Dummy).unwrap();
+    let err = r.register_entity("base", "greeter", Dummy).unwrap_err();
 
     assert!(is_duplicate(&err, "base:greeter"));
 }
@@ -319,8 +377,8 @@ fn same_name_in_two_namespaces_is_two_entries() {
     r.add_data_dir("extra", extra.path()).unwrap();
     let regs = unwrap_regs(r.link());
 
-    assert_eq!(regs.items.get("base:copper").unwrap().texture, "a.png");
-    assert_eq!(regs.items.get("extra:copper").unwrap().texture, "b.png");
+    assert_eq!(regs.items.get("base:copper").unwrap().texture, "base:a.png");
+    assert_eq!(regs.items.get("extra:copper").unwrap().texture, "extra:b.png");
 }
 
 #[test]
@@ -580,7 +638,8 @@ fn unreadable_registry_file_is_an_error() {
 #[test]
 fn registered_world_gen_is_built_by_name() {
     let mut r = Registrar::new();
-    r.register_world_gen("base", "flat", |_, _| Superflat::default()).unwrap();
+    r.register_world_gen("base", "flat", no_blocks(), |_, _, _| EmptyGen)
+        .unwrap();
     let Ok(Regs { registries, world_gens, .. }) = r.link() else {
         panic!("expected the registrar to link");
     };
@@ -593,70 +652,58 @@ fn registered_world_gen_is_built_by_name() {
 #[test]
 fn duplicate_world_gen_is_an_error() {
     let mut r = Registrar::new();
-    r.register_world_gen("base", "flat", |_, _| Superflat::default()).unwrap();
+    r.register_world_gen("base", "flat", no_blocks(), |_, _, _| EmptyGen)
+        .unwrap();
     let err = r
-        .register_world_gen("base", "flat", |_, _| Superflat::default())
+        .register_world_gen("base", "flat", no_blocks(), |_, _, _| EmptyGen)
         .unwrap_err();
 
     assert!(is_duplicate(&err, "base:flat"), "{err:?}");
 }
 
-const NOISE: &str = r#"(
-    surface_main: "dirt",
-    surface_detail: "other:grass",
-    filler: "stone",
-    tree_log: "log",
-    tree_leaves: "leaves",
-    ores: [(
-        block: "ore",
-        replaces: "stone",
-        y: (start: -4, end: 2),
-        scale: 0.5,
-        threshold: 0.1,
-    )],
-)"#;
+const GEN_CONFIG: &str =
+    r#"(blocks: ["stone", "dirt", "other:grass", "dirt"])"#;
 
 #[test]
-fn noise_config_names_are_namespaced() {
-    let dir = DataDir::new(&[("noise.ron", NOISE)]);
-    let config =
-        read_noise_config("base", dir.path().join("noise.ron")).unwrap();
+fn world_gen_config_names_are_namespaced() {
+    let dir = DataDir::new(&[("gen.ron", GEN_CONFIG)]);
+    let config: GenConfig =
+        read_world_gen_config("base", dir.path().join("gen.ron")).unwrap();
 
-    assert_eq!(config.surface_main, "base:dirt");
-    assert_eq!(config.surface_detail, "other:grass");
-    assert_eq!(config.ores[0].block, "base:ore");
-    assert_eq!(config.ores[0].replaces, "base:stone");
-    assert_eq!(config.ores[0].y, -4..2);
+    assert_eq!(
+        config.blocks,
+        ["base:stone", "base:dirt", "other:grass", "base:dirt"]
+    );
 }
 
 #[test]
-fn every_unknown_block_of_the_noise_config_is_reported_once() {
+fn unknown_blocks_of_world_gen_configs_fail_the_link_once_each() {
     let dir = DataDir::new(&[
         ("blocks.ron", STONE_BLOCK),
         ("items.ron", STONE_ITEM),
-        ("noise.ron", NOISE),
+        ("gen.ron", GEN_CONFIG),
     ]);
     let mut r = Registrar::new();
-    r.add_data_dir("base", dir.path()).unwrap();
-    let regs = unwrap_regs(r.link());
-    let config =
-        read_noise_config("base", dir.path().join("noise.ron")).unwrap();
-
-    let errs = check_noise_config(&config, &regs.blocks).unwrap_err();
-    let expected =
-        ["base:dirt", "base:leaves", "base:log", "base:ore", "other:grass"];
-    assert_eq!(errs.len(), expected.len(), "{errs:?}");
-    for name in expected {
-        assert!(errs.iter().any(|e| is_unknown(e, name)), "{name}: {errs:?}");
+    // Registered before the blocks: names are only checked by `link`.
+    for name in ["a", "b"] {
+        let config: GenConfig =
+            read_world_gen_config("base", dir.path().join("gen.ron")).unwrap();
+        r.register_world_gen("base", name, config, |_, _, _| EmptyGen).unwrap();
     }
+    r.add_data_dir("base", dir.path()).unwrap();
+
+    let errs = unwrap_errs(r.link());
+    assert_eq!(errs.len(), 2, "{errs:?}");
+    assert!(is_unknown(&errs[0], "base:dirt"), "{errs:?}");
+    assert!(is_unknown(&errs[1], "other:grass"), "{errs:?}");
 }
 
 #[test]
-fn missing_noise_config_is_an_error() {
+fn missing_world_gen_config_is_an_error() {
     let dir = DataDir::new(&[]);
-    let Err(errs) = get_linked_registries(dir.path()) else {
-        panic!("expected a missing noise config to fail");
-    };
+    let err =
+        read_world_gen_config::<GenConfig>("base", dir.path().join("gen.ron"))
+            .unwrap_err();
 
-    assert!(matches!(errs.as_slice(), [RegistrarError::Io(_)]), "{errs:?}");
+    assert!(matches!(err, RegistrarError::Io(_)), "{err:?}");
 }

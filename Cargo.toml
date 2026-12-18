@@ -12,11 +12,15 @@ license = "GPL-3.0-or-later"
 [workspace.dependencies]
 nortech-core = { path = "crates/nortech-core" }
 nortech-server = { path = "crates/nortech-server" }
+nortech-base = { path = "crates/nortech-base" }
+nortech-util-mods = { path = "crates/nortech-util-mods" }
 glam = { version = "0.33", features = ["serde"] }
 serde = { version = "1.0.229", features = ["derive", "rc"] }
 bincode = "=1.0.0"
 clap = { version = "4.6.10", features = ["derive"] }
 ron = "0.12.3"
+const_format = "0.2"
+
 
 [profile.dev]
 opt-level = 1
@@ -25,6 +29,10 @@ opt-level = 1
 opt-level = 3
 
 [profile.dev.package.nortech-core]
+opt-level = 3
+
+# Generates the chunks.
+[profile.dev.package.nortech-base]
 opt-level = 3
 
 [workspace.lints.clippy]

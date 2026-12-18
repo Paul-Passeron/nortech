@@ -11,6 +11,7 @@ pub mod inventory;
 pub mod items;
 pub mod menu;
 pub mod meshing;
+pub mod mods;
 pub mod player;
 pub mod protocol;
 pub mod registrar;

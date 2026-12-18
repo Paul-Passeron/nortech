@@ -1,10 +1,11 @@
 use std::{net::TcpListener, sync::mpsc, thread};
 
 use clap::Parser;
+use nortech_base::{DEFAULT_WORLD_GEN, Nortech};
 use nortech_core::protocol::{
     ClientMsg, ServerMsg, network::NetworkConnection, transport::Connection,
 };
-use nortech_server::{DEFAULT_WORLD_GEN, Server, run_server};
+use nortech_server::{Server, run_server};
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
@@ -14,6 +15,9 @@ pub struct CliArgs {
 
     #[arg(short, long, default_value_t = "127.0.0.1:0".into())]
     pub address: String,
+
+    #[arg(short, long, default_value_t = DEFAULT_WORLD_GEN.into())]
+    pub world_gen: String,
 }
 
 fn main() {
@@ -40,8 +44,19 @@ fn main() {
         }
     });
 
-    let server =
-        run_server(Server::new(DEFAULT_WORLD_GEN, args.seed), new_clients);
+    let server = match Server::new(
+        vec![Box::new(Nortech)],
+        DEFAULT_WORLD_GEN,
+        args.seed,
+    ) {
+        Ok(server) => server,
+        Err(err) => {
+            eprintln!("[server] [error] Error creating server:\n{err}");
+            return;
+        }
+    };
+
+    let server = run_server(server, new_clients);
     eprintln!("[server] stopped");
     drop(server);
 }

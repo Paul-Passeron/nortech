@@ -1,12 +1,10 @@
-use bevy::{dev_tools::fps_overlay::FpsOverlayPlugin, prelude::*};
+use bevy::{asset::io::AssetSourceBuilder, prelude::*};
 use clap::Parser;
-use nortech_core::{
-    inventory::Inventory, player::PlayerId, registry::Registries,
-};
 
 use crate::{
     cli::CliArgs,
     dropped_items::DroppedItemsPlugin,
+    fps_overlay::FpsOverlayPlugin,
     logging::{LoggingLevel, LoggingPlugin},
     menus::MenuPlugin,
     net::NetPlugin,
@@ -31,6 +29,7 @@ use crate::{
 
 mod cli;
 mod dropped_items;
+mod fps_overlay;
 mod logging;
 mod menus;
 mod net;
@@ -41,14 +40,6 @@ mod render;
 mod sets;
 mod ui;
 mod world;
-
-#[derive(Event)]
-pub struct Welcomed {
-    pub player_id: PlayerId,
-    pub spawn: Vec3,
-    pub registries: Box<Registries>,
-    pub inventory: Inventory,
-}
 
 fn main() {
     let config = CliArgs::parse();
@@ -72,11 +63,24 @@ fn main() {
         .insert_resource(WorldRes::default())
         .init_resource::<PendingEdits>()
         .init_resource::<PendingMovements>()
+        // TODO: move that into mod handling when ready
+        .register_asset_source(
+            "nortech",
+            AssetSourceBuilder::platform_default(
+                concat!(env!("CARGO_MANIFEST_DIR"), "/../nortech-base/assets/"),
+                None,
+            ),
+        )
         .add_plugins((
             DefaultPlugins,
             FpsOverlayPlugin::default(),
             ClientSetsPlugin,
-            NetPlugin { player_name, server_addr, seed: config.seed },
+            NetPlugin {
+                player_name,
+                server_addr,
+                seed: config.seed,
+                world_gen: config.world_gen,
+            },
             PlayerPlugin,
             ChunkRenderPlugin,
             CrosshairPlugin,

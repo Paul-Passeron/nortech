@@ -1,6 +1,6 @@
 use std::{error::Error, fmt};
 
-use crate::{
+use nortech_core::{
     TICK_PER_SECOND,
     entities::{BlockCtx, BlockEntity, BlockEntityType},
     menu::{MenuElement, MenuView},

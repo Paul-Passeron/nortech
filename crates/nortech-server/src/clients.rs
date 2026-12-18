@@ -211,8 +211,7 @@ impl Server {
 
     fn player_chunk(&self, player: PlayerId) -> ChunkPos {
         let pos = self.player_state(player).pos;
-        let ceiled = pos.ceil().as_ivec3();
-        BlockPos::new(ceiled.x, ceiled.y, ceiled.z).chunk()
+        BlockPos::from(pos).chunk()
     }
 
     pub fn players_in_chunk(&self, chunk: ChunkPos) -> Vec<PlayerInfo> {

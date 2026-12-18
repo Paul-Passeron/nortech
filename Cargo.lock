@@ -3372,6 +3372,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "itertools"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "de7aab33a5f321dcd218eee5771b2b5fab21fcc09c39b40b7e2adb8fd882bfe8"
+dependencies = [
+ "either",
+]
+
+[[package]]
 name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3915,13 +3924,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "610a5acd306ec67f907abe5567859a3c693fb9886eb1f012ab8f2a47bef3db51"
 
 [[package]]
+name = "nortech-base"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "const_format",
+ "noise",
+ "nortech-core",
+ "serde",
+]
+
+[[package]]
 name = "nortech-client"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "bevy_diagnostic",
+ "bevy_time",
  "clap",
  "const_format",
  "glam",
+ "nortech-base",
  "nortech-core",
  "nortech-server",
 ]
@@ -3932,7 +3955,6 @@ version = "0.1.0"
 dependencies = [
  "bincode",
  "glam",
- "noise",
  "ron",
  "serde",
 ]
@@ -3943,8 +3965,18 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "glam",
+ "itertools 0.16.0",
+ "nortech-base",
  "nortech-core",
+ "nortech-util-mods",
  "serde",
+]
+
+[[package]]
+name = "nortech-util-mods"
+version = "0.1.0"
+dependencies = [
+ "nortech-core",
 ]
 
 [[package]]

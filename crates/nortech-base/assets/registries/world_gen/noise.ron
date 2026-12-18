@@ -1,6 +1,6 @@
 (
-    surface_main: "dirt",
-    surface_detail: "grass",
+    surface_main: "grass",
+    surface_detail: "dirt",
     filler: "stone",
     tree_log: "log",
     tree_leaves: "leaves",

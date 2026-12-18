@@ -89,6 +89,10 @@ impl DroppedItem {
         self.lifespan() > self.pickup_delay()
     }
 
+    pub fn set_count(&mut self, count: NonZeroU32) {
+        self.stack.count = count;
+    }
+
     /// Returns true if the item moved
     pub fn step(&mut self, world: &World, registry: &BlockRegistry) -> bool {
         self.lifespan = self.lifespan.saturating_add(1);
@@ -191,9 +195,12 @@ impl DroppedItem {
         self.pos
     }
 
+    pub const fn velocity(&self) -> Vec3 {
+        self.velocity
+    }
+
     pub fn block_pos(&self) -> BlockPos {
-        let floored = self.pos().floor().as_ivec3();
-        BlockPos::new(floored.x, floored.y, floored.z)
+        self.pos().into()
     }
 
     pub fn chunk_pos(&self) -> ChunkPos {

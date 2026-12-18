@@ -17,11 +17,9 @@ pub fn block_mesh(
         .entry(block)
         .or_insert_with(|| {
             let data = build_block_mesh(textures, block)?;
-            Some(
-                meshes.add(
-                    mesh_data_to_bevy(&data).translated_by(Vec3::splat(-0.5)),
-                ),
-            )
+            let mesh = mesh_data_to_bevy(&data);
+            let centered = mesh.translated_by(Vec3::splat(-0.5));
+            Some(meshes.add(centered))
         })
         .clone()
 }

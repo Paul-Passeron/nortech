@@ -1,0 +1,14 @@
+[package]
+name = "nortech-util-mods"
+description = "Mod adding a base inventory to player, used during dev"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nortech-core.workspace = true

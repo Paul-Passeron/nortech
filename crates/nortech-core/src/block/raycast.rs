@@ -17,7 +17,7 @@ impl World {
     ) -> Option<RaycastHitInfo> {
         let dir = direction.try_normalize()?;
 
-        let mut block = origin.floor().as_ivec3();
+        let mut block = BlockPos::from(origin);
         let step = dir.signum().as_ivec3();
         let t_delta = dir.recip().abs();
         let next_boundary = block.as_vec3() + dir.signum().max(Vec3::ZERO);
@@ -35,12 +35,8 @@ impl World {
         let mut entered = BlockFace::from_axis(main_axis, dir[main_axis] < 0.0);
 
         loop {
-            let block_pos = BlockPos::new(block.x, block.y, block.z);
-            if self.get_block(block_pos)? != BlockId::AIR {
-                return Some(RaycastHitInfo {
-                    block: block_pos,
-                    face: entered,
-                });
+            if self.get_block(block)? != BlockId::AIR {
+                return Some(RaycastHitInfo { block, face: entered });
             }
 
             // Cross the nearest boundary, into the next block.

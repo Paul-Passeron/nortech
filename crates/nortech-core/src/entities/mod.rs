@@ -11,10 +11,7 @@ use crate::{
     registry::Registries,
 };
 
-pub mod crafting_table;
 pub mod extension;
-pub mod furnace;
-pub mod greeter;
 
 pub struct BlockCtx<'a> {
     pub pos: BlockPos,
@@ -33,6 +30,9 @@ pub enum WorldCmd {
 
     /// Drop `item` on the ground at the given position and velocity
     Drop { item: ItemStack, pos: Vec3, velocity: Vec3 },
+
+    /// Give items to `player`, and drop the overflowing items to the ground
+    Give { player: PlayerId, items: Vec<ItemStack> },
 }
 
 impl<'a> BlockCtx<'a> {
@@ -75,13 +75,19 @@ impl<'a> BlockCtx<'a> {
     }
 
     pub fn drop(&mut self, item: ItemStack, pos: Vec3, velocity: Vec3) -> bool {
-        let floored = pos.floor().as_ivec3();
-        let chunk = BlockPos::new(floored.x, floored.y, floored.z).chunk();
+        let chunk = BlockPos::from(pos).chunk();
         if !self.world.is_loaded(chunk) {
             return false;
         }
         self.cmds.push(WorldCmd::Drop { item, pos, velocity });
         true
+    }
+
+    pub fn give(&mut self, player: PlayerId, items: Vec<ItemStack>) {
+        if items.is_empty() {
+            return;
+        }
+        self.cmds.push(WorldCmd::Give { player, items });
     }
 }
 

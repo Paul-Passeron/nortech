@@ -9,8 +9,7 @@ use crate::{
     player::{
         Player,
         movement::{
-            BodyStateComponent, BufferedInput, MovementMode, PLAYER_FLY_SPEED,
-            PLAYER_SPEED, rotate_look,
+            BodyStateComponent, BufferedInput, MovementMode, rotate_look,
         },
     },
     sets::ClientSet,
@@ -62,9 +61,7 @@ fn apply_deadzone(stick: Vec2) -> Vec2 {
 fn stick_to_walk(stick: Vec2, facing_rotation: Quat) -> Vec3 {
     let (yaw, _, _) = facing_rotation.to_euler(EulerRot::YXZ);
     let stick = apply_deadzone(stick);
-    Quat::from_rotation_y(yaw)
-        * Vec3::new(stick.x, 0.0, -stick.y)
-        * PLAYER_SPEED
+    Quat::from_rotation_y(yaw) * Vec3::new(stick.x, 0.0, -stick.y)
 }
 
 /// Horizontal movement from the left stick, proportional to its tilt.
@@ -84,7 +81,7 @@ pub fn fly(gamepads: &Query<&Gamepad>) -> Vec3 {
     if gamepads.iter().any(|gamepad| gamepad.pressed(FLY_DOWN_BUTTON)) {
         dir -= Vec3::Y;
     }
-    dir * PLAYER_FLY_SPEED
+    dir
 }
 
 /// Whether the break button is held.
@@ -278,7 +275,7 @@ mod test {
     fn stick_up_walks_forward_whatever_the_pitch() {
         let facing = Quat::from_euler(EulerRot::YXZ, FRAC_PI_2, -1.0, 0.0);
         let mvt = stick_to_walk(Vec2::Y, facing);
-        assert!(mvt.abs_diff_eq(Vec3::NEG_X * PLAYER_SPEED, 1e-4));
+        assert!(mvt.abs_diff_eq(Vec3::NEG_X, 1e-4));
     }
 
     #[test]
@@ -302,6 +299,6 @@ mod test {
     #[test]
     fn stick_right_strafes_right() {
         let mvt = stick_to_walk(Vec2::X, Quat::IDENTITY);
-        assert!(mvt.abs_diff_eq(Vec3::X * PLAYER_SPEED, 1e-4));
+        assert!(mvt.abs_diff_eq(Vec3::X, 1e-4));
     }
 }
