@@ -61,6 +61,13 @@ impl<'a> HookCtx<'a> {
         self.cmds.push(WorldCmd::Drop { item, pos, velocity });
         true
     }
+
+    pub fn give(&mut self, player: PlayerId, items: Vec<ItemStack>) {
+        if items.is_empty() {
+            return;
+        }
+        self.cmds.push(WorldCmd::Give { player, items });
+    }
 }
 
 pub trait Mod: Send + Sync {

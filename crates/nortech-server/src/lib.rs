@@ -193,6 +193,9 @@ impl Server {
             WorldCmd::Drop { item, pos, velocity } => {
                 self.apply_drop_block_cmd(item, pos, velocity);
             }
+            WorldCmd::Give { player, items } => {
+                self.apply_give_cmd(player, items)
+            }
         }
     }
 
